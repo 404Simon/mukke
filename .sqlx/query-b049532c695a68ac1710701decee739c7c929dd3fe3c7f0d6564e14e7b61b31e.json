@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO artwork (id, hash, mime, width, height, created_at)\n         VALUES (?, ?, 'image/png', ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "b049532c695a68ac1710701decee739c7c929dd3fe3c7f0d6564e14e7b61b31e"
+}

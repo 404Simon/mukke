@@ -1,7 +1,14 @@
-use axum::extract::Path;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use axum::extract::{Path, Query, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use mukke_api::Id;
 use mukke_api::media::TranscodeProfile;
+use serde::Deserialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -9,11 +16,67 @@ use crate::app::AppState;
 use crate::auth::extract::Viewer;
 use crate::error::ApiError;
 
+pub mod artwork;
+pub mod file;
+pub mod transcode;
+
+pub(crate) struct MediaManager {
+    pub artwork_dir: PathBuf,
+    pub artwork_cache: PathBuf,
+    pub transcode_cache: PathBuf,
+    pub transcode_limit: AtomicU64,
+    pub jobs: Mutex<HashMap<String, Arc<transcode::TranscodeJob>>>,
+    pub evict_lock: tokio::sync::Mutex<()>,
+    pub resize_limit: Arc<tokio::sync::Semaphore>,
+}
+
+static MANAGERS: OnceLock<Mutex<HashMap<PathBuf, Arc<MediaManager>>>> = OnceLock::new();
+
+pub(crate) fn manager(state: &AppState) -> Arc<MediaManager> {
+    let managers = MANAGERS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut managers = managers
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    Arc::clone(managers.entry(state.paths.data.clone()).or_insert_with(|| {
+        Arc::new(MediaManager {
+            artwork_dir: state.paths.artwork(),
+            artwork_cache: state.paths.artwork_cache(),
+            transcode_cache: state.paths.transcode_cache(),
+            transcode_limit: AtomicU64::new(limit_bytes(state)),
+            jobs: Mutex::new(HashMap::new()),
+            evict_lock: tokio::sync::Mutex::new(()),
+            resize_limit: Arc::new(tokio::sync::Semaphore::new(4)),
+        })
+    }))
+}
+
+fn limit_bytes(state: &AppState) -> u64 {
+    state
+        .config
+        .transcode_cache_gb
+        .saturating_mul(1024 * 1024 * 1024)
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(original))
         .routes(routes!(transcode))
         .routes(routes!(artwork))
+}
+
+#[derive(Deserialize)]
+struct OriginalQuery {
+    h: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct TranscodeQuery {
+    profile: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct ArtworkQuery {
+    size: Option<String>,
 }
 
 #[utoipa::path(
@@ -23,8 +86,38 @@ pub fn router() -> OpenApiRouter<AppState> {
     responses((status = 200, description = "Audio bytes", body = Vec<u8>, content_type = "application/octet-stream")),
     tag = "media"
 )]
-async fn original(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError> {
-    Err(ApiError::NotImplemented)
+async fn original(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(id): Path<Id>,
+    Query(query): Query<OriginalQuery>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let row = sqlx::query!(
+        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>",
+                  format AS "format!: String"
+           FROM tracks WHERE id = ?"#,
+        id
+    )
+    .fetch_optional(&state.db.reader)
+    .await?
+    .ok_or_else(|| ApiError::not_found("Track not found"))?;
+    let hash = file::hex(&row.content_hash);
+    let etag = format!("\"{hash}\"");
+    let immutable = query
+        .h
+        .as_deref()
+        .is_some_and(|value| value.eq_ignore_ascii_case(&hash));
+    let cache_control = immutable.then_some(file::IMMUTABLE);
+    let path = state.paths.music.join(&row.path);
+    file::serve(
+        &path,
+        file::audio_content_type(&row.format),
+        &etag,
+        cache_control,
+        &headers,
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -34,8 +127,31 @@ async fn original(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError> 
     responses((status = 200, description = "Ogg Opus", body = Vec<u8>, content_type = "audio/ogg")),
     tag = "media"
 )]
-async fn transcode(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError> {
-    Err(ApiError::NotImplemented)
+async fn transcode(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(id): Path<Id>,
+    Query(query): Query<TranscodeQuery>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let profile = match query.profile.as_deref() {
+        None | Some("opus-128") => TranscodeProfile::Opus128,
+        Some("opus-64") => TranscodeProfile::Opus64,
+        Some("opus-192") => TranscodeProfile::Opus192,
+        Some(_) => return Err(ApiError::bad_request("Invalid transcode profile")),
+    };
+    let row = sqlx::query!(
+        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
+           FROM tracks WHERE id = ?"#,
+        id
+    )
+    .fetch_optional(&state.db.reader)
+    .await?
+    .ok_or_else(|| ApiError::not_found("Track not found"))?;
+    let hash = file::hex(&row.content_hash);
+    let manager = manager(&state);
+    let input = state.paths.music.join(&row.path);
+    transcode::serve(&manager, &input, &hash, profile, &headers).await
 }
 
 #[utoipa::path(
@@ -45,11 +161,24 @@ async fn transcode(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError>
     responses((status = 200, description = "WebP artwork", body = Vec<u8>, content_type = "image/webp")),
     tag = "media"
 )]
-async fn artwork(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError> {
-    Err(ApiError::NotImplemented)
+async fn artwork(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(id): Path<Id>,
+    Query(query): Query<ArtworkQuery>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    artwork::serve(&state, id, query.size.as_deref(), &headers).await
 }
 
-#[allow(clippy::unused_async)]
-pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+pub async fn start(state: &AppState) -> anyhow::Result<()> {
+    tokio::fs::create_dir_all(state.paths.artwork()).await?;
+    tokio::fs::create_dir_all(state.paths.artwork_cache()).await?;
+    tokio::fs::create_dir_all(state.paths.transcode_cache()).await?;
+    let manager = manager(state);
+    manager
+        .transcode_limit
+        .store(limit_bytes(state), std::sync::atomic::Ordering::SeqCst);
+    transcode::enforce_limit(&manager, true).await;
     Ok(())
 }
