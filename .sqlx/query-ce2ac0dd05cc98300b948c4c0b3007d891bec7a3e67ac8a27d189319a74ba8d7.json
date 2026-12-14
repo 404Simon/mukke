@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT ta.track_id AS \"track_id!: Id\",\n                          ta.artist_id AS \"artist_id!: Id\"\n                   FROM track_artists ta\n                   WHERE ta.track_id IN (SELECT unhex(value) FROM json_each(?))\n                   ORDER BY ta.track_id, ta.position",
+  "describe": {
+    "columns": [
+      {
+        "name": "track_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ce2ac0dd05cc98300b948c4c0b3007d891bec7a3e67ac8a27d189319a74ba8d7"
+}

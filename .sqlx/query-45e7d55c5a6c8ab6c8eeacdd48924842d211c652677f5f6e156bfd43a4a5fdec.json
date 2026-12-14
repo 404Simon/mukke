@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT COALESCE(MAX(seq), 0) FROM changes) AS \"server_seq!: i64\",\n                  COALESCE(\n                      (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'sync_min_seq'),\n                      0\n                  ) AS \"min_seq!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "server_seq!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "min_seq!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "45e7d55c5a6c8ab6c8eeacdd48924842d211c652677f5f6e156bfd43a4a5fdec"
+}

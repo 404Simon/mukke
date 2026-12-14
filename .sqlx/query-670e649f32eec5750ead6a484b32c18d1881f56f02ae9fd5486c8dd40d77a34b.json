@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO changes (entity, entity_id, op, user_id, at)\n             VALUES ('album', ?, 'upsert', NULL, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "670e649f32eec5750ead6a484b32c18d1881f56f02ae9fd5486c8dd40d77a34b"
+}

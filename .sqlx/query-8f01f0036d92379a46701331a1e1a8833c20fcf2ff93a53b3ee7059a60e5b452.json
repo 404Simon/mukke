@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM changes WHERE op = 'delete' AND at < ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "8f01f0036d92379a46701331a1e1a8833c20fcf2ff93a53b3ee7059a60e5b452"
+}

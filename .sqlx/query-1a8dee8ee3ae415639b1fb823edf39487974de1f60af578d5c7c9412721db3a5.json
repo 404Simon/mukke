@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE changes SET at = ? WHERE seq = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1a8dee8ee3ae415639b1fb823edf39487974de1f60af578d5c7c9412721db3a5"
+}

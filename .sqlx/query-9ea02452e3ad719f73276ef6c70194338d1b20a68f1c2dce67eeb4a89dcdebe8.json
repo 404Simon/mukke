@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT kind AS \"kind!: LikeKind\", item_id AS \"item_id!: Id\",\n                          created_at AS \"created_at!: i64\"\n                   FROM likes\n                   WHERE (? IS NULL OR user_id = ?)\n                     AND (kind || ':' || lower(hex(item_id)))\n                         IN (SELECT value FROM json_each(?))",
+  "describe": {
+    "columns": [
+      {
+        "name": "kind!: LikeKind",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "item_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "9ea02452e3ad719f73276ef6c70194338d1b20a68f1c2dce67eeb4a89dcdebe8"
+}
