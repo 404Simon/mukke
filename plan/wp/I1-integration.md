@@ -14,8 +14,8 @@ All other workpackages.
 2. Measure every budget from [README.md](../README.md) with a script or a Playwright trace. Report the numbers in the pull request. Fix regressions.
 3. Playwright end-to-end suite against the release container: login, guest PIN flow, download through the mocked ingest clients, play an album gaplessly, eternal mode, playlists, Connect between two browser contexts, admin rescan.
 4. Accessibility pass: keyboard-only use of every page, focus order, labels on icon buttons, contrast in both themes.
-5. Smoke test against the deployed instance on xmg: health, login, play one track, one real download.
-6. Tag `v1.0.0` and let the release workflow publish the image.
+5. Smoke test against the deployed instance on xmg: health, login, play one track, one real download. The user deploys and runs this step; the agent writes the smoke script `scripts/bench/smoke.sh <base-url>`.
+6. Tagging `v1.0.0` is the user's step, because the release workflow spends GitHub Actions budget.
 
 ## Acceptance
 
