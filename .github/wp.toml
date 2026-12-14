@@ -46,7 +46,7 @@ owns = ["apps/web/src/api/**", "apps/web/src/data/**", "apps/web/src/shell/**", 
 check = ["pnpm -C apps/web vitest run src/data src/shell src/ui", "pnpm -C apps/web playwright test e2e/shell"]
 
 [wp.W2]
-owns = ["apps/web/src/audio/**", "crates/eternal-wasm/**"]
+owns = ["apps/web/src/audio/**", "crates/eternal-wasm/**", "apps/web/vitest.config.ts", ".github/workflows/ci.yml", "justfile"]
 check = ["pnpm -C apps/web vitest run src/audio"]
 
 [wp.W3]
