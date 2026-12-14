@@ -1,4 +1,4 @@
-mod common;
+use crate::common;
 
 use common::TestApp;
 use mukke_api::entities::UserRole;

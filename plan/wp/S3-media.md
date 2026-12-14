@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/media/**`, `tests/media.rs`, migrations 0300 to 0399.
+`crates/mukke-server/src/media/**`, `crates/mukke-server/tests/it/media.rs`, migrations 0300 to 0399.
 
 ## Depends on
 

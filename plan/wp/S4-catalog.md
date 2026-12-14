@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/catalog/**`, `tests/catalog.rs`, migrations 0400 to 0499.
+`crates/mukke-server/src/catalog/**`, `crates/mukke-server/tests/it/catalog.rs`, migrations 0400 to 0499.
 
 ## Depends on
 

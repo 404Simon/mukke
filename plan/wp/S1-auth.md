@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/auth/**` except `extract.rs`, `tests/auth.rs`, migrations 0100 to 0199.
+`crates/mukke-server/src/auth/**` except `extract.rs`, `crates/mukke-server/tests/it/auth.rs`, migrations 0100 to 0199.
 
 ## Depends on
 

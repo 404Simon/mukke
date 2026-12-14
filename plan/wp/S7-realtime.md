@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/realtime/**`, `tests/realtime.rs`, migrations 0700 to 0799.
+`crates/mukke-server/src/realtime/**`, `crates/mukke-server/tests/it/realtime.rs`, migrations 0700 to 0799.
 
 ## Depends on
 

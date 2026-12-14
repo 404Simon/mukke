@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/playlists/**`, `tests/playlists.rs`, migrations 0600 to 0699.
+`crates/mukke-server/src/playlists/**`, `crates/mukke-server/tests/it/playlists.rs`, migrations 0600 to 0699.
 
 ## Depends on
 

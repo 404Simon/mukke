@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/ops/**`, `docker/**`, `.github/workflows/release.yml`, `tests/ops.rs`, migrations 0900 to 0999.
+`crates/mukke-server/src/ops/**`, `docker/**`, `.github/workflows/release.yml`, `crates/mukke-server/tests/it/ops.rs`, migrations 0900 to 0999.
 
 ## Depends on
 

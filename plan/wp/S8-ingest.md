@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/ingest/**`, `tools/ytm-search/**`, `tests/ingest.rs`, migrations 0800 to 0899.
+`crates/mukke-server/src/ingest/**`, `tools/ytm-search/**`, `crates/mukke-server/tests/it/ingest.rs`, migrations 0800 to 0899.
 
 ## Depends on
 

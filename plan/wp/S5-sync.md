@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/sync/**`, `tests/sync.rs`, migrations 0500 to 0599.
+`crates/mukke-server/src/sync/**`, `crates/mukke-server/tests/it/sync.rs`, migrations 0500 to 0599.
 
 ## Depends on
 

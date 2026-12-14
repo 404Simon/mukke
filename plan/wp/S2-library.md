@@ -2,7 +2,7 @@
 
 ## Owns
 
-`crates/mukke-server/src/library/**`, `tests/library.rs`, migrations 0200 to 0299.
+`crates/mukke-server/src/library/**`, `crates/mukke-server/tests/it/library.rs`, migrations 0200 to 0299.
 
 ## Depends on
 
