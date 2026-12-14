@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: Id\",\n                  t.title AS \"title!: String\", t.duration_ms AS \"duration_ms!: i64\",\n                  t.mbid AS \"mbid: String\", t.content_hash AS \"content_hash!: Vec<u8>\",\n                  ar.name AS \"album_artist!: String\"\n           FROM tracks t\n           JOIN albums al ON al.id = t.album_id\n           JOIN artists ar ON ar.id = al.artist_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "duration_ms!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 4,
+        "type_info": "Blob"
+      },
+      {
+        "name": "album_artist!: String",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "fc83efe72c1bb238838c68613d0da328f21e28d8c6625c1602b07db43f575374"
+}

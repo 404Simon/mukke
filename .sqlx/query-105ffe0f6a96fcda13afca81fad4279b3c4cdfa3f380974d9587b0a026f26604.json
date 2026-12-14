@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ingest_job_items SET status = ?, error = NULL,\n                                     title = COALESCE(?, title) WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "105ffe0f6a96fcda13afca81fad4279b3c4cdfa3f380974d9587b0a026f26604"
+}

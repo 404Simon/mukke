@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE ingest_jobs SET status = ?, stage = ?, progress = ?, error = ?,\n                               updated_at = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "5bdf6d36c23252371d5e281aa79312d5ba5d9d2502274581058ce753e504d5b0"
+}

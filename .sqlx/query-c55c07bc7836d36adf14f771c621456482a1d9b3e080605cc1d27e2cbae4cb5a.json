@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT al.id AS \"id!: Id\", al.title AS \"title!: String\",\n                  ar.name AS \"artist!: String\"\n           FROM albums al JOIN artists ar ON ar.id = al.artist_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "c55c07bc7836d36adf14f771c621456482a1d9b3e080605cc1d27e2cbae4cb5a"
+}

@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\", user_id AS \"user_id!: Id\", source AS \"source!: String\",\n                  playlist_id AS \"playlist_id: Id\", status AS \"status!: IngestStatus\",\n                  stage AS \"stage: IngestStage\", progress AS \"progress!: f64\",\n                  title AS \"title!: String\", error AS \"error: String\",\n                  force AS \"force!: i64\", created_at AS \"created_at!: i64\",\n                  updated_at AS \"updated_at!: i64\"\n           FROM ingest_jobs WHERE status = ?\n           ORDER BY created_at ASC, id ASC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "user_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "source!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "playlist_id: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "status!: IngestStatus",
+        "ordinal": 4,
+        "type_info": "Text"
+      },
+      {
+        "name": "stage: IngestStage",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "progress!: f64",
+        "ordinal": 6,
+        "type_info": "Float"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 7,
+        "type_info": "Text"
+      },
+      {
+        "name": "error: String",
+        "ordinal": 8,
+        "type_info": "Text"
+      },
+      {
+        "name": "force!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 10,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 11,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "84b7d2eb2dcc56c9d4c7e852e05750d4350c599a613ac70a7e0116bab61825b4"
+}

@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\",\n                  title AS \"title!: String\", status AS \"status!: IngestStatus\",\n                  track_id AS \"track_id: Id\", duplicate_of AS \"duplicate_of: Id\",\n                  error AS \"error: String\"\n           FROM ingest_job_items WHERE job_id = ? ORDER BY position ASC, id ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "status!: IngestStatus",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "track_id: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "duplicate_of: Id",
+        "ordinal": 4,
+        "type_info": "Blob"
+      },
+      {
+        "name": "error: String",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "74fad4526999af4722777755bb3118ad66e07405e04a48a49e142cfa01c45bc0"
+}

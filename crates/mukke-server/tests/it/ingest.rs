@@ -1,12 +1,947 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use common::fakes::Fakes;
+use mukke_api::Id;
+use mukke_api::entities::UserRole;
+use mukke_api::ingest::{IngestJob, IngestKind, IngestSource, IngestStatus};
+use mukke_api::sync::{ChangeData, ChangeEntity, SyncResponse};
+use mukke_server::app::{self, AppState, Paths};
+use mukke_server::auth::extract::issue_token;
+use mukke_server::bus::{Bus, Event};
+use mukke_server::config::Config;
+use mukke_server::db::Db;
+use mukke_server::ingest::{ClientConfig, configure_clients_for_test};
+use mukke_server::time::now_ms;
+use reqwest::StatusCode;
+use serde_json::{Value, json};
+use sqlx::Connection;
+use tempfile::TempDir;
+use wiremock::matchers::{method, path_regex};
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
+
 use crate::common;
 
-#[tokio::test]
-async fn app_starts() {
-    let app = common::TestApp::spawn().await;
-    let response = reqwest::get(app.url("/api/v1/healthz"))
+struct IngestApp {
+    base_url: String,
+    state: AppState,
+    _dir: TempDir,
+    handle: tokio::task::JoinHandle<()>,
+}
+
+impl IngestApp {
+    async fn spawn(clients: ClientConfig) -> Self {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let config = Config {
+            data_dir: dir.path().join("data"),
+            music_dir: dir.path().join("music"),
+            cookie_secure: false,
+            ytdlp_auto_update: false,
+            ingest_workers: 2,
+            ..Config::default()
+        };
+        std::fs::create_dir_all(&config.data_dir).expect("data dir");
+        std::fs::create_dir_all(&config.music_dir).expect("music dir");
+        let paths = Paths::new(&config);
+        let db = Db::connect(&paths.db()).await.expect("database");
+        let state = AppState {
+            config,
+            db: Arc::new(db),
+            bus: Bus::new(),
+            paths,
+        };
+        configure_clients_for_test(&state.config.data_dir, clients);
+        app::start(&state).await.expect("start");
+        while mukke_server::library::scan::status(&state).await.running {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let router = app::router(state.clone(), false);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let address = listener.local_addr().expect("address");
+        let handle = tokio::spawn(async move {
+            let _ = axum::serve(
+                listener,
+                router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .await;
+        });
+        Self {
+            base_url: format!("http://{address}"),
+            state,
+            _dir: dir,
+            handle,
+        }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.base_url)
+    }
+
+    async fn create_user(&self, role: UserRole) -> (Id, String) {
+        let username = format!("user-{}", Id::new());
+        let (token, hash) = issue_token();
+        let user_id = Id::new();
+        let device_id = Id::new();
+        let now = now_ms();
+        let mut writer = self.state.db.writer.lock().await;
+        let mut tx = writer.begin().await.expect("begin");
+        sqlx::query(
+            "INSERT INTO users (id, username, password_hash, role, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(user_id)
+        .bind(username)
+        .bind("unused")
+        .bind(role)
+        .bind(now)
+        .bind(now)
+        .execute(&mut *tx)
         .await
-        .expect("request");
-    assert_eq!(response.status(), 501);
+        .expect("insert user");
+        sqlx::query(
+            "INSERT INTO devices (id, user_id, name, client, token_hash, created_at, last_seen_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(device_id)
+        .bind(user_id)
+        .bind("test device")
+        .bind("web")
+        .bind(hash)
+        .bind(now)
+        .bind(now)
+        .execute(&mut *tx)
+        .await
+        .expect("insert device");
+        tx.commit().await.expect("commit");
+        (user_id, token)
+    }
+
+    #[allow(clippy::unused_self)]
+    fn client(&self, token: &str) -> reqwest::Client {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(reqwest::header::AUTHORIZATION, common::bearer(token));
+        headers.insert("x-mukke", reqwest::header::HeaderValue::from_static("1"));
+        reqwest::Client::builder()
+            .default_headers(headers)
+            .build()
+            .expect("client")
+    }
+}
+
+impl Drop for IngestApp {
+    fn drop(&mut self) {
+        self.handle.abort();
+    }
+}
+
+struct FakeEnv {
+    fakes: Fakes,
+}
+
+impl FakeEnv {
+    async fn start() -> Self {
+        Self {
+            fakes: Fakes::start().await,
+        }
+    }
+
+    fn clients(&self) -> ClientConfig {
+        ClientConfig {
+            musicbrainz_url: self.fakes.musicbrainz.clone(),
+            cover_art_url: self.fakes.cover_art.clone(),
+            lrclib_url: self.fakes.lrclib.clone(),
+            bin_dir: Some(self.fakes.bin_dir().to_path_buf()),
+        }
+    }
+
+    fn write_script(&self, name: &str, body: &str) {
+        let path = self.fakes.bin_dir().join(name);
+        std::fs::write(&path, body).expect("write fake script");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = std::fs::metadata(&path).expect("metadata").permissions();
+            permissions.set_mode(0o755);
+            std::fs::set_permissions(&path, permissions).expect("chmod");
+        }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.fakes.bin_dir().join(name)
+    }
+}
+
+async fn create_job(
+    client: &reqwest::Client,
+    app: &IngestApp,
+    source: IngestSource,
+    playlist_id: Option<Id>,
+    force: Option<bool>,
+) -> IngestJob {
+    let response = client
+        .post(app.url("/api/v1/ingest/jobs"))
+        .json(&json!({
+            "source": source,
+            "playlistId": playlist_id,
+            "force": force,
+        }))
+        .send()
+        .await
+        .expect("create job response");
+    assert_eq!(response.status(), StatusCode::OK);
+    response.json().await.expect("job json")
+}
+
+async fn get_job(client: &reqwest::Client, app: &IngestApp, id: Id) -> IngestJob {
+    let response = client
+        .get(app.url(&format!("/api/v1/ingest/jobs/{id}")))
+        .send()
+        .await
+        .expect("get job");
+    assert_eq!(response.status(), StatusCode::OK);
+    response.json().await.expect("job json")
+}
+
+async fn wait_job(client: &reqwest::Client, app: &IngestApp, id: Id, seconds: u64) -> IngestJob {
+    let started = Instant::now();
+    loop {
+        let job = get_job(client, app, id).await;
+        if matches!(
+            job.status,
+            IngestStatus::Done
+                | IngestStatus::Failed
+                | IngestStatus::Duplicate
+                | IngestStatus::Cancelled
+        ) {
+            return job;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(seconds),
+            "job {id} timed out with status {:?}",
+            job.status
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+}
+
+fn album_ytm_script() -> String {
+    let album_tracks: Vec<Value> = (1..=10)
+        .map(|number| {
+            json!({
+                "sourceId": format!("song-{number}"),
+                "title": format!("Track {number}"),
+                "artists": ["The Testers"],
+                "durationMs": 2000,
+                "trackNumber": number
+            })
+        })
+        .collect();
+    let album = json!({
+        "kind": "album",
+        "sourceId": "MPREb_fake",
+        "title": "First Light",
+        "artists": ["The Testers"],
+        "year": 2024,
+        "thumbnailUrl": null,
+        "tracks": album_tracks
+    });
+    let album_search = json!([{
+        "kind": "album",
+        "sourceId": "MPREb_fake",
+        "title": "First Light",
+        "artists": ["The Testers"],
+        "album": null,
+        "year": 2024,
+        "durationMs": null,
+        "trackCount": 10,
+        "thumbnailUrl": null
+    }]);
+    format!(
+        "#!/usr/bin/env bash\nset -euo pipefail\ncase \"${{1:-}}\" in\n  songs) echo '{}' ;;\n  albums) echo '{}' ;;\n  album) echo '{}' ;;\n  *) echo '[]' ;;\nesac\n",
+        json!([{
+            "kind": "song",
+            "sourceId": "fake-song",
+            "title": "Morning",
+            "artists": ["The Testers"],
+            "album": "First Light",
+            "year": 2024,
+            "durationMs": 2000,
+            "trackCount": null,
+            "thumbnailUrl": null
+        }]),
+        album_search,
+        album
+    )
+}
+
+fn failing_ytdlp_script(succeed: bool) -> String {
+    let download = if succeed {
+        r#"  out="${out//%(ext)s/opus}"
+  mkdir -p "$(dirname "$out")"
+  cp "$dir/sample.opus" "$out"
+  exit 0"#
+    } else {
+        r#"  echo "ERROR: Unable to extract video data" >&2
+  exit 1"#
+    };
+    format!(
+        r#"#!/usr/bin/env bash
+set -euo pipefail
+dir="$(dirname "$0")"
+out=""
+dump=0
+update=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    -J|--dump-json) dump=1; shift ;;
+    -U) update=1; shift ;;
+    *) shift ;;
+  esac
+done
+if [ "$dump" = "1" ]; then
+  echo '{{"id":"fake-song","title":"Morning","duration":2,"artist":"The Testers","album":"First Light"}}'
+  exit 0
+fi
+if [ "$update" = "1" ]; then
+  echo update >> "$dir/update.log"
+  exit 0
+fi
+if [ -n "$out" ]; then
+  echo download >> "$dir/download.log"
+{download}
+fi
+"#
+    )
+}
+
+fn cancel_ytdlp_script() -> &'static str {
+    r#"#!/usr/bin/env bash
+set -euo pipefail
+dir="$(dirname "$0")"
+out=""
+dump=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    -J|--dump-json) dump=1; shift ;;
+    *) shift ;;
+  esac
+done
+if [ "$dump" = "1" ]; then
+  echo '{"id":"fake-song","title":"Morning","duration":2,"artist":"The Testers","album":"First Light"}'
+  exit 0
+fi
+if [ -n "$out" ]; then
+  sleep 30 &
+  echo $! > "$dir/sleeper.pid"
+  echo $$ > "$dir/shell.pid"
+  touch "$dir/started"
+  wait
+fi
+"#
+}
+
+fn count_lines(path: &std::path::Path) -> usize {
+    std::fs::read_to_string(path).map_or(0, |text| text.lines().count())
+}
+
+async fn track_count(app: &IngestApp) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM tracks")
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("track count")
+}
+
+#[tokio::test]
+async fn song_search_download_tags_lyrics_replaygain_and_changed() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let mut events = app.state.bus.subscribe();
+
+    let response = client
+        .get(app.url("/api/v1/ingest/search?q=morning&kind=song"))
+        .send()
+        .await
+        .expect("search");
+    assert_eq!(response.status(), StatusCode::OK);
+    let results: Vec<mukke_api::ingest::IngestSearchResult> =
+        response.json().await.expect("search json");
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].title, "Morning");
+    assert_eq!(results[0].source_id, "fake-song");
+    assert_eq!(results[0].artists, vec!["The Testers".to_owned()]);
+    assert!(results[0].in_library.is_none());
+
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id: "fake-song".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.title, "Morning");
+    assert_eq!(job.items.len(), 1);
+    assert_eq!(job.items[0].status, IngestStatus::Done);
+    let track_id = job.items[0].track_id.expect("track id");
+
+    let changed = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            match events.recv().await {
+                Ok(Event::Changed { seq, user_id: None }) => return seq,
+                Ok(_) => {}
+                Err(error) => panic!("bus error: {error}"),
+            }
+        }
+    })
+    .await
+    .expect("changed event");
+    assert!(changed > 0);
+
+    let row = sqlx::query_as::<_, (String, String, Option<String>, Option<String>, Option<String>, i64, Option<f64>, String)>(
+        "SELECT title, format, mbid, (SELECT mbid FROM albums WHERE id = tracks.album_id),
+                (SELECT mbid FROM artists WHERE id = (SELECT artist_id FROM albums WHERE id = tracks.album_id)),
+                has_lyrics, rg_track_gain, path
+         FROM tracks WHERE id = ?",
+    )
+    .bind(track_id)
+    .fetch_one(&app.state.db.reader)
+    .await
+    .expect("track row");
+    assert_eq!(row.0, "Morning");
+    assert_eq!(row.1, "opus");
+    assert_eq!(
+        row.2.as_deref(),
+        Some("6f1a7d64-6c1f-4f0a-9d0b-1f2a3b4c5d6e")
+    );
+    assert_eq!(
+        row.3.as_deref(),
+        Some("2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60")
+    );
+    assert_eq!(
+        row.4.as_deref(),
+        Some("1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f")
+    );
+    assert_eq!(row.5, 1);
+    assert!((row.6.expect("track gain") - -3.21).abs() < 0.001);
+    assert_eq!(row.7, "The Testers/First Light (2024)/01 - Morning.opus");
+    let final_path = app.state.config.music_dir.join(&row.7);
+    assert!(final_path.exists());
+    assert!(
+        final_path
+            .parent()
+            .expect("parent")
+            .join("cover.jpg")
+            .exists()
+    );
+    let artwork_id: Option<Id> = sqlx::query_scalar("SELECT artwork_id FROM tracks WHERE id = ?")
+        .bind(track_id)
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("artwork");
+    assert!(artwork_id.is_some());
+    let lyrics: (i64, String, String) =
+        sqlx::query_as("SELECT synced, body, source FROM lyrics WHERE track_id = ?")
+            .bind(track_id)
+            .fetch_one(&app.state.db.reader)
+            .await
+            .expect("lyrics");
+    assert_eq!(lyrics.0, 1);
+    assert_eq!(lyrics.2, "sidecar");
+    assert!(lyrics.1.contains("Testers rise"));
+    assert!(!app.state.paths.ingest().join(job.id.to_string()).exists());
+
+    let response = client
+        .get(app.url("/api/v1/ingest/search?q=morning&kind=song"))
+        .send()
+        .await
+        .expect("search again");
+    let results: Vec<mukke_api::ingest::IngestSearchResult> =
+        response.json().await.expect("search json");
+    assert_eq!(
+        results[0]
+            .in_library
+            .as_ref()
+            .and_then(|item| item.track_id),
+        Some(track_id)
+    );
+
+    let response = client
+        .get(app.url("/api/v1/ingest/jobs?status=done"))
+        .send()
+        .await
+        .expect("list jobs");
+    assert_eq!(response.status(), StatusCode::OK);
+    let page: mukke_api::ingest::IngestJobsPage = response.json().await.expect("jobs page");
+    assert!(page.items.iter().any(|item| item.id == job.id));
+
+    let (_other, other_token) = app.create_user(UserRole::User).await;
+    let other = app.client(&other_token);
+    let response = other
+        .get(app.url("/api/v1/sync?since=0"))
+        .send()
+        .await
+        .expect("sync");
+    assert_eq!(response.status(), StatusCode::OK);
+    let sync: SyncResponse = response.json().await.expect("sync json");
+    assert!(sync.changes.iter().any(|change| {
+        change.entity == ChangeEntity::Track
+            && change.id == track_id.to_string()
+            && matches!(change.data, Some(ChangeData::Track(_)))
+    }));
+}
+
+#[tokio::test]
+async fn album_download_with_ten_tracks_and_one_duplicate() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("ytm-search", &album_ytm_script());
+    let mb_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/ws/2/.*"))
+        .respond_with(|request: &Request| {
+            let query = request
+                .url
+                .query_pairs()
+                .find(|(key, _)| key == "query")
+                .map(|(_, value)| value.to_string())
+                .unwrap_or_default();
+            let title = query
+                .split("recording:\"")
+                .nth(1)
+                .and_then(|rest| rest.split('"').next())
+                .unwrap_or("Track 1")
+                .to_owned();
+            let number = title
+                .trim_start_matches("Track ")
+                .parse::<usize>()
+                .unwrap_or(1);
+            let id_number = if number == 10 { 1 } else { number };
+            let mbid = format!("00000000-0000-4000-8000-{id_number:012}");
+            let body = json!({
+                "recordings": [{
+                    "id": mbid,
+                    "title": title,
+                    "length": 2000,
+                    "score": 100,
+                    "artist-credit": [{
+                        "name": "The Testers",
+                        "artist": {
+                            "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                            "name": "The Testers"
+                        }
+                    }],
+                    "releases": [{
+                        "id": "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60",
+                        "title": "First Light",
+                        "date": "2024",
+                        "status": "Official",
+                        "release-group": { "primary-type": "Album", "secondary-types": [] },
+                        "media": [{
+                            "track-count": 10,
+                            "track": [{
+                                "number": number.to_string(),
+                                "title": title,
+                                "length": 2000,
+                                "recording": { "id": mbid }
+                            }]
+                        }]
+                    }]
+                }]
+            });
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "application/json")
+                .set_body_string(body.to_string())
+        })
+        .mount(&mb_server)
+        .await;
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = mb_server.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+
+    let response = client
+        .get(app.url("/api/v1/ingest/search?q=first+light&kind=album"))
+        .send()
+        .await
+        .expect("album search");
+    assert_eq!(response.status(), StatusCode::OK);
+    let results: Vec<mukke_api::ingest::IngestSearchResult> =
+        response.json().await.expect("album search json");
+    assert_eq!(results[0].kind, IngestKind::Album);
+    assert_eq!(results[0].source_id, "MPREb_fake");
+    assert_eq!(results[0].track_count, Some(10));
+
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Album,
+            source_id: "MPREb_fake".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 90).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.title, "First Light");
+    assert_eq!(job.items.len(), 10);
+    assert_eq!(
+        job.items
+            .iter()
+            .filter(|item| item.status == IngestStatus::Done)
+            .count(),
+        9
+    );
+    let duplicates: Vec<_> = job
+        .items
+        .iter()
+        .filter(|item| item.status == IngestStatus::Duplicate)
+        .collect();
+    assert_eq!(duplicates.len(), 1);
+    assert_eq!(duplicates[0].title, "Track 10");
+    let first_track = job.items[0].track_id.expect("first track");
+    assert_eq!(duplicates[0].duplicate_of, Some(first_track));
+    assert_eq!(track_count(&app).await, 9);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM tracks WHERE album_id = (SELECT album_id FROM tracks WHERE id = ?)")
+            .bind(first_track)
+            .fetch_one(&app.state.db.reader)
+            .await
+            .expect("album tracks"),
+        9
+    );
+    let requests = mb_server.received_requests().await.expect("mb requests");
+    assert_eq!(requests.len(), 10);
+    assert!(requests.iter().all(|request| {
+        request
+            .headers
+            .get("user-agent")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.starts_with("mukke/"))
+    }));
+}
+
+#[tokio::test]
+async fn url_import_downloads_song() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Url {
+            url: "https://example.test/watch?v=abc".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.title, "Morning");
+    assert_eq!(job.items.len(), 1);
+    assert_eq!(job.items[0].status, IngestStatus::Done);
+    assert_eq!(track_count(&app).await, 1);
+    let title: String = sqlx::query_scalar("SELECT title FROM tracks")
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("title");
+    assert_eq!(title, "Morning");
+}
+
+#[tokio::test]
+async fn upload_two_tagged_files_skips_musicbrainz() {
+    let fake = FakeEnv::start().await;
+    let mb_server = MockServer::start().await;
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = mb_server.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let morning = std::fs::read(common::fixture(
+        "The Testers/First Light (2024)/01 - Morning.mp3",
+    ))
+    .expect("morning fixture");
+    let noon = std::fs::read(common::fixture(
+        "The Testers/First Light (2024)/02 - Noon.flac",
+    ))
+    .expect("noon fixture");
+    let form = reqwest::multipart::Form::new()
+        .part(
+            "files[]",
+            reqwest::multipart::Part::bytes(morning).file_name("01 - Morning.mp3"),
+        )
+        .part(
+            "files[]",
+            reqwest::multipart::Part::bytes(noon).file_name("02 - Noon.flac"),
+        );
+    let response = client
+        .post(app.url("/api/v1/ingest/uploads"))
+        .multipart(form)
+        .send()
+        .await
+        .expect("upload");
+    assert_eq!(response.status(), StatusCode::OK);
+    let job: IngestJob = response.json().await.expect("upload job");
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.items.len(), 2);
+    assert!(
+        job.items
+            .iter()
+            .all(|item| item.status == IngestStatus::Done)
+    );
+    assert!(job.items.iter().all(|item| item.track_id.is_some()));
+    let formats: Vec<(String, String)> =
+        sqlx::query_as("SELECT title, format FROM tracks ORDER BY title")
+            .fetch_all(&app.state.db.reader)
+            .await
+            .expect("uploads");
+    assert_eq!(
+        formats,
+        vec![
+            ("Morning".to_owned(), "mp3".to_owned()),
+            ("Noon".to_owned(), "flac".to_owned())
+        ]
+    );
+    let files: Vec<String> = sqlx::query_scalar("SELECT path FROM tracks ORDER BY title")
+        .fetch_all(&app.state.db.reader)
+        .await
+        .expect("paths");
+    for path in files {
+        assert!(app.state.config.music_dir.join(path).exists());
+    }
+    let requests = mb_server
+        .received_requests()
+        .await
+        .expect("received requests");
+    assert!(
+        requests.is_empty(),
+        "uploaded good tags must skip MusicBrainz"
+    );
+    assert!(!app.state.paths.ingest().join(job.id.to_string()).exists());
+}
+
+#[tokio::test]
+async fn downloaded_track_is_added_to_playlist() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let response = client
+        .post(app.url("/api/v1/playlists"))
+        .json(&json!({"name": "Downloads"}))
+        .send()
+        .await
+        .expect("create playlist");
+    assert_eq!(response.status(), StatusCode::OK);
+    let playlist: Value = response.json().await.expect("playlist json");
+    let playlist_id: Id = playlist["id"]
+        .as_str()
+        .expect("playlist id")
+        .parse()
+        .expect("parse playlist id");
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id: "fake-song".to_owned(),
+        },
+        Some(playlist_id),
+        None,
+    )
+    .await;
+    assert_eq!(job.playlist_id, Some(playlist_id));
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let track_id = job.items[0].track_id.expect("track id");
+    let response = client
+        .get(app.url("/api/v1/sync?since=0"))
+        .send()
+        .await
+        .expect("sync");
+    let sync: SyncResponse = response.json().await.expect("sync json");
+    let found = sync.changes.iter().any(|change| {
+        change.entity == ChangeEntity::PlaylistItem
+            && matches!(&change.data, Some(ChangeData::PlaylistItem(item)) if item.track_id == track_id && item.playlist_id == playlist_id)
+    });
+    assert!(found, "playlist item change missing");
+}
+
+#[tokio::test]
+async fn cancelled_job_kills_child_processes_and_cleans_up() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("yt-dlp", cancel_ytdlp_script());
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id: "fake-song".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let started_marker = fake.path("started");
+    let started = Instant::now();
+    while !started_marker.exists() {
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "download never started"
+        );
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let response = client
+        .delete(app.url(&format!("/api/v1/ingest/jobs/{}", job.id)))
+        .send()
+        .await
+        .expect("cancel");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let job = wait_job(&client, &app, job.id, 15).await;
+    assert_eq!(job.status, IngestStatus::Cancelled);
+    assert!(!app.state.paths.ingest().join(job.id.to_string()).exists());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    for name in ["shell.pid", "sleeper.pid"] {
+        let pid = std::fs::read_to_string(fake.path(name))
+            .expect("pid file")
+            .trim()
+            .to_owned();
+        let status = std::process::Command::new("kill")
+            .args(["-0", &pid])
+            .status()
+            .expect("kill -0");
+        assert!(!status.success(), "process {pid} from {name} still alive");
+    }
+}
+
+#[tokio::test]
+async fn failed_job_retries_and_can_be_retried() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("yt-dlp", &failing_ytdlp_script(false));
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id: "fake-song".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 30).await;
+    assert_eq!(job.status, IngestStatus::Failed);
+    assert!(
+        job.error
+            .as_deref()
+            .is_some_and(|error| error.contains("extract"))
+    );
+    assert_eq!(job.items.len(), 1);
+    assert_eq!(job.items[0].status, IngestStatus::Failed);
+    assert_eq!(count_lines(&fake.path("download.log")), 4);
+    assert_eq!(count_lines(&fake.path("update.log")), 1);
+    let temp_dir = app.state.paths.ingest().join(job.id.to_string());
+    assert!(temp_dir.exists(), "failed job keeps its temp dir");
+    fake.write_script("yt-dlp", &failing_ytdlp_script(true));
+    let response = client
+        .post(app.url(&format!("/api/v1/ingest/jobs/{}/retry", job.id)))
+        .json(&json!({"force": false}))
+        .send()
+        .await
+        .expect("retry");
+    assert_eq!(response.status(), StatusCode::OK);
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.items[0].status, IngestStatus::Done);
+    assert!(job.items[0].track_id.is_some());
+    assert!(!temp_dir.exists());
+    assert_eq!(track_count(&app).await, 1);
+}
+
+fn m4a_ytdlp_script() -> &'static str {
+    r#"#!/usr/bin/env bash
+set -euo pipefail
+dir="$(dirname "$0")"
+out=""
+dump=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    -J|--dump-json) dump=1; shift ;;
+    *) shift ;;
+  esac
+done
+if [ "$dump" = "1" ]; then
+  echo '{"id":"fake-m4a","title":"Dawn","duration":2,"artist":"The Testers","album":"Second Wind","release_date":"2025"}'
+  exit 0
+fi
+if [ -n "$out" ]; then
+  out="${out//%(ext)s/m4a}"
+  mkdir -p "$(dirname "$out")"
+  cp "$dir/sample.m4a" "$out"
+fi
+"#
+}
+
+#[tokio::test]
+async fn aac_download_keeps_m4a_format() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("yt-dlp", m4a_ytdlp_script());
+    std::fs::copy(
+        common::fixture("The Testers/Second Wind (2025)/1-01 - Dawn.m4a"),
+        fake.path("sample.m4a"),
+    )
+    .expect("copy m4a fixture");
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id: "fake-m4a".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let (format, path): (String, String) = sqlx::query_as("SELECT format, path FROM tracks")
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("m4a track");
+    assert_eq!(format, "m4a");
+    assert!(
+        std::path::Path::new(&path)
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("m4a")),
+        "{path}"
+    );
+    assert!(app.state.config.music_dir.join(path).exists());
 }
 
 #[tokio::test]
@@ -31,7 +966,7 @@ async fn fakes_serve_recorded_responses() {
         cover
             .headers()
             .get("content-type")
-            .and_then(|v| v.to_str().ok()),
+            .and_then(|value| value.to_str().ok()),
         Some("image/png")
     );
     let fingerprint = fakes
@@ -40,19 +975,47 @@ async fn fakes_serve_recorded_responses() {
         .output()
         .expect("fpcalc");
     assert!(String::from_utf8_lossy(&fingerprint.stdout).contains("FAKEFINGERPRINT"));
-    let download = fakes
-        .command("yt-dlp")
-        .args(["-f", "bestaudio", "-o"])
-        .arg(fakes.bin_dir().join("download.%(ext)s"))
-        .arg("https://example.test/watch")
-        .output()
-        .expect("yt-dlp");
-    assert!(download.status.success());
-    assert!(fakes.bin_dir().join("download.opus").exists());
-    let search = fakes
-        .command("ytm-search")
-        .args(["songs", "morning"])
-        .output()
-        .expect("ytm-search");
-    assert!(String::from_utf8_lossy(&search.stdout).contains("fake-song"));
+}
+
+#[tokio::test]
+#[ignore = "live YouTube Music download"]
+async fn live_download_creative_commons_track() {
+    let source_id = std::env::var("MUKKE_LIVE_YTM_ID").unwrap_or_else(|_| "K4DyBUG242c".to_owned());
+    let app = IngestApp::spawn(ClientConfig::default()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Song,
+            source_id,
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 300).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let track_id = job.items[0].track_id.expect("live track id");
+    let (path, format, has_lyrics, rg_track_gain): (String, String, i64, Option<f64>) =
+        sqlx::query_as("SELECT path, format, has_lyrics, rg_track_gain FROM tracks WHERE id = ?")
+            .bind(track_id)
+            .fetch_one(&app.state.db.reader)
+            .await
+            .expect("live track row");
+    assert!(format == "opus" || format == "m4a", "{format}");
+    assert!(has_lyrics != 0);
+    assert!(rg_track_gain.is_some());
+    let final_path = app.state.config.music_dir.join(&path);
+    assert!(final_path.exists());
+    let probed = mukke_server::library::probe::probe(&final_path).expect("probe live track");
+    assert_ne!(probed.title.trim().len(), 0);
+    assert_ne!(probed.artists.len(), 0);
+    let lyrics_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM lyrics WHERE track_id = ?")
+        .bind(track_id)
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("live lyrics");
+    assert_eq!(lyrics_count, 1);
 }
