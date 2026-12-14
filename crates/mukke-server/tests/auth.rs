@@ -1,8 +1,21 @@
 mod common;
 
+use std::sync::Arc;
+use std::time::Duration;
+
+use argon2::Argon2;
+use argon2::password_hash::{PasswordHasher, SaltString};
 use common::TestApp;
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
+use mukke_server::app::{AppState, Paths};
+use mukke_server::bus::{Bus, Event};
+use mukke_server::config::Config;
+use mukke_server::db::Db;
+use mukke_server::time::now_ms;
+use reqwest::StatusCode;
+use reqwest::header::{HeaderMap, SET_COOKIE};
+use serde_json::json;
 
 fn authorized(status: reqwest::StatusCode) -> bool {
     status != 401 && status != 403
@@ -10,6 +23,69 @@ fn authorized(status: reqwest::StatusCode) -> bool {
 
 fn track_url(app: &TestApp) -> String {
     app.url(&format!("/api/v1/tracks/{}", Id::new()))
+}
+
+fn password_hash(password: &str) -> String {
+    let salt = SaltString::encode_b64(&[7u8; 16]).expect("salt");
+    Argon2::default()
+        .hash_password(password.as_bytes(), &salt)
+        .expect("hash")
+        .to_string()
+}
+
+async fn seed_user(app: &TestApp, username: &str, password: &str, role: UserRole) -> Id {
+    let id = Id::new();
+    let now = now_ms();
+    let hash = password_hash(password);
+    let mut writer = app.state.db.writer.lock().await;
+    sqlx::query!(
+        "INSERT INTO users (id, username, password_hash, role, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
+        id,
+        username,
+        hash,
+        role,
+        now,
+        now
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("insert user");
+    id
+}
+
+async fn login(app: &TestApp, username: &str, password: &str, client: &str) -> reqwest::Response {
+    reqwest::Client::new()
+        .post(app.url("/api/v1/auth/login"))
+        .json(&json!({
+            "username": username,
+            "password": password,
+            "deviceName": "test device",
+            "client": client
+        }))
+        .send()
+        .await
+        .expect("login request")
+}
+
+async fn login_token(app: &TestApp, username: &str, password: &str) -> String {
+    let response = login(app, username, password, "desktop").await;
+    assert_eq!(response.status(), 200);
+    let body: serde_json::Value = response.json().await.expect("body");
+    body["token"].as_str().expect("token").to_owned()
+}
+
+fn cookie_token(headers: &HeaderMap) -> String {
+    let cookie = headers
+        .get(SET_COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .expect("set-cookie");
+    cookie
+        .split(';')
+        .next()
+        .and_then(|pair| pair.strip_prefix("mukke_session="))
+        .expect("cookie value")
+        .to_owned()
 }
 
 #[tokio::test]
@@ -141,4 +217,582 @@ async fn revoked_guest_pin_logs_out() {
         .await
         .expect("request");
     assert_eq!(response.status(), 401);
+}
+
+#[tokio::test]
+async fn login_with_token_and_cookie() {
+    let app = TestApp::spawn().await;
+    let user_id = seed_user(&app, "alice", "correct-horse", UserRole::User).await;
+
+    let token_response = login(&app, "alice", "correct-horse", "desktop").await;
+    assert_eq!(token_response.status(), 200);
+    assert!(token_response.headers().get(SET_COOKIE).is_none());
+    let body: serde_json::Value = token_response.json().await.expect("body");
+    assert_eq!(body["user"]["id"], user_id.to_string());
+    assert_eq!(body["user"]["username"], "alice");
+    assert_eq!(body["user"]["role"], "user");
+    assert_eq!(body["device"]["name"], "test device");
+    assert_eq!(body["device"]["client"], "desktop");
+    assert_eq!(body["device"]["current"], true);
+    let token = body["token"].as_str().expect("token").to_owned();
+    assert!(token.starts_with("mk_"));
+
+    let me = app
+        .client(&token)
+        .get(app.url("/api/v1/auth/me"))
+        .send()
+        .await
+        .expect("me");
+    assert_eq!(me.status(), 200);
+    let me_body: serde_json::Value = me.json().await.expect("me body");
+    assert_eq!(me_body["user"]["username"], "alice");
+    assert_eq!(me_body["device"]["current"], true);
+
+    let cookie_response = login(&app, "alice", "correct-horse", "web").await;
+    assert_eq!(cookie_response.status(), 200);
+    let cookie_header = cookie_response
+        .headers()
+        .get(SET_COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .expect("cookie header")
+        .to_owned();
+    assert!(cookie_header.contains("mukke_session=mk_"));
+    assert!(cookie_header.contains("Max-Age=34560000"));
+    assert!(cookie_header.contains("Path=/"));
+    assert!(cookie_header.contains("HttpOnly"));
+    assert!(cookie_header.contains("SameSite=Lax"));
+    assert!(!cookie_header.contains("Secure"));
+    let cookie_headers = cookie_response.headers().clone();
+    let cookie_body: serde_json::Value = cookie_response.json().await.expect("cookie body");
+    assert!(cookie_body["token"].is_null());
+    let cookie_token = cookie_token(&cookie_headers);
+
+    let cookie_me = reqwest::Client::new()
+        .get(app.url("/api/v1/auth/me"))
+        .headers(TestApp::cookie_headers(&cookie_token))
+        .send()
+        .await
+        .expect("cookie me");
+    assert_eq!(cookie_me.status(), 200);
+
+    let logout = reqwest::Client::new()
+        .post(app.url("/api/v1/auth/logout"))
+        .headers(TestApp::cookie_headers(&cookie_token))
+        .header("x-mukke", "1")
+        .send()
+        .await
+        .expect("logout");
+    assert_eq!(logout.status(), 204);
+    assert_eq!(
+        reqwest::Client::new()
+            .get(app.url("/api/v1/auth/me"))
+            .headers(TestApp::cookie_headers(&cookie_token))
+            .send()
+            .await
+            .expect("me after logout")
+            .status(),
+        401
+    );
+}
+
+#[tokio::test]
+async fn wrong_password_and_unknown_user_are_the_same() {
+    let app = TestApp::spawn().await;
+    seed_user(&app, "bob", "correct-horse", UserRole::User).await;
+    let wrong = login(&app, "bob", "wrong-password", "desktop").await;
+    let unknown = login(&app, "nobody", "wrong-password", "desktop").await;
+    assert_eq!(wrong.status(), 401);
+    assert_eq!(unknown.status(), 401);
+    let wrong_body: serde_json::Value = wrong.json().await.expect("wrong body");
+    let unknown_body: serde_json::Value = unknown.json().await.expect("unknown body");
+    assert_eq!(wrong_body, unknown_body);
+    assert_eq!(wrong_body["error"]["code"], "unauthorized");
+}
+
+#[tokio::test]
+async fn login_rate_limit() {
+    let app = TestApp::spawn().await;
+    seed_user(&app, "carol", "correct-horse", UserRole::User).await;
+    for _ in 0..5 {
+        let response = login(&app, "carol", "bad-password", "desktop").await;
+        assert_eq!(response.status(), 401);
+    }
+    let limited = login(&app, "carol", "correct-horse", "desktop").await;
+    assert_eq!(limited.status(), 429);
+    let retry_after = limited
+        .headers()
+        .get("retry-after")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .expect("retry-after");
+    assert!(retry_after >= 1);
+    let body: serde_json::Value = limited.json().await.expect("limited body");
+    assert_eq!(body["error"]["code"], "rate_limited");
+
+    let guest = reqwest::Client::new()
+        .post(app.url("/api/v1/auth/guest"))
+        .json(&json!({
+            "pin": "00000000",
+            "deviceName": "guest device",
+            "client": "web"
+        }))
+        .send()
+        .await
+        .expect("guest login");
+    assert_eq!(guest.status(), 429);
+}
+
+#[tokio::test]
+async fn guest_login_and_pin_revocation() {
+    let app = TestApp::spawn().await;
+    let admin_id = seed_user(&app, "admin", "admin-password", UserRole::Admin).await;
+    let admin_token = login_token(&app, "admin", "admin-password").await;
+    let admin = app.client(&admin_token);
+
+    let created = admin
+        .post(app.url("/api/v1/admin/guest-pins"))
+        .json(&json!({ "label": "Kitchen" }))
+        .send()
+        .await
+        .expect("create pin");
+    assert_eq!(created.status(), 200);
+    let created_body: serde_json::Value = created.json().await.expect("created body");
+    let pin = created_body["pin"].as_str().expect("pin").to_owned();
+    assert_eq!(pin.len(), 8);
+    assert!(pin.chars().all(|c| c.is_ascii_digit()));
+    let pin_id = created_body["id"].as_str().expect("pin id").to_owned();
+
+    let login_response = reqwest::Client::new()
+        .post(app.url("/api/v1/auth/guest"))
+        .json(&json!({
+            "pin": pin,
+            "deviceName": "kitchen tablet",
+            "client": "web"
+        }))
+        .send()
+        .await
+        .expect("guest login");
+    assert_eq!(login_response.status(), 200);
+    let guest_headers = login_response.headers().clone();
+    let guest_body: serde_json::Value = login_response.json().await.expect("guest body");
+    assert_eq!(guest_body["user"]["role"], "guest");
+    assert_eq!(guest_body["user"]["username"], "Kitchen");
+    assert_eq!(guest_body["device"]["client"], "web");
+    let guest_device_id = guest_body["device"]["id"]
+        .as_str()
+        .expect("device id")
+        .to_owned();
+    let guest_cookie = cookie_token(&guest_headers);
+
+    let pins = admin
+        .get(app.url("/api/v1/admin/guest-pins"))
+        .send()
+        .await
+        .expect("pins");
+    assert_eq!(pins.status(), 200);
+    let pins_body: serde_json::Value = pins.json().await.expect("pins body");
+    assert_eq!(pins_body[0]["activeDevices"], 1);
+    assert!(pins_body[0]["revokedAt"].is_null());
+
+    let guest_me = reqwest::Client::new()
+        .get(app.url("/api/v1/auth/me"))
+        .headers(TestApp::cookie_headers(&guest_cookie))
+        .send()
+        .await
+        .expect("guest me");
+    assert_eq!(guest_me.status(), 200);
+    let guest_me_body: serde_json::Value = guest_me.json().await.expect("guest me body");
+    assert_eq!(guest_me_body["user"]["role"], "guest");
+
+    let guest_write = reqwest::Client::new()
+        .post(app.url("/api/v1/playlists"))
+        .headers(TestApp::cookie_headers(&guest_cookie))
+        .header("x-mukke", "1")
+        .json(&json!({ "name": "nope" }))
+        .send()
+        .await
+        .expect("guest write");
+    assert_eq!(guest_write.status(), 403);
+
+    let mut events = app.state.bus.subscribe();
+    let revoke = admin
+        .delete(app.url(&format!("/api/v1/admin/guest-pins/{pin_id}")))
+        .send()
+        .await
+        .expect("revoke");
+    assert_eq!(revoke.status(), 204);
+    let first = tokio::time::timeout(Duration::from_secs(1), events.recv())
+        .await
+        .expect("event timeout")
+        .expect("event");
+    assert!(
+        matches!(first, Event::GuestPinRevoked { pin_id: event_id } if event_id.to_string() == pin_id)
+    );
+    let second = tokio::time::timeout(Duration::from_secs(1), events.recv())
+        .await
+        .expect("event timeout")
+        .expect("event");
+    assert!(
+        matches!(second, Event::DeviceRevoked { device_id } if device_id.to_string() == guest_device_id)
+    );
+
+    let after = reqwest::Client::new()
+        .get(app.url("/api/v1/auth/me"))
+        .headers(TestApp::cookie_headers(&guest_cookie))
+        .send()
+        .await
+        .expect("guest me after revoke");
+    assert_eq!(after.status(), 401);
+
+    let pins_after = admin
+        .get(app.url("/api/v1/admin/guest-pins"))
+        .send()
+        .await
+        .expect("pins after");
+    let pins_after_body: serde_json::Value = pins_after.json().await.expect("pins after body");
+    assert_eq!(pins_after_body[0]["activeDevices"], 0);
+    assert!(!pins_after_body[0]["revokedAt"].is_null());
+
+    let users = admin
+        .get(app.url("/api/v1/admin/users"))
+        .send()
+        .await
+        .expect("users");
+    assert_eq!(users.status(), 200);
+    let users_body: serde_json::Value = users.json().await.expect("users body");
+    assert!(
+        users_body
+            .as_array()
+            .is_some_and(|items| items.len() == 1 && items[0]["id"] == admin_id.to_string())
+    );
+}
+
+#[tokio::test]
+async fn last_admin_cannot_be_deleted() {
+    let app = TestApp::spawn().await;
+    let admin_id = seed_user(&app, "admin", "admin-password", UserRole::Admin).await;
+    let admin_token = login_token(&app, "admin", "admin-password").await;
+    let admin = app.client(&admin_token);
+    let response = admin
+        .delete(app.url(&format!("/api/v1/admin/users/{admin_id}")))
+        .send()
+        .await
+        .expect("delete admin");
+    assert_eq!(response.status(), 409);
+    let body: serde_json::Value = response.json().await.expect("body");
+    assert_eq!(body["error"]["code"], "conflict");
+    let update = admin
+        .patch(app.url(&format!("/api/v1/admin/users/{admin_id}")))
+        .json(&json!({ "role": "user" }))
+        .send()
+        .await
+        .expect("demote admin");
+    assert_eq!(update.status(), 409);
+}
+
+#[tokio::test]
+async fn admin_manages_users_and_devices() {
+    let app = TestApp::spawn().await;
+    seed_user(&app, "root", "root-password", UserRole::Admin).await;
+    let admin_token = login_token(&app, "root", "root-password").await;
+    let admin = app.client(&admin_token);
+
+    let created = admin
+        .post(app.url("/api/v1/admin/users"))
+        .json(&json!({
+            "username": "dave",
+            "password": "dave-password",
+            "role": "user"
+        }))
+        .send()
+        .await
+        .expect("create user");
+    assert_eq!(created.status(), 200);
+    let created_body: serde_json::Value = created.json().await.expect("created body");
+    let user_id = created_body["id"].as_str().expect("user id").to_owned();
+    assert_eq!(created_body["username"], "dave");
+    assert_eq!(created_body["role"], "user");
+
+    let duplicate = admin
+        .post(app.url("/api/v1/admin/users"))
+        .json(&json!({
+            "username": "dave",
+            "password": "dave-password",
+            "role": "user"
+        }))
+        .send()
+        .await
+        .expect("duplicate");
+    assert_eq!(duplicate.status(), 409);
+
+    let short = admin
+        .post(app.url("/api/v1/admin/users"))
+        .json(&json!({
+            "username": "shorty",
+            "password": "short",
+            "role": "user"
+        }))
+        .send()
+        .await
+        .expect("short password");
+    assert_eq!(short.status(), 400);
+
+    let user_token = login_token(&app, "dave", "dave-password").await;
+    let user_client = app.client(&user_token);
+    let devices = user_client
+        .get(app.url("/api/v1/auth/devices"))
+        .send()
+        .await
+        .expect("devices");
+    assert_eq!(devices.status(), 200);
+    let devices_body: serde_json::Value = devices.json().await.expect("devices body");
+    let first_device_id = devices_body[0]["id"]
+        .as_str()
+        .expect("device id")
+        .to_owned();
+    assert_eq!(devices_body[0]["current"], true);
+
+    let logout = user_client
+        .post(app.url("/api/v1/auth/logout"))
+        .send()
+        .await
+        .expect("logout");
+    assert_eq!(logout.status(), 204);
+    assert_eq!(
+        user_client
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("me after logout")
+            .status(),
+        401
+    );
+
+    let user_token = login_token(&app, "dave", "dave-password").await;
+    let user_client = app.client(&user_token);
+    let other_token = login_token(&app, "dave", "dave-password").await;
+    let other_client = app.client(&other_token);
+    let devices = user_client
+        .get(app.url("/api/v1/auth/devices"))
+        .send()
+        .await
+        .expect("devices");
+    let devices_body: serde_json::Value = devices.json().await.expect("devices body");
+    assert_eq!(devices_body.as_array().map(Vec::len), Some(2));
+    let current_device_id = devices_body
+        .as_array()
+        .and_then(|items| items.iter().find(|device| device["current"] == true))
+        .and_then(|device| device["id"].as_str())
+        .expect("current device")
+        .to_owned();
+    let other_device_id = devices_body
+        .as_array()
+        .and_then(|items| items.iter().find(|device| device["current"] == false))
+        .and_then(|device| device["id"].as_str())
+        .expect("other device")
+        .to_owned();
+    assert_ne!(first_device_id, current_device_id);
+    let delete_other = user_client
+        .delete(app.url(&format!("/api/v1/auth/devices/{other_device_id}")))
+        .send()
+        .await
+        .expect("delete other device");
+    assert_eq!(delete_other.status(), 204);
+    assert_eq!(
+        other_client
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("other device logged out")
+            .status(),
+        401
+    );
+
+    let update = admin
+        .patch(app.url(&format!("/api/v1/admin/users/{user_id}")))
+        .json(&json!({ "role": "admin" }))
+        .send()
+        .await
+        .expect("promote");
+    assert_eq!(update.status(), 200);
+    let update_body: serde_json::Value = update.json().await.expect("update body");
+    assert_eq!(update_body["role"], "admin");
+
+    let deleted = admin
+        .delete(app.url(&format!("/api/v1/admin/users/{user_id}")))
+        .send()
+        .await
+        .expect("delete dave");
+    assert_eq!(deleted.status(), 204);
+    assert_eq!(
+        user_client
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("deleted user logged out")
+            .status(),
+        401
+    );
+}
+
+#[tokio::test]
+async fn password_change_keeps_other_devices_logged_in() {
+    let app = TestApp::spawn().await;
+    seed_user(&app, "erin", "erin-password", UserRole::User).await;
+    let token = login_token(&app, "erin", "erin-password").await;
+    let client = app.client(&token);
+
+    let wrong_current = client
+        .post(app.url("/api/v1/auth/password"))
+        .json(&json!({
+            "currentPassword": "not-the-password",
+            "newPassword": "new-erin-password"
+        }))
+        .send()
+        .await
+        .expect("wrong current");
+    assert_eq!(wrong_current.status(), 400);
+
+    let short_new = client
+        .post(app.url("/api/v1/auth/password"))
+        .json(&json!({
+            "currentPassword": "erin-password",
+            "newPassword": "short"
+        }))
+        .send()
+        .await
+        .expect("short new");
+    assert_eq!(short_new.status(), 400);
+
+    let changed = client
+        .post(app.url("/api/v1/auth/password"))
+        .json(&json!({
+            "currentPassword": "erin-password",
+            "newPassword": "new-erin-password"
+        }))
+        .send()
+        .await
+        .expect("change password");
+    assert_eq!(changed.status(), 204);
+    assert_eq!(
+        client
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("old token still valid")
+            .status(),
+        200
+    );
+    let old_login = login(&app, "erin", "erin-password", "desktop").await;
+    assert_eq!(old_login.status(), 401);
+    let new_login = login(&app, "erin", "new-erin-password", "desktop").await;
+    assert_eq!(new_login.status(), 200);
+    let devices: serde_json::Value = client
+        .get(app.url("/api/v1/auth/devices"))
+        .send()
+        .await
+        .expect("devices")
+        .json()
+        .await
+        .expect("devices body");
+    assert_eq!(devices.as_array().map(Vec::len), Some(2));
+}
+
+#[tokio::test]
+async fn bootstrap_admin_from_config() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let config = Config {
+        data_dir: dir.path().join("data"),
+        music_dir: dir.path().join("music"),
+        admin_username: Some("boss".to_owned()),
+        admin_password: Some("boss-password".to_owned()),
+        ..Config::default()
+    };
+    std::fs::create_dir_all(&config.data_dir).expect("data dir");
+    let paths = Paths::new(&config);
+    let db = Db::connect(&paths.db()).await.expect("database");
+    let state = AppState {
+        config,
+        db: Arc::new(db),
+        bus: Bus::new(),
+        paths,
+    };
+    mukke_server::auth::start(&state).await.expect("start");
+    let users =
+        sqlx::query!(r#"SELECT username AS "username!", role AS "role!: UserRole" FROM users"#)
+            .fetch_all(&state.db.reader)
+            .await
+            .expect("users");
+    assert_eq!(users.len(), 1);
+    assert_eq!(users[0].username, "boss");
+    assert_eq!(users[0].role, UserRole::Admin);
+}
+
+#[tokio::test]
+async fn expired_guest_devices_are_deleted() {
+    let app = TestApp::spawn().await;
+    let admin_id = seed_user(&app, "admin", "admin-password", UserRole::Admin).await;
+    let pin_id = Id::new();
+    let device_id = Id::new();
+    let now = now_ms();
+    let pin_lookup = vec![1u8];
+    let token_hash = vec![2u8];
+    let expires_at = now - 1;
+    let mut writer = app.state.db.writer.lock().await;
+    sqlx::query!(
+        "INSERT INTO guest_pins (id, label, pin_hash, pin_lookup, created_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
+        pin_id,
+        "expired",
+        "unused",
+        pin_lookup,
+        admin_id,
+        now
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("pin");
+    sqlx::query!(
+        "INSERT INTO devices (id, guest_pin_id, name, client, token_hash, created_at, last_seen_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        device_id,
+        pin_id,
+        "expired device",
+        "web",
+        token_hash,
+        now,
+        now,
+        expires_at
+    )
+    .execute(&mut *writer)
+    .await
+    .expect("device");
+    drop(writer);
+    mukke_server::auth::cleanup_expired_devices(&app.state)
+        .await
+        .expect("cleanup");
+    let remaining = sqlx::query_scalar!(
+        r#"SELECT id AS "id!: Id" FROM devices WHERE id = ?"#,
+        device_id
+    )
+    .fetch_optional(&app.state.db.reader)
+    .await
+    .expect("remaining");
+    assert!(remaining.is_none());
+}
+
+#[tokio::test]
+async fn missing_pin_is_unauthorized() {
+    let app = TestApp::spawn().await;
+    let response = reqwest::Client::new()
+        .post(app.url("/api/v1/auth/guest"))
+        .json(&json!({
+            "pin": "12345678",
+            "deviceName": "guest device",
+            "client": "desktop"
+        }))
+        .send()
+        .await
+        .expect("guest login");
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM devices\n             WHERE guest_pin_id IS NOT NULL AND expires_at IS NOT NULL AND expires_at <= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "279c1087602018078e14efd568388bf86921f75898d1024ab420d3df2c99dbbb"
+}

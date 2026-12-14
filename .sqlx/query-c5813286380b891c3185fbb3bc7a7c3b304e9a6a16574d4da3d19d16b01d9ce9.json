@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT username AS \"username!\", role AS \"role!: UserRole\" FROM users",
+  "describe": {
+    "columns": [
+      {
+        "name": "username!",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "role!: UserRole",
+        "ordinal": 1,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c5813286380b891c3185fbb3bc7a7c3b304e9a6a16574d4da3d19d16b01d9ce9"
+}

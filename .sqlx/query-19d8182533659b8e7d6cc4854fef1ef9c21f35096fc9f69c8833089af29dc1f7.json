@@ -1,0 +1,44 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\", label AS \"label!\", pin_hash AS \"pin_hash!\",\n                  expires_at AS \"expires_at: i64\", revoked_at AS \"revoked_at: i64\"\n           FROM guest_pins WHERE pin_lookup = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "label!",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "pin_hash!",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "expires_at: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "revoked_at: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "19d8182533659b8e7d6cc4854fef1ef9c21f35096fc9f69c8833089af29dc1f7"
+}
