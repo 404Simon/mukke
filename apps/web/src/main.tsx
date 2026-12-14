@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { bootSession, useSession } from "./data/session";
 import { routeTree } from "./routeTree.gen";
+import { preloadRoute } from "./shell/preload";
 import { initTheme } from "./shell/theme";
 import "./index.css";
 
@@ -21,8 +22,9 @@ if (container === null) {
 
 async function start() {
   initTheme();
+  const preload = preloadRoute(router, window.location.pathname);
   try {
-    await bootSession();
+    await Promise.all([preload, bootSession()]);
   } catch {
     useSession.setState({ status: "anonymous", user: null, device: null, dataReady: false });
   }

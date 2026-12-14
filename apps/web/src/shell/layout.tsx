@@ -35,7 +35,6 @@ import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui/sheet";
-import { Spinner } from "../ui/spinner";
 import { loadExtensions } from "./extension";
 import { dispatchKeyBinding, useRegistry } from "./registry";
 import { ShortcutHelp } from "./shortcut-help";
@@ -545,7 +544,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openPalette = useShellUi((state) => state.openPalette);
   const toggleSidebar = useShellUi((state) => state.toggleSidebar);
   const setMode = useTheme((state) => state.setMode);
-  const dataReady = useSession((state) => state.dataReady);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -669,15 +667,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Topbar />
           <SyncProgress />
           <div className="flex min-h-0 flex-1">
-            <main className="min-w-0 flex-1 overflow-auto">
-              {dataReady ? (
-                children
-              ) : (
-                <div className="grid h-full place-items-center">
-                  <Spinner />
-                </div>
-              )}
-            </main>
+            <main className="min-w-0 flex-1 overflow-auto">{children}</main>
             <RightPanel />
           </div>
           <footer

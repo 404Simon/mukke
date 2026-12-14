@@ -20,12 +20,6 @@ interface LikeRow extends Like {
   key: string;
 }
 
-interface Snapshot {
-  userId: string | null;
-  since: number;
-  data: StoreData;
-}
-
 class MukkeDb extends Dexie {
   artists!: Table<Artist, string>;
   albums!: Table<Album, string>;
@@ -123,8 +117,103 @@ function applyPersistOperations(d: MukkeDb, operations: EntityPatch[]): Promise<
   return Promise.all(tasks);
 }
 
-async function readMeta(d: MukkeDb): Promise<{ userId: string | null; since: number }> {
-  const rows = await d.meta.toArray();
+const TABLE_KEYS = {
+  artists: "id",
+  albums: "id",
+  tracks: "id",
+  playlists: "id",
+  playlistItems: "id",
+  likes: "key",
+} as const;
+
+type SnapshotTable = keyof typeof TABLE_KEYS;
+
+const TABLE_ORDER: SnapshotTable[] = [
+  "artists",
+  "albums",
+  "tracks",
+  "playlists",
+  "playlistItems",
+  "likes",
+];
+
+const FIRST_CHUNK = 120;
+const CHUNK = 400;
+
+interface TableCursor {
+  table: SnapshotTable;
+  after: IDBValidKey | undefined;
+  done: boolean;
+}
+
+function readTableChunk<T>(
+  idb: IDBDatabase,
+  table: SnapshotTable,
+  after: IDBValidKey | undefined,
+  limit: number,
+): Promise<T[]> {
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(table, "readonly");
+    const range = after === undefined ? undefined : IDBKeyRange.lowerBound(after, true);
+    const request = tx.objectStore(table).getAll(range, limit);
+    request.onsuccess = () => resolve(request.result as T[]);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function fetchBatch(
+  idb: IDBDatabase,
+  cursors: TableCursor[],
+  limit: number,
+): Promise<Partial<StoreData>> {
+  const lists = await Promise.all(
+    cursors.map((cursor) => readTableChunk<unknown>(idb, cursor.table, cursor.after, limit)),
+  );
+  const batch: Partial<StoreData> = {};
+  cursors.forEach((cursor, index) => {
+    const rows = lists[index] ?? [];
+    if (rows.length < limit) {
+      cursor.done = true;
+    } else {
+      const last = rows[rows.length - 1];
+      if (last !== undefined && typeof last === "object") {
+        cursor.after = (last as Record<string, unknown>)[TABLE_KEYS[cursor.table]] as IDBValidKey;
+      }
+    }
+    if (rows.length === 0) return;
+    switch (cursor.table) {
+      case "artists":
+        batch.artists = rows as Artist[];
+        break;
+      case "albums":
+        batch.albums = rows as Album[];
+        break;
+      case "tracks":
+        batch.tracks = rows as Track[];
+        break;
+      case "playlists":
+        batch.playlists = rows as Playlist[];
+        break;
+      case "playlistItems":
+        batch.playlistItems = rows as PlaylistItem[];
+        break;
+      case "likes":
+        batch.likes = (rows as LikeRow[]).map(({ key: _key, ...like }) => like);
+        break;
+    }
+  });
+  return batch;
+}
+
+export async function loadSnapshotMeta(): Promise<{ userId: string | null; since: number }> {
+  const d = database();
+  await d.open();
+  const rows = await new Promise<MetaRow[]>((resolve, reject) => {
+    const tx = d.backendDB().transaction("meta", "readonly");
+    const request = tx.objectStore("meta").getAll();
+    request.onsuccess = () => resolve(request.result as MetaRow[]);
+    request.onerror = () => reject(request.error);
+  });
   let userId: string | null = null;
   let since = 0;
   for (const row of rows) {
@@ -134,32 +223,33 @@ async function readMeta(d: MukkeDb): Promise<{ userId: string | null; since: num
   return { userId, since };
 }
 
-async function readAll(d: MukkeDb): Promise<StoreData> {
-  const [artists, albums, tracks, playlists, playlistItems, likeRows] = await Promise.all([
-    d.artists.toArray(),
-    d.albums.toArray(),
-    d.tracks.toArray(),
-    d.playlists.toArray(),
-    d.playlistItems.toArray(),
-    d.likes.toArray(),
-  ]);
-  return {
-    artists,
-    albums,
-    tracks,
-    playlists,
-    playlistItems,
-    likes: likeRows.map(({ key: _key, ...like }) => like),
-  };
-}
-
-export async function loadSnapshot(): Promise<Snapshot> {
+export async function loadSnapshotChunks(
+  onBatch: (batch: Partial<StoreData>) => void,
+  isCancelled: () => boolean = () => false,
+): Promise<void> {
   const d = database();
-  return d.transaction("r", entityTables(d), async () => {
-    const meta = await readMeta(d);
-    const data = await readAll(d);
-    return { userId: meta.userId, since: meta.since, data };
-  });
+  await d.open();
+  const idb = d.backendDB();
+  const cursors: TableCursor[] = TABLE_ORDER.map((table) => ({
+    table,
+    after: undefined,
+    done: false,
+  }));
+  const first = await fetchBatch(idb, cursors, FIRST_CHUNK);
+  if (isCancelled()) return;
+  onBatch(first);
+  for (;;) {
+    const active = cursors.filter((cursor) => !cursor.done);
+    if (active.length === 0) return;
+    for (const cursor of active) {
+      if (isCancelled()) return;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (isCancelled()) return;
+      const batch = await fetchBatch(idb, [cursor], CHUNK);
+      if (isCancelled()) return;
+      onBatch(batch);
+    }
+  }
 }
 
 export async function bindUser(userId: string): Promise<void> {

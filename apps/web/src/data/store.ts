@@ -192,6 +192,74 @@ export class LibraryStore {
     this.emit(emptyAffected(true));
   }
 
+  loadChunk(data: Partial<StoreData>) {
+    const affected = emptyAffected();
+    let added = 0;
+    if (data.artists !== undefined) {
+      for (const artist of data.artists) {
+        this.artists.set(artist.id, artist);
+        affected.artists.add(artist.id);
+        added += 1;
+      }
+      if (data.artists.length > 0) this.invalidateSorts();
+    }
+    if (data.albums !== undefined) {
+      for (const album of data.albums) {
+        const old = this.albums.get(album.id);
+        if (old !== undefined) this.indexAlbumRemove(old);
+        this.albums.set(album.id, album);
+        this.indexAlbumAdd(album);
+        affected.albums.add(album.id);
+        added += 1;
+      }
+      if (data.albums.length > 0) this.invalidateSorts();
+    }
+    if (data.tracks !== undefined) {
+      for (const track of data.tracks) {
+        const old = this.tracks.get(track.id);
+        if (old !== undefined) this.indexTrackRemove(old);
+        this.tracks.set(track.id, track);
+        this.indexTrackAdd(track);
+        affected.tracks.add(track.id);
+        added += 1;
+      }
+    }
+    if (data.playlists !== undefined) {
+      for (const playlist of data.playlists) {
+        this.playlists.set(playlist.id, playlist);
+        affected.playlists.add(playlist.id);
+        added += 1;
+      }
+    }
+    if (data.playlistItems !== undefined) {
+      for (const item of data.playlistItems) {
+        const old = this.playlistItems.get(item.id);
+        if (old !== undefined) this.indexPlaylistItemRemove(old);
+        this.playlistItems.set(item.id, item);
+        this.indexPlaylistItemAdd(item);
+        affected.playlistItems.add(item.id);
+        added += 1;
+      }
+    }
+    if (data.likes !== undefined) {
+      for (const like of data.likes) {
+        const key = likeKey(like.kind, like.itemId);
+        const old = this.likes.get(key);
+        if (old !== undefined) this.indexLikeRemove(old);
+        this.likes.set(key, like);
+        this.indexLikeAdd(like);
+        affected.likes.add(key);
+        added += 1;
+      }
+    }
+    if (added > 0) this.emit(affected);
+  }
+
+  bumpVersion() {
+    this.version += 1;
+    for (const listener of Array.from(this.listeners)) listener();
+  }
+
   snapshot(): StoreData {
     return {
       artists: [...this.artists.values()],

@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { api, onUnauthorized, unwrap } from "../api/client";
 import type { Device, MeResponse, User } from "../api/types";
 import * as persist from "./persist";
-import { initSearch } from "./search";
 import { store } from "./store";
 import { startSync, syncController } from "./sync";
 import { getDeviceName, on, startConnection, stopConnection } from "./ws";
@@ -28,38 +27,38 @@ let hydrateGeneration = 0;
 async function hydrateUser(userId: string): Promise<void> {
   const generation = ++hydrateGeneration;
   useSession.setState({ dataReady: false });
-  let snapshot: Awaited<ReturnType<typeof persist.loadSnapshot>> | null = null;
+  const cancelled = () =>
+    generation !== hydrateGeneration || useSession.getState().status !== "authenticated";
+  let meta: Awaited<ReturnType<typeof persist.loadSnapshotMeta>> | null = null;
   try {
-    snapshot = await persist.loadSnapshot();
+    meta = await persist.loadSnapshotMeta();
   } catch {
-    snapshot = null;
+    meta = null;
   }
-  if (generation !== hydrateGeneration || useSession.getState().status !== "authenticated") {
-    return;
-  }
+  if (cancelled()) return;
   let since = 0;
   try {
-    if (snapshot !== null && snapshot.userId === userId) {
-      store.loadAll(snapshot.data);
-      since = snapshot.since;
+    if (meta !== null && meta.userId === userId) {
+      since = meta.since;
+      store.clear();
+      await persist.loadSnapshotChunks((batch) => store.loadChunk(batch), cancelled);
     } else {
-      if (snapshot !== null && snapshot.userId === null) {
+      if (meta !== null && meta.userId === null) {
         await persist.bindUser(userId);
       } else {
         await persist.resetForUser(userId);
       }
-      if (generation !== hydrateGeneration || useSession.getState().status !== "authenticated") {
-        return;
-      }
+      if (cancelled()) return;
       store.clear();
     }
   } catch {
     store.clear();
+    since = 0;
   }
-  initSearch();
-  if (generation !== hydrateGeneration || useSession.getState().status !== "authenticated") {
-    return;
-  }
+  if (cancelled()) return;
+  void import("./search").then(({ initSearch }) => {
+    if (!cancelled()) initSearch();
+  });
   useSession.setState({ dataReady: true });
   void startSync(since, since === 0 && store.trackCount() === 0);
 }
