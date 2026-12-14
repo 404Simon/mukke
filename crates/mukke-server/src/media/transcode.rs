@@ -442,7 +442,6 @@ fn streaming_response(
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "audio/ogg")
-        .header(header::CONTENT_ENCODING, "identity")
         .header(header::CACHE_CONTROL, file::IMMUTABLE)
         .body(Body::from_stream(stream))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())

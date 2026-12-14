@@ -84,9 +84,6 @@ pub(crate) async fn serve(
     builder = builder
         .status(status)
         .header(header::CONTENT_LENGTH, length.to_string());
-    if status == StatusCode::OK && !content_type.starts_with("image/") {
-        builder = builder.header(header::CONTENT_ENCODING, "identity");
-    }
     if status == StatusCode::PARTIAL_CONTENT {
         builder = builder.header(
             header::CONTENT_RANGE,
