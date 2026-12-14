@@ -9,8 +9,6 @@ use axum::http::HeaderMap;
 use crate::app::AppState;
 
 const WINDOW: Duration = Duration::from_secs(60);
-const PER_IP_LIMIT: usize = 5;
-const GLOBAL_LIMIT: usize = 30;
 
 #[derive(Default)]
 struct Bucket {
@@ -36,10 +34,10 @@ pub fn check(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<
     let ip_retry = bucket
         .per_ip
         .get(&ip)
-        .filter(|queue| queue.len() >= PER_IP_LIMIT)
+        .filter(|queue| queue.len() >= state.config.login_limit)
         .map(|queue| retry_after(queue, now));
-    let global_retry =
-        (bucket.global.len() >= GLOBAL_LIMIT).then(|| retry_after(&bucket.global, now));
+    let global_retry = (bucket.global.len() >= state.config.login_limit * 6)
+        .then(|| retry_after(&bucket.global, now));
     match (ip_retry, global_retry) {
         (Some(per_ip), Some(global)) => return Err(per_ip.max(global)),
         (Some(retry), None) | (None, Some(retry)) => return Err(retry),

@@ -61,6 +61,7 @@ All settings come from environment variables.
 | `MUKKE_INGEST_WORKERS` | `2` | Parallel download jobs |
 | `MUKKE_YTDLP_AUTO_UPDATE` | `true` | Update yt-dlp at start and every 24 hours |
 | `MUKKE_LOG` | `info` | tracing filter |
+| `MUKKE_LOGIN_LIMIT` | `5` | logins per minute per IP, 6 times that globally |
 
 Data directory:
 
