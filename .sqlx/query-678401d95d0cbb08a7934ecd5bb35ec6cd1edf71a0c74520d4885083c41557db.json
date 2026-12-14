@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM changes WHERE entity = ? AND entity_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "678401d95d0cbb08a7934ecd5bb35ec6cd1edf71a0c74520d4885083c41557db"
+}

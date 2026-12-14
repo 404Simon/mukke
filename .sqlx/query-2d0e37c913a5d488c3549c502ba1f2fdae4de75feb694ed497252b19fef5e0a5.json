@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO devices (id, guest_pin_id, name, client, token_hash, created_at, last_seen_at)\n             VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "2d0e37c913a5d488c3549c502ba1f2fdae4de75feb694ed497252b19fef5e0a5"
+}

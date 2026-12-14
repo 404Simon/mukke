@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE guest_pins SET revoked_at = ? WHERE label = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c7dcd7193b6e90e0365056851ddb8e5610f441ea228f2e9289a14c2b5de7e5b5"
+}

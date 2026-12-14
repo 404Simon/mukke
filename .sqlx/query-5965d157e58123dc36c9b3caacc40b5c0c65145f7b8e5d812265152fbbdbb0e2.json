@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO changes (entity, entity_id, op, user_id, at)\n           VALUES (?, ?, ?, ?, ?) RETURNING seq AS \"seq: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "seq: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5965d157e58123dc36c9b3caacc40b5c0c65145f7b8e5d812265152fbbdbb0e2"
+}
