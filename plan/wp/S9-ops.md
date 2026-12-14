@@ -29,3 +29,10 @@ WP0.
 ## Verify
 
 `scripts/wp-check S9` passes.
+
+## Decisions (2026-12-14)
+
+- Ownership updated on main (36fa039): S9 also owns `crates/mukke-server/src/app.rs`, `main.rs`, `realtime/**`, `ingest/runner.rs`, `ingest/pipeline.rs`, `apps/web/index.html` and `apps/web/public/**`, so shutdown wiring and the SPA fallback live in S9.
+- Graceful shutdown is coordinated from `ops`: `main.rs` resolves `ops::wait_for_signal()`, stops accepting through axum graceful shutdown, calls `ops::shutdown(&state)`, which lets `realtime` persist sessions and close sockets, signals ingest workers to stop claiming and waits for running jobs to finish their current stage for up to 20 s before cancellation.
+- Ingest changes stay inside `runner.rs` and `pipeline.rs`; they use crate-internal hooks in `ops` instead of editing `ingest/mod.rs`.
+- The inline theme bootstrap moves from `apps/web/index.html` to `apps/web/public/theme.js`, loaded as a blocking `<script src="/theme.js">`; CSP is `script-src 'self' 'wasm-unsafe-eval'` with no hashes and no `unsafe-inline` for scripts.

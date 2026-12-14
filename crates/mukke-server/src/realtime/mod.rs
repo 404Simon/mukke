@@ -1,7 +1,7 @@
 mod queue;
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -100,6 +100,30 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
+pub fn open_sockets(state: &AppState) -> usize {
+    hub_for(state).open_sockets.load(Ordering::SeqCst)
+}
+
+pub async fn shutdown(state: &AppState) {
+    let hub = hub_for(state);
+    let senders = hub.senders();
+    let mut receivers = Vec::new();
+    for sender in senders {
+        let (ack_tx, ack_rx) = oneshot::channel();
+        let sent = tokio::time::timeout(
+            Duration::from_secs(2),
+            sender.send(ActorMsg::Shutdown { ack: ack_tx }),
+        )
+        .await;
+        if matches!(sent, Ok(Ok(()))) {
+            receivers.push(ack_rx);
+        }
+    }
+    for receiver in receivers {
+        let _ = tokio::time::timeout(Duration::from_secs(2), receiver).await;
+    }
+}
+
 fn hub_for(state: &AppState) -> Arc<HubInner> {
     let key = Arc::as_ptr(&state.db) as HubKey;
     let mut hubs = HUBS
@@ -125,6 +149,7 @@ struct HubInner {
     db: Arc<Db>,
     owners: Mutex<HashMap<Owner, mpsc::Sender<ActorMsg>>>,
     next_conn_id: AtomicU64,
+    open_sockets: Arc<AtomicUsize>,
 }
 
 impl HubInner {
@@ -133,6 +158,7 @@ impl HubInner {
             db,
             owners: Mutex::new(HashMap::new()),
             next_conn_id: AtomicU64::new(1),
+            open_sockets: Arc::new(AtomicUsize::new(0)),
         }
     }
 
@@ -146,7 +172,7 @@ impl HubInner {
             return tx.clone();
         }
         let (tx, rx) = mpsc::channel(1024);
-        let actor = UserActor::new(self.db.clone(), owner);
+        let actor = UserActor::new(self.db.clone(), owner, Arc::clone(&self.open_sockets));
         tokio::spawn(actor.run(rx));
         owners.insert(owner, tx.clone());
         tx
@@ -405,6 +431,9 @@ enum ActorMsg {
         message: ClientMessage,
     },
     Bus(Event),
+    Shutdown {
+        ack: oneshot::Sender<()>,
+    },
 }
 
 enum Action {
@@ -442,13 +471,15 @@ struct UserActor {
     dirty: bool,
     shutdown_persist: bool,
     last_persist: tokio::time::Instant,
+    open_sockets: Arc<AtomicUsize>,
 }
 
 impl UserActor {
-    fn new(db: Arc<Db>, owner: Owner) -> Self {
+    fn new(db: Arc<Db>, owner: Owner, open_sockets: Arc<AtomicUsize>) -> Self {
         Self {
             db,
             owner,
+            open_sockets,
             session: None,
             shuffle_original: None,
             connections: BTreeMap::new(),
@@ -647,11 +678,19 @@ impl UserActor {
                 ClientMessage::Hello { .. } | ClientMessage::Ping { .. } => {}
             },
             ActorMsg::Bus(event) => self.handle_bus(event),
+            ActorMsg::Shutdown { ack } => {
+                let ids: Vec<u64> = self.connections.keys().copied().collect();
+                for id in ids {
+                    self.detach(id, false);
+                }
+                self.pending_acks.push(ack);
+            }
         }
     }
 
     async fn handle_connect(&mut self, new: NewConnection) {
         let conn_id = new.conn_id;
+        self.open_sockets.fetch_add(1, Ordering::SeqCst);
         self.connections.insert(
             conn_id,
             Connection {
@@ -1007,6 +1046,7 @@ impl UserActor {
         let Some(connection) = self.connections.remove(&conn_id) else {
             return;
         };
+        self.open_sockets.fetch_sub(1, Ordering::SeqCst);
         if logout {
             if connection.tx.try_send(Outbound::Logout).is_err() {
                 connection.close.close();

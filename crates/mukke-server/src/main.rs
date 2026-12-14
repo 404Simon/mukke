@@ -50,17 +50,35 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
         paths,
     };
     app::start(&state).await?;
-    let router = app::router(state, mock);
+    let router = app::router(state.clone(), mock);
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
-    axum::serve(
-        listener,
-        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .await
-    .context("serve")
+    let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(async move {
+        axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            let _ = shutdown_rx.await;
+        })
+        .await
+        .context("serve")
+    });
+    mukke_server::ops::wait_for_signal().await;
+    let _ = shutdown_tx.send(());
+    mukke_server::ops::shutdown(&state).await;
+    match tokio::time::timeout(std::time::Duration::from_secs(5), server).await {
+        Ok(Ok(Ok(()))) => Ok(()),
+        Ok(Ok(Err(error))) => Err(error),
+        Ok(Err(error)) => Err(anyhow::anyhow!("serve task: {error}")),
+        Err(_) => {
+            tracing::warn!("server did not drain within 5 s");
+            Ok(())
+        }
+    }
 }
 
 async fn dev_seed() -> anyhow::Result<()> {
