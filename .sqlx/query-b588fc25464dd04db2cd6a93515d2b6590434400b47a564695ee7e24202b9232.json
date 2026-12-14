@@ -1,0 +1,170 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\",\n                  album_id AS \"album_id!: Id\",\n                  title, sort_title, disc_no, track_no, duration_ms, path, size, mtime,\n                  content_hash, format, sample_rate, channels, bitrate,\n                  rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak,\n                  mbid, isrc, genre, has_lyrics,\n                  artwork_id AS \"artwork_id: Id\",\n                  added_at, updated_at\n           FROM tracks WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "album_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "disc_no",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "track_no",
+        "ordinal": 5,
+        "type_info": "Integer"
+      },
+      {
+        "name": "duration_ms",
+        "ordinal": 6,
+        "type_info": "Integer"
+      },
+      {
+        "name": "path",
+        "ordinal": 7,
+        "type_info": "Text"
+      },
+      {
+        "name": "size",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "mtime",
+        "ordinal": 9,
+        "type_info": "Integer"
+      },
+      {
+        "name": "content_hash",
+        "ordinal": 10,
+        "type_info": "Blob"
+      },
+      {
+        "name": "format",
+        "ordinal": 11,
+        "type_info": "Text"
+      },
+      {
+        "name": "sample_rate",
+        "ordinal": 12,
+        "type_info": "Integer"
+      },
+      {
+        "name": "channels",
+        "ordinal": 13,
+        "type_info": "Integer"
+      },
+      {
+        "name": "bitrate",
+        "ordinal": 14,
+        "type_info": "Integer"
+      },
+      {
+        "name": "rg_track_gain",
+        "ordinal": 15,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_track_peak",
+        "ordinal": 16,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_gain",
+        "ordinal": 17,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_peak",
+        "ordinal": 18,
+        "type_info": "Float"
+      },
+      {
+        "name": "mbid",
+        "ordinal": 19,
+        "type_info": "Text"
+      },
+      {
+        "name": "isrc",
+        "ordinal": 20,
+        "type_info": "Text"
+      },
+      {
+        "name": "genre",
+        "ordinal": 21,
+        "type_info": "Text"
+      },
+      {
+        "name": "has_lyrics",
+        "ordinal": 22,
+        "type_info": "Integer"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 23,
+        "type_info": "Blob"
+      },
+      {
+        "name": "added_at",
+        "ordinal": 24,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at",
+        "ordinal": 25,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "b588fc25464dd04db2cd6a93515d2b6590434400b47a564695ee7e24202b9232"
+}

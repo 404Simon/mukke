@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT artist_id AS \"artist_id!: Id\" FROM albums WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "679dd39cd77f66a9d8c71ec9b6ddc4907024f07dc6bd3a720fb27a94634a5b7d"
+}

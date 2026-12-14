@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT artwork_id AS \"artwork_id!: Id\" FROM tracks\n               WHERE album_id = ? AND artwork_id IS NOT NULL\n               ORDER BY disc_no, track_no, id LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "artwork_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "0acf7462c0266b110e982f925ed2b5964045f224027f751a59bfff9595ed5edc"
+}
