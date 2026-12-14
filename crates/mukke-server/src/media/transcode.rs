@@ -278,7 +278,7 @@ async fn run_job(
             result = stdout.read(&mut buffer) => match result {
                 Ok(0) => break,
                 Ok(count) => {
-                    if let Err(error) = writer.write_all(&buffer[..count]).await {
+                    if let Err(error) = writer.write_all(&buffer[..count]).await.and(writer.flush().await) {
                         failure = Some(format!("write transcode: {error}"));
                         break;
                     }
