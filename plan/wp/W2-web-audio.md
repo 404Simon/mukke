@@ -30,7 +30,12 @@ interface PlayerController {
   setShuffle(on: boolean): void
   setRepeat(mode: 'off' | 'all' | 'one'): void
   setEternal(on: boolean): void
+  setReplayGain(mode: ReplayGainMode): void
+  setCrossfade(seconds: number): void
+  setEternalOptions(options: EternalOptions): void
 }
+
+ReplayGainMode = 'track' | 'album' | 'auto' | 'off'
 
 interface PlayerState {
   queue: { items: { id: Id; trackId: Id }[]; index: number; contextLabel: string | null }
@@ -46,7 +51,7 @@ interface PlayerState {
 }
 ```
 
-`LocalController` implements it with a queue in memory, used by guests. W7 adds a controller that uses the server session for users. Both drive the same `Engine`.
+`LocalController` implements it with a queue in memory, used by guests. W7 adds a controller that uses the server session for users. Both drive the same `Engine`. The W8 settings page and startup restore call the three settings setters; `player.ts` applies stored browser preferences when the controller is created or swapped.
 
 `apps/web/src/audio/index.ts` exports the active controller as the stable `player: PlayerController` object, plus the `PlayerController` and `PlayerState` types. W3, W4 and W5 import `{ player }` from it. The object delegates to an internal controller that defaults to `LocalController`; W7 swaps the implementation with `setController(controller: PlayerController)` without changing the exported object.
 

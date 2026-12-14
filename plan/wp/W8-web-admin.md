@@ -8,6 +8,12 @@
 
 W1, S1, S2.
 
+## Decisions
+
+- Browser-only settings live in localStorage: `mukke-theme` (W1), `mukke-replaygain`, `mukke-crossfade`, `mukke-eternal-threshold`, and `mukke-device-name`.
+- Audio settings apply through `PlayerController`'s `setReplayGain`, `setCrossfade` and `setEternalOptions` setters on startup, on controller swap and on change.
+- The guest PIN QR code encodes `window.location.origin` + `/guest?pin=<pin>`, and is rendered with the `uqr` package inside the lazy guest-PIN chunk.
+
 ## Tasks
 
 1. Settings for every user: theme, ReplayGain mode (track, album, auto, off), crossfade length, eternal threshold, the device name for this browser, change password, and the list of devices with "log out" for each.

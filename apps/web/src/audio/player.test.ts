@@ -36,6 +36,9 @@ function fakeController(calls: string[]): PlayerController {
     setShuffle: record("setShuffle"),
     setRepeat: record("setRepeat"),
     setEternal: record("setEternal"),
+    setReplayGain: record("setReplayGain"),
+    setCrossfade: record("setCrossfade"),
+    setEternalOptions: record("setEternalOptions"),
   };
 }
 
@@ -45,13 +48,26 @@ test("player delegates to the active controller and swaps behind the same object
   const first = fakeController(firstCalls);
   const second = fakeController(secondCalls);
   setController(first);
+  expect(firstCalls).toEqual(["setReplayGain", "setCrossfade", "setEternalOptions"]);
+  firstCalls.length = 0;
   expect(player.getState()).toBe(first.getState());
   player.playQueue(["a"], 0);
   expect(firstCalls).toEqual(["playQueue"]);
   setController(second);
+  expect(secondCalls).toEqual(["setReplayGain", "setCrossfade", "setEternalOptions"]);
+  secondCalls.length = 0;
   expect(player.getState()).toBe(second.getState());
   player.pause();
   player.setEternal(true);
-  expect(secondCalls).toEqual(["pause", "setEternal"]);
+  player.setReplayGain("off");
+  player.setCrossfade(3);
+  player.setEternalOptions({ threshold: 0.2 });
+  expect(secondCalls).toEqual([
+    "pause",
+    "setEternal",
+    "setReplayGain",
+    "setCrossfade",
+    "setEternalOptions",
+  ]);
   expect(firstCalls).toEqual(["playQueue"]);
 });
