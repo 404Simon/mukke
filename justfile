@@ -1,0 +1,65 @@
+set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
+
+mold := if `command -v mold || true` == "" { "" } else { "-C link-arg=-fuse-ld=mold" }
+sccache := if `command -v sccache || true` == "" { "" } else { "sccache" }
+
+default:
+    @just --list
+
+dev:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export MUKKE_DATA_DIR=dev-data/data
+    export MUKKE_MUSIC_DIR=dev-data/music
+    export MUKKE_COOKIE_SECURE=false
+    cargo run -q -p mukke-server -- dev-seed
+    cargo run -q -p mukke-server -- serve &
+    server=$!
+    trap 'kill $server 2>/dev/null || true' EXIT
+    pnpm -C apps/web dev
+
+fmt:
+    cargo fmt --all
+
+fmt-check:
+    cargo fmt --all -- --check
+
+lint:
+    RUSTFLAGS="{{mold}}" RUSTC_WRAPPER="{{sccache}}" cargo clippy --workspace --all-targets -- -D warnings
+
+test:
+    RUSTFLAGS="{{mold}}" RUSTC_WRAPPER="{{sccache}}" cargo nextest run --workspace
+
+sqlx-check:
+    SQLX_OFFLINE=true cargo sqlx prepare --check --workspace -- --all-targets
+
+web:
+    pnpm -C apps/web gen:api
+    pnpm -C apps/web lint
+    pnpm -C apps/web typecheck
+    pnpm -C apps/web test
+    pnpm -C apps/web build
+
+check: fmt-check lint test sqlx-check web
+
+gen-api:
+    pnpm -C apps/web gen:api
+
+test-e2e:
+    pnpm -C apps/web playwright test
+
+watch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    fingerprint() {
+        find Cargo.toml crates apps/web/src -type f \
+            \( -name '*.rs' -o -name '*.toml' -o -name '*.ts' -o -name '*.tsx' -o -name '*.css' -o -name '*.sql' \) \
+            -exec ls -l --time-style=+%s {} + | md5sum
+    }
+    stamp=$(fingerprint)
+    while true; do
+        RUSTFLAGS="{{mold}}" cargo nextest run --workspace || true
+        pnpm -C apps/web test || true
+        while [ "$stamp" = "$(fingerprint)" ]; do sleep 2; done
+        stamp=$(fingerprint)
+    done

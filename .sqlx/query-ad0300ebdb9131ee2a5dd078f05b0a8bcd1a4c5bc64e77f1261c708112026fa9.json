@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO changes (entity, entity_id, op, at) VALUES ('track', ?, 'upsert', ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "ad0300ebdb9131ee2a5dd078f05b0a8bcd1a4c5bc64e77f1261c708112026fa9"
+}

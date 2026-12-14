@@ -6,7 +6,7 @@ Your task is one workpackage in `plan/wp`. Read it, `plan/README.md`, and the fi
 
 - Work on the branch `wp/<id>-<slug>`, for example `wp/s3-media`.
 - Change only the paths that `.github/wp.toml` lists for your workpackage. `scripts/wp-check` fails on any other path.
-- After WP0, the contract is `crates/mukke-api`, `migrations/0001_init.sql`, the route table and the bus events. Changes to it may only add.
+- After WP0, the contract is `crates/mukke-api`, `crates/mukke-server/migrations/0001_init.sql`, the route table and the bus events. Changes to it may only add.
 - New migrations use your workpackage's number range from `plan/README.md`.
 - Do not commit generated files.
 - When something is unclear, ask the user. Then implement the answer completely. Do not guess, do not leave a stub, and do not cut scope without asking.
@@ -25,3 +25,5 @@ Your task is one workpackage in `plan/wp`. Read it, `plan/README.md`, and the fi
 ## Commits
 
 Conventional commits: `feat(server): ...`, `fix(web): ...`. No `Co-Authored-By` trailers and no "Generated with" lines in commits or pull requests.
+
+A workpackage is done when its pull request is open and `gh pr checks --watch` reports every check green. Work in your own checkout on your own branch. Never commit to main.

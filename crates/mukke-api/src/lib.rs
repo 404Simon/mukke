@@ -1,0 +1,13 @@
+pub mod auth;
+pub mod catalog;
+pub mod entities;
+pub mod id;
+pub mod ingest;
+pub mod library;
+pub mod media;
+pub mod ops;
+pub mod playlists;
+pub mod realtime;
+pub mod sync;
+
+pub use id::Id;

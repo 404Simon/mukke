@@ -88,7 +88,7 @@ SQLite opens with `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `
 
 ## Schema
 
-WP0 creates this in `migrations/0001_init.sql`. Later migrations only add.
+WP0 creates this in `crates/mukke-server/migrations/0001_init.sql`. Later migrations only add.
 
 ```sql
 CREATE TABLE users (

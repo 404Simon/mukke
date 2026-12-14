@@ -4,7 +4,7 @@ One agent does this before anything else. Every other workpackage builds on it, 
 
 ## Owns
 
-Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.toml`, `crates/mukke-api/**`, `crates/mukke-server/src/{main,app,config,db,id,time,error,changes,bus}.rs`, `crates/mukke-server/src/auth/extract.rs`, `migrations/0001_init.sql`, `tests/common/**`, `justfile`, `.github/**`, `apps/web/{package.json,vite.config.ts,tsconfig*.json,index.html}`. Later workpackages change shared files only through the contract change rule in AGENTS.md.
+Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.toml`, `crates/mukke-api/**`, `crates/mukke-server/src/{main,app,mock,config,db,id,time,error,changes,bus}.rs`, `crates/mukke-server/src/auth/extract.rs`, `crates/mukke-server/migrations/0001_init.sql`, `crates/mukke-server/tests/common/**`, `crates/mukke-server/tests/mock.rs`, `justfile`, `.github/**`, `apps/web/{package.json,vite.config.ts,tsconfig*.json,index.html}`. Later workpackages change shared files only through the contract change rule in AGENTS.md.
 
 ## Tasks
 
@@ -40,7 +40,7 @@ Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.
 
 ### Contract
 
-15. `migrations/0001_init.sql` with the full schema from architecture.md.
+15. `crates/mukke-server/migrations/0001_init.sql` with the full schema from architecture.md.
 16. `crates/mukke-api`: every DTO and enum from api.md, with `serde(rename_all = "camelCase")` and `utoipa::ToSchema`. One file per area: `entities.rs`, `auth.rs`, `library.rs`, `catalog.rs`, `media.rs`, `sync.rs`, `playlists.rs`, `ingest.rs`, `realtime.rs`, `ops.rs`.
 17. One module per workpackage (`auth`, `library`, `media`, `catalog`, `sync`, `playlists`, `realtime`, `ingest`, `ops`), each with `mod.rs` exporting `router() -> OpenApiRouter<AppState>`. Every route from api.md is registered with its real path, method, extractor, request type and response type, and a body that returns `ApiError::NotImplemented`. The owning workpackage only replaces bodies and adds private functions.
 18. Stubs for the cross-module functions, each with a doc comment that names the owner. The search index functions are no-ops that return `Ok(())`, so S2 can run before S4 merges. The others use `todo!()`:
@@ -55,7 +55,7 @@ Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.
 
 ### Test harness and fixtures
 
-20. `tests/common`: `TestApp::spawn()` starts the router on a random port with temporary data and music folders. Helpers: `create_user(role) -> (User, token)`, `create_guest() -> token`, `client(token)` returning a reqwest client with the auth header, `copy_fixture(name, dest)`.
+20. `crates/mukke-server/tests/common`: `TestApp::spawn()` starts the router on a random port with temporary data and music folders. Helpers: `create_user(role) -> (User, token)`, `create_guest() -> token`, `client(token)` returning a reqwest client with the auth header, `copy_fixture(name, dest)`.
 21. `scripts/make-fixtures.sh` uses ffmpeg to generate 2-second sine tones as mp3, opus, flac and m4a, with tags for two albums of three tracks, one disc 2 track, one track with embedded art and one `.lrc` sidecar. Commit the output. It should stay under 300 KB.
 22. A seed command `mukke-server dev-seed` that creates the user `dev` with the password `dev`, copies the fixtures into the music folder and scans them once S2 exists. Before S2 is merged it creates only the user.
 

@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.id AS \"id!: Id\",\n                      d.user_id AS \"user_id: Id\",\n                      d.guest_pin_id AS \"guest_pin_id: Id\",\n                      d.expires_at AS \"expires_at: i64\",\n                      d.last_seen_at AS \"last_seen_at!: i64\",\n                      u.role AS \"role?: UserRole\",\n                      g.expires_at AS \"guest_expires_at: i64\",\n                      g.revoked_at AS \"guest_revoked_at: i64\"\n               FROM devices d\n               LEFT JOIN users u ON u.id = d.user_id\n               LEFT JOIN guest_pins g ON g.id = d.guest_pin_id\n               WHERE d.token_hash = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "user_id: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "guest_pin_id: Id",
+        "ordinal": 2,
+        "type_info": "Blob"
+      },
+      {
+        "name": "expires_at: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "last_seen_at!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "role?: UserRole",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "guest_expires_at: i64",
+        "ordinal": 6,
+        "type_info": "Integer"
+      },
+      {
+        "name": "guest_revoked_at: i64",
+        "ordinal": 7,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "a8b1be38b469ee3d4555d9d6aff2492af8a86603b0ebb542bb8956024e0e17d3"
+}

@@ -1,0 +1,114 @@
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use anyhow::{Context, bail};
+use ipnet::IpNet;
+
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub bind: SocketAddr,
+    pub data_dir: PathBuf,
+    pub music_dir: PathBuf,
+    pub public_url: Option<String>,
+    pub admin_username: Option<String>,
+    pub admin_password: Option<String>,
+    pub trusted_proxies: Vec<IpNet>,
+    pub cookie_secure: bool,
+    pub transcode_cache_gb: u64,
+    pub ingest_workers: usize,
+    pub ytdlp_auto_update: bool,
+    pub log: String,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            bind: "0.0.0.0:4747".parse().expect("valid default bind address"),
+            data_dir: PathBuf::from("/data"),
+            music_dir: PathBuf::from("/music"),
+            public_url: None,
+            admin_username: None,
+            admin_password: None,
+            trusted_proxies: vec!["172.16.0.0/12".parse().expect("valid default CIDR")],
+            cookie_secure: true,
+            transcode_cache_gb: 20,
+            ingest_workers: 2,
+            ytdlp_auto_update: true,
+            log: "info".to_owned(),
+        }
+    }
+}
+
+impl Config {
+    pub fn from_env() -> anyhow::Result<Self> {
+        let default = Self::default();
+        let bind = env("MUKKE_BIND")
+            .map(|v| {
+                v.parse()
+                    .with_context(|| format!("invalid MUKKE_BIND: {v}"))
+            })
+            .transpose()?
+            .unwrap_or(default.bind);
+        let trusted_proxies = match env("MUKKE_TRUSTED_PROXIES") {
+            Some(raw) => raw
+                .split(',')
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| {
+                    s.trim()
+                        .parse()
+                        .with_context(|| format!("invalid CIDR: {s}"))
+                })
+                .collect::<anyhow::Result<Vec<IpNet>>>()?,
+            None => default.trusted_proxies,
+        };
+        let config = Self {
+            bind,
+            data_dir: env("MUKKE_DATA_DIR").map_or(default.data_dir, PathBuf::from),
+            music_dir: env("MUKKE_MUSIC_DIR").map_or(default.music_dir, PathBuf::from),
+            public_url: env("MUKKE_PUBLIC_URL"),
+            admin_username: env("MUKKE_ADMIN_USERNAME"),
+            admin_password: env("MUKKE_ADMIN_PASSWORD"),
+            trusted_proxies,
+            cookie_secure: parse_bool("MUKKE_COOKIE_SECURE", default.cookie_secure)?,
+            transcode_cache_gb: parse_num("MUKKE_TRANSCODE_CACHE_GB", default.transcode_cache_gb)?,
+            ingest_workers: parse_num("MUKKE_INGEST_WORKERS", default.ingest_workers)?,
+            ytdlp_auto_update: parse_bool("MUKKE_YTDLP_AUTO_UPDATE", default.ytdlp_auto_update)?,
+            log: env("MUKKE_LOG").unwrap_or(default.log),
+        };
+        if config.ingest_workers == 0 {
+            bail!("MUKKE_INGEST_WORKERS must be at least 1");
+        }
+        Ok(config)
+    }
+
+    pub fn is_trusted_proxy(&self, ip: std::net::IpAddr) -> bool {
+        self.trusted_proxies.iter().any(|net| net.contains(&ip))
+    }
+}
+
+fn env(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+fn parse_bool(name: &str, default: bool) -> anyhow::Result<bool> {
+    match env(name) {
+        Some(v) => match v.as_str() {
+            "1" | "true" | "TRUE" => Ok(true),
+            "0" | "false" | "FALSE" => Ok(false),
+            _ => bail!("invalid {name}: {v}"),
+        },
+        None => Ok(default),
+    }
+}
+
+fn parse_num<T: std::str::FromStr>(name: &str, default: T) -> anyhow::Result<T>
+where
+    T::Err: std::fmt::Display,
+{
+    match env(name) {
+        Some(v) => v
+            .parse()
+            .map_err(|e| anyhow::anyhow!("invalid {name}: {e}")),
+        None => Ok(default),
+    }
+}
