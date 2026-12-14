@@ -38,7 +38,7 @@ owns = ["crates/mukke-server/src/ingest/**", "crates/mukke-server/tests/it/inges
 check = ["MUKKE_FAKES=1 cargo nextest run -p mukke-server --test it -E 'test(/^ingest::/)'"]
 
 [wp.S9]
-owns = ["crates/mukke-server/src/ops/**", "crates/mukke-server/tests/it/ops.rs", "crates/mukke-server/migrations/09*", "docker/**", ".github/workflows/release.yml"]
+owns = ["crates/mukke-server/src/app.rs", "crates/mukke-server/src/main.rs", "crates/mukke-server/src/realtime/**", "crates/mukke-server/src/ingest/runner.rs", "crates/mukke-server/src/ingest/pipeline.rs", "apps/web/index.html", "apps/web/public/**", "crates/mukke-server/src/ops/**", "crates/mukke-server/tests/it/ops.rs", "crates/mukke-server/migrations/09*", "docker/**", ".github/workflows/release.yml"]
 check = ["cargo nextest run -p mukke-server --test it -E 'test(/^ops::/)'", "docker build -f docker/Dockerfile ."]
 
 [wp.W1]
@@ -62,7 +62,7 @@ owns = ["apps/web/src/features/playlists/**", "apps/web/src/routes/_app/playlist
 check = ["pnpm -C apps/web vitest run src/features/playlists", "pnpm -C apps/web playwright test e2e/playlists"]
 
 [wp.W6]
-owns = ["apps/web/src/features/ingest/**", "apps/web/src/routes/_app/downloads*", "apps/web/e2e/ingest*"]
+owns = ["apps/web/src/features/ingest/**", "apps/web/src/routes/_app/downloads*", "apps/web/e2e/ingest*", "apps/web/e2e/fakes/**", "apps/web/playwright.config.ts", "crates/mukke-server/src/ingest/mod.rs", "crates/mukke-server/src/ingest/clients.rs", "crates/mukke-server/tests/it/ingest.rs", "tools/ytm-search/**"]
 check = ["pnpm -C apps/web vitest run src/features/ingest", "pnpm -C apps/web playwright test e2e/ingest"]
 
 [wp.W7]
