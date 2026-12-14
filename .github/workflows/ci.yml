@@ -46,6 +46,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo nextest run --workspace
+      - run: cargo nextest run -p mukke-server --profile budgets
 
   web:
     needs: changes

@@ -47,6 +47,9 @@ web:
 toolchain:
     @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
 
+budgets:
+    cargo nextest run -p mukke-server --profile budgets
+
 check: toolchain fmt-check lint test sqlx-check web
 
 gen-api:

@@ -1,0 +1,6 @@
+[profile.default]
+default-filter = "not test(/budget/)"
+
+[profile.budgets]
+default-filter = "test(/budget/)"
+test-threads = 1
