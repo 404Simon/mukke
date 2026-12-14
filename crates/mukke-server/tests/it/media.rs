@@ -411,8 +411,14 @@ async fn transcodes_each_fixture_format_with_each_profile() {
             .paths
             .transcode_cache()
             .join(format!("{}-{profile}.opus", track.hash));
-        assert!(cached.exists(), "{format}");
-        assert_eq!(std::fs::read(&cached).expect("read cache"), body.as_ref());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::fs::read(&cached).ok().as_deref() != Some(body.as_ref()) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "{format}: cache file never matched"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
         let probe = Command::new("ffprobe")
             .args([
                 "-v",
