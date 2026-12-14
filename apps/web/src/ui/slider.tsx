@@ -45,7 +45,7 @@ export function Slider({
         <BaseSlider.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-muted">
           <BaseSlider.Indicator className="h-full bg-primary" />
         </BaseSlider.Track>
-        <BaseSlider.Thumb aria-label={ariaLabel} className="block size-3.5 rounded-full border border-border bg-background shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:size-5" />
+        <BaseSlider.Thumb aria-label={ariaLabel} className="block size-3.5 rounded-full border border-border bg-background shadow-xs outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 pointer-coarse:size-5" />
       </BaseSlider.Control>
     </BaseSlider.Root>
   );
