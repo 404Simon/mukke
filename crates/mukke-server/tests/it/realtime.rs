@@ -532,7 +532,7 @@ async fn transfer_extrapolates_position() {
 }
 
 #[tokio::test]
-async fn state_reaches_other_device_within_five_ms() {
+async fn budget_state_reaches_other_device() {
     let app = TestApp::spawn().await;
     let user = create_user(&app.state, UserRole::User).await;
     let (d1, t1) = add_device(&app.state, user.id, "one").await;
@@ -944,7 +944,7 @@ fn rss_bytes() -> usize {
 }
 
 #[tokio::test]
-async fn two_hundred_idle_sockets_stay_under_twenty_mb() {
+async fn budget_two_hundred_idle_sockets() {
     let app = TestApp::spawn().await;
     let user = create_user(&app.state, UserRole::User).await;
     let (_device, token) = add_device(&app.state, user.id, "many").await;
