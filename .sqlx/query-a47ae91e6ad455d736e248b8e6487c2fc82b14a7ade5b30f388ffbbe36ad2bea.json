@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT synced, body, source FROM lyrics WHERE track_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "synced",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "body",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "source",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a47ae91e6ad455d736e248b8e6487c2fc82b14a7ade5b30f388ffbbe36ad2bea"
+}

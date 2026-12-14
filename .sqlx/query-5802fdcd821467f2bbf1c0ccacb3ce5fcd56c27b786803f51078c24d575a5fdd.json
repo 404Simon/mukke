@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\", title, sort_title,\n                  artist_id AS \"artist_id!: Id\", year, release_type, mbid,\n                  artwork_id AS \"artwork_id: Id\"\n           FROM albums WHERE match_key = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "year",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "release_type",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "mbid",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 7,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "5802fdcd821467f2bbf1c0ccacb3ce5fcd56c27b786803f51078c24d575a5fdd"
+}

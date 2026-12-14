@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE tracks SET album_id = ?, title = ?, sort_title = ?, disc_no = ?,\n                 track_no = ?, duration_ms = ?, path = ?, size = ?, mtime = ?, content_hash = ?,\n                 format = ?, sample_rate = ?, channels = ?, bitrate = ?, rg_track_gain = ?,\n                 rg_track_peak = ?, rg_album_gain = ?, rg_album_peak = ?, mbid = ?, isrc = ?,\n                 genre = ?, has_lyrics = ?, artwork_id = ?, updated_at = ?\n                 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 25
+    },
+    "nullable": []
+  },
+  "hash": "c356e3ad904f3fe88cdffd0e013fc5d3217d288f599d418edfbf8cdf825d71d8"
+}

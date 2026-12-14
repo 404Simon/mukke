@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT album_id AS \"album_id!: Id\" FROM tracks WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "album_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "cbe1e357607691e4d83ab9daa3085e70308fbd2fb87c8807617b8385abaed55f"
+}
