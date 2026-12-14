@@ -1,0 +1,38 @@
+import { lazy, Suspense } from "react";
+import { Spinner } from "../../ui/spinner";
+
+const QueuePanel = lazy(() => import("./QueuePanel"));
+const LyricsPanel = lazy(() => import("./LyricsPanel"));
+const EternalView = lazy(() => import("./EternalView"));
+
+function PanelFallback() {
+  return (
+    <div className="grid h-full place-items-center">
+      <Spinner />
+    </div>
+  );
+}
+
+export function QueueTab() {
+  return (
+    <Suspense fallback={<PanelFallback />}>
+      <QueuePanel />
+    </Suspense>
+  );
+}
+
+export function LyricsTab() {
+  return (
+    <Suspense fallback={<PanelFallback />}>
+      <LyricsPanel />
+    </Suspense>
+  );
+}
+
+export function EternalTab() {
+  return (
+    <Suspense fallback={<PanelFallback />}>
+      <EternalView />
+    </Suspense>
+  );
+}
