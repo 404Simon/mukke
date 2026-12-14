@@ -52,6 +52,9 @@ impl TestApp {
             paths,
         };
         app::start(&state).await.expect("start");
+        while mukke_server::library::scan::status(&state).await.running {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
         let router = app::router(state.clone(), mock);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
