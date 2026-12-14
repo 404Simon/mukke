@@ -971,3 +971,27 @@ async fn two_hundred_idle_sockets_stay_under_twenty_mb() {
         "200 idle sockets use {delta} bytes"
     );
 }
+
+#[tokio::test]
+async fn cross_origin_upgrade_is_rejected() {
+    let app = TestApp::spawn().await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let url = format!("{}/api/v1/ws", app.base_url.replacen("http://", "ws://", 1));
+    let host = app.base_url.trim_start_matches("http://").to_owned();
+    for (origin, ok) in [
+        ("https://evil.example".to_owned(), false),
+        (format!("http://{host}"), true),
+    ] {
+        let mut request = url.as_str().into_client_request().expect("ws request");
+        let headers = request.headers_mut();
+        headers.insert("Authorization", format!("Bearer {token}").parse().unwrap());
+        headers.insert("Origin", origin.parse().unwrap());
+        assert_eq!(
+            connect_async_with_config(request, None, false)
+                .await
+                .is_ok(),
+            ok,
+            "{origin}"
+        );
+    }
+}

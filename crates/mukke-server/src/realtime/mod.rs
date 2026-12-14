@@ -39,6 +39,18 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(connect))
 }
 
+fn same_origin(headers: &axum::http::HeaderMap) -> bool {
+    let Some(origin) = headers.get(axum::http::header::ORIGIN) else {
+        return true;
+    };
+    let origin = origin.to_str().unwrap_or_default();
+    let origin = origin.split_once("://").map_or(origin, |(_, rest)| rest);
+    ["x-forwarded-host", "host"]
+        .iter()
+        .filter_map(|name| headers.get(*name)?.to_str().ok())
+        .any(|host| host == origin)
+}
+
 #[utoipa::path(
     get,
     path = "/ws",
@@ -48,8 +60,12 @@ pub fn router() -> OpenApiRouter<AppState> {
 async fn connect(
     State(state): State<AppState>,
     viewer: Viewer,
+    headers: axum::http::HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
+    if !same_origin(&headers) {
+        return Err(ApiError::forbidden("Cross-origin WebSocket"));
+    }
     let row = sqlx::query!(
         r#"SELECT name AS "name!: String", guest_pin_id AS "guest_pin_id: Id"
            FROM devices WHERE id = ?"#,
