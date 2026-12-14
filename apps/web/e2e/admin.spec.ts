@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -54,10 +55,12 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   const finalPassword = "final-password-789";
   const pinLabel = `e2e guest ${suffix}`;
 
-  await login(adminPage, "dev", "dev");
+  await login(adminPage, E2E_USERNAME, E2E_PASSWORD);
   await adminPage.getByTestId("nav-admin-users").click();
   await expect(adminPage).toHaveURL(/\/admin\/users$/);
-  const adminRow = adminPage.locator('[data-testid="user-row"][data-username="dev"]');
+  const adminRow = adminPage.locator(
+    `[data-testid="user-row"][data-username="${E2E_USERNAME}"]`,
+  );
   await expect(adminRow).toBeVisible();
   await expect(adminRow.getByRole("button", { name: "Delete dev" })).toBeDisabled();
 
@@ -140,10 +143,10 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
 
 test("settings persist in the browser and library page starts rescans", async ({ page }) => {
   const errors = watchErrors(page);
-  await login(page, "dev", "dev");
+  await login(page, E2E_USERNAME, E2E_PASSWORD);
   const secondDevice = await page.request.post("/api/v1/auth/login", {
     headers: { "X-Mukke": "1" },
-    data: { username: "dev", password: "dev", deviceName: "e2e second device", client: "desktop" },
+    data: { username: E2E_USERNAME, password: E2E_PASSWORD, deviceName: "e2e second device", client: "desktop" },
   });
   expect(secondDevice.ok()).toBe(true);
 
@@ -154,7 +157,7 @@ test("settings persist in the browser and library page starts rescans", async ({
   await page.getByRole("option", { name: "Album" }).click();
   expect(await page.evaluate(() => localStorage.getItem("mukke-replaygain"))).toBe("album");
 
-  const crossfade = page.getByLabel("Crossfade length").locator('input[type="range"]');
+  const crossfade = page.getByLabel("Crossfade length");
   await crossfade.focus();
   await page.keyboard.press("ArrowRight");
   const storedCrossfade = Number(
@@ -201,7 +204,7 @@ test("settings persist in the browser and library page starts rescans", async ({
 test("admin changes roles and deletes users", async ({ page }) => {
   const errors = watchErrors(page);
   const username = `role-${Date.now().toString(36)}`;
-  await login(page, "dev", "dev");
+  await login(page, E2E_USERNAME, E2E_PASSWORD);
   await page.getByTestId("nav-admin-users").click();
   await page.getByRole("button", { name: "New user" }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');

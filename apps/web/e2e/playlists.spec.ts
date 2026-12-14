@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
   entity: string;
@@ -14,8 +15,8 @@ interface LibraryItem {
 
 async function login(page: Page, waitForSync = false): Promise<void> {
   await page.goto("/login");
-  await page.getByLabel("Username").fill("dev");
-  await page.getByLabel("Password").fill("dev");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
   const sync = waitForSync
     ? page.waitForResponse(
         (response) => response.url().includes("/api/v1/sync") && response.ok(),
@@ -270,6 +271,12 @@ test("like and unlike tracks, albums and artists", async ({ page }) => {
   await page.request.delete(`/api/v1/playlists/${playlistId}`, {
     headers: { "X-Mukke": "1" },
   });
+  await page.request.delete(`/api/v1/likes/album/${album!.id}`, {
+    headers: { "X-Mukke": "1" },
+  });
+  await page.request.delete(`/api/v1/likes/artist/${artist!.id}`, {
+    headers: { "X-Mukke": "1" },
+  });
   expect(errors).toEqual([]);
 });
 
@@ -414,7 +421,7 @@ test("playlists, likes and history are hidden for guests", async ({ page, reques
   const errors = watchErrors(page);
   const loginResponse = await request.post("/api/v1/auth/login", {
     headers: { "X-Mukke": "1" },
-    data: { username: "dev", password: "dev", deviceName: "e2e admin", client: "desktop" },
+    data: { username: E2E_USERNAME, password: E2E_PASSWORD, deviceName: "e2e admin", client: "desktop" },
   });
   expect(loginResponse.ok()).toBe(true);
   const { token } = (await loginResponse.json()) as { token: string };

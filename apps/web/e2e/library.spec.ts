@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
   entity: string;
@@ -64,8 +65,8 @@ function watchErrors(page: Page): string[] {
 
 async function login(page: Page, waitForSync = true): Promise<void> {
   await page.goto("/login");
-  await page.getByLabel("Username").fill("dev");
-  await page.getByLabel("Password").fill("dev");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
   const sync = waitForSync
     ? page.waitForResponse((response) => response.url().includes("/api/v1/sync") && response.ok())
     : null;
@@ -233,6 +234,12 @@ test("tracks table sorts, multi-selects and uses the context menu", async ({ pag
   await expect(page.getByRole("menuitem", { name: "Go to artist" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Like", exact: true }).click();
   expect((await like).ok()).toBe(true);
+  for (const track of library.tracks) {
+    const unliked = await page.request.delete(`/api/v1/likes/track/${track.id}`, {
+      headers: { "X-Mukke": "1" },
+    });
+    expect(unliked.status()).toBe(204);
+  }
   await page.getByTestId("selection-bar").getByRole("button", { name: "Clear" }).click();
   await expect(page.getByTestId("selection-bar")).toHaveCount(0);
 
@@ -317,8 +324,9 @@ test("artists page sorts and opens an artist", async ({ page }) => {
   await page.getByLabel("Sort artists").click();
   await page.getByRole("option", { name: "Track count" }).click();
   const rows = page.getByTestId("artist-row");
-  await expect(rows.filter({ hasText: artist.name })).toHaveCount(1);
-  await rows.filter({ hasText: artist.name }).click();
+  const row = page.locator(`[data-testid="artist-row"][data-artist-id="${artist.id}"]`);
+  await expect(row).toHaveCount(1);
+  await row.click();
   await expect(page).toHaveURL(new RegExp(`/artists/${artist.id}$`));
   await expect(page.getByTestId("artist-title")).toHaveText(artist.name);
   await expect(page.getByTestId("artist-play")).toBeVisible();
@@ -363,7 +371,7 @@ test("guests browse without like and playlist actions", async ({ page, request }
   const errors = watchErrors(page);
   const loginResponse = await request.post("/api/v1/auth/login", {
     headers: { "X-Mukke": "1" },
-    data: { username: "dev", password: "dev", deviceName: "e2e library admin", client: "desktop" },
+    data: { username: E2E_USERNAME, password: E2E_PASSWORD, deviceName: "e2e library admin", client: "desktop" },
   });
   expect(loginResponse.ok()).toBe(true);
   const { token } = (await loginResponse.json()) as { token: string };
