@@ -53,6 +53,7 @@ WP0 defines the contract: every DTO, every route as a stub, the full schema, the
 | [W6](wp/W6-web-ingest.md) | Downloads UI | 2 | W1, S8 | none |
 | [W7](wp/W7-web-connect.md) | Connect client and device picker | 2 | W1, W2, S7 | none |
 | [W8](wp/W8-web-admin.md) | Settings and admin UI | 2 | W1, S1, S2 | none |
+| [P1](wp/P1-warm-start.md) | Warm start under 300 ms | 2 | W1, W3 | none |
 | [I1](wp/I1-integration.md) | End-to-end tests, performance budgets, release | 3 | all | none |
 
 Phase 1 runs 11 workpackages in parallel. Phase 2 workpackages start once their dependencies are merged, so W5 can start before W3 is done.

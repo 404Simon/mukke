@@ -411,6 +411,7 @@ async fn transcodes_each_fixture_format_with_each_profile() {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         let probe = Command::new("ffprobe")
+            .env_remove("LD_LIBRARY_PATH")
             .args([
                 "-v",
                 "error",
