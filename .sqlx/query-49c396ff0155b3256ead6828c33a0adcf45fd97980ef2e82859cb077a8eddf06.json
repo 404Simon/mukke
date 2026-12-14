@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO albums (id, title, sort_title, artist_id, match_key, created_at, updated_at)\n         VALUES (?, 'Album', 'Album', ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "49c396ff0155b3256ead6828c33a0adcf45fd97980ef2e82859cb077a8eddf06"
+}
