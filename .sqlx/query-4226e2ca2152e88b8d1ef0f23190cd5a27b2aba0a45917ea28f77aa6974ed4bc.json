@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO ingest_jobs (id, user_id, source, playlist_id, status, stage, progress,\n                                  title, error, attempts, force, created_at, updated_at)\n         VALUES (?, ?, ?, ?, ?, NULL, 0, ?, NULL, 0, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 9
+    },
+    "nullable": []
+  },
+  "hash": "4226e2ca2152e88b8d1ef0f23190cd5a27b2aba0a45917ea28f77aa6974ed4bc"
+}

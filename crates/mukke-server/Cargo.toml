@@ -26,6 +26,7 @@ ipnet.workspace = true
 lofty.workspace = true
 mukke-api = { path = "../mukke-api" }
 notify.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -46,7 +47,6 @@ zstd = "0.14"
 
 [dev-dependencies]
 futures-util = "0.3"
-reqwest.workspace = true
 tempfile.workspace = true
 tokio-tungstenite = "0.29"
 wiremock.workspace = true

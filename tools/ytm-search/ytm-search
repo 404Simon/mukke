@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+import json
+import sys
+from typing import Any
+
+from ytmusicapi import YTMusic
+
+MAX_DURATION_SECONDS = 10 * 60
+
+
+def parse_number(value: Any) -> float | None:
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    return None
+
+
+def parse_int(value: Any) -> int | None:
+    number = parse_number(value)
+    return int(number) if number is not None else None
+
+
+def artist_names(entry: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    artist = entry.get("artist")
+    if isinstance(artist, str) and artist.strip():
+        names.append(artist.strip())
+    artists = entry.get("artists")
+    if isinstance(artists, list):
+        for item in artists:
+            if isinstance(item, dict):
+                name = item.get("name")
+                if isinstance(name, str) and name.strip() and name.strip() not in names:
+                    names.append(name.strip())
+    if not names:
+        for key in ("album_artist", "uploader"):
+            value = entry.get(key)
+            if isinstance(value, str) and value.strip():
+                names.append(value.strip())
+                break
+    return names
+
+
+def thumbnail_url(entry: dict[str, Any]) -> str | None:
+    thumbnails = entry.get("thumbnails")
+    if isinstance(thumbnails, list) and thumbnails:
+        last = thumbnails[-1]
+        if isinstance(last, dict) and isinstance(last.get("url"), str):
+            return last["url"]
+    return None
+
+
+def album_title(entry: dict[str, Any]) -> str | None:
+    album = entry.get("album")
+    if isinstance(album, dict):
+        name = album.get("name")
+        return str(name) if name else None
+    return str(album) if album else None
+
+
+def search_songs(query: str) -> list[dict[str, Any]]:
+    raw = YTMusic().search(query, filter="songs", limit=10)
+    results: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict) or entry.get("resultType") != "song":
+            continue
+        title = entry.get("title")
+        video_id = entry.get("videoId")
+        artists = artist_names(entry)
+        if not title or not video_id or not artists:
+            continue
+        duration = parse_number(entry.get("duration_seconds"))
+        if duration is not None and duration > MAX_DURATION_SECONDS:
+            continue
+        results.append(
+            {
+                "kind": "song",
+                "sourceId": str(video_id),
+                "title": str(title),
+                "artists": artists,
+                "album": album_title(entry),
+                "year": parse_int(entry.get("year")),
+                "durationMs": int(duration * 1000) if duration is not None else None,
+                "trackCount": None,
+                "thumbnailUrl": thumbnail_url(entry),
+            }
+        )
+    return results
+
+
+def search_albums(query: str) -> list[dict[str, Any]]:
+    raw = YTMusic().search(query, filter="albums", limit=10)
+    results: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict) or entry.get("resultType") != "album":
+            continue
+        title = entry.get("title")
+        artists = artist_names(entry)
+        browse_id = entry.get("browseId")
+        if not title or not browse_id or not artists:
+            continue
+        results.append(
+            {
+                "kind": "album",
+                "sourceId": str(browse_id),
+                "title": str(title),
+                "artists": artists,
+                "album": None,
+                "year": parse_int(entry.get("year")),
+                "durationMs": None,
+                "trackCount": parse_int(entry.get("trackCount")),
+                "thumbnailUrl": thumbnail_url(entry),
+            }
+        )
+    return results
+
+
+def album_details(browse_id: str) -> dict[str, Any]:
+    data = YTMusic().get_album(browse_id)
+    artists = artist_names(data) or ["Unknown Artist"]
+    title = str(data.get("title") or "Unknown Album")
+    tracks: list[dict[str, Any]] = []
+    for index, track in enumerate(data.get("tracks", []), start=1):
+        if not isinstance(track, dict):
+            continue
+        track_title = track.get("title")
+        video_id = track.get("videoId")
+        if not track_title or not video_id:
+            continue
+        track_artists = artist_names(track) or artists
+        duration = parse_number(track.get("duration_seconds"))
+        tracks.append(
+            {
+                "sourceId": str(video_id),
+                "title": str(track_title),
+                "artists": track_artists,
+                "durationMs": int(duration * 1000) if duration is not None else None,
+                "trackNumber": parse_int(track.get("trackNumber")) or index,
+            }
+        )
+    return {
+        "kind": "album",
+        "sourceId": browse_id,
+        "title": title,
+        "artists": artists,
+        "year": parse_int(data.get("year")),
+        "thumbnailUrl": thumbnail_url(data),
+        "tracks": tracks,
+    }
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if len(args) < 2:
+        raise SystemExit("usage: ytm-search songs|albums <query> | album <browseId>")
+    command, value = args[0], args[1]
+    if command == "songs":
+        print(json.dumps(search_songs(value)))
+    elif command == "albums":
+        print(json.dumps(search_albums(value)))
+    elif command == "album":
+        print(json.dumps(album_details(value)))
+    else:
+        raise SystemExit(f"unknown command: {command}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"ytm-search: {error}", file=sys.stderr)
+        sys.exit(1)

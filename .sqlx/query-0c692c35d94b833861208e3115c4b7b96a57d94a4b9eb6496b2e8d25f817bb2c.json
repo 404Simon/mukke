@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT MAX(seq) AS \"seq: i64\" FROM changes WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "seq: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "0c692c35d94b833861208e3115c4b7b96a57d94a4b9eb6496b2e8d25f817bb2c"
+}

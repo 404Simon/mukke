@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM ingest_job_items WHERE job_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e6b71781ff78804ff7a7be10a5d46ba12212bfdcf1d9e81731a7a798a5d1ce0d"
+}
