@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM devices WHERE guest_pin_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "a989a5b65183045b2ee0e40d4dfa96e4cf4b5c46aeb9088e618cc04ec906b5be"
+}

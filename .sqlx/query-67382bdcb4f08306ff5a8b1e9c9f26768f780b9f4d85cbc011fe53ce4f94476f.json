@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\" FROM devices\n           WHERE guest_pin_id IS NOT NULL AND expires_at IS NOT NULL AND expires_at <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "67382bdcb4f08306ff5a8b1e9c9f26768f780b9f4d85cbc011fe53ce4f94476f"
+}

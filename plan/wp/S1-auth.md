@@ -8,6 +8,10 @@
 
 WP0. It uses the token helpers in `auth/extract.rs`.
 
+## Decisions
+
+- 2026-12-14: Startup work runs from `auth::start(state)`, called by `app::start` in `main.rs` and `TestApp::spawn`; handlers get the direct peer through `ConnectInfo<SocketAddr>` for the trusted-proxy check.
+
 ## Tasks
 
 1. Admin bootstrap: on start, if `users` is empty and `MUKKE_ADMIN_USERNAME` and `MUKKE_ADMIN_PASSWORD` are set, create that admin. Log a warning if the table is empty and the variables are missing.

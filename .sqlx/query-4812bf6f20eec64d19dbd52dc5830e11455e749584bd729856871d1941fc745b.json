@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT g.id AS \"id!: Id\", g.label AS \"label!\", g.created_at AS \"created_at!: i64\",\n                  g.expires_at AS \"expires_at: i64\", g.revoked_at AS \"revoked_at: i64\",\n                  (SELECT COUNT(*) FROM devices d\n                   WHERE d.guest_pin_id = g.id\n                     AND (d.expires_at IS NULL OR d.expires_at > ?)) AS \"active_devices!: i64\"\n           FROM guest_pins g ORDER BY g.created_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "label!",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "expires_at: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "revoked_at: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "active_devices!: i64",
+        "ordinal": 5,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "4812bf6f20eec64d19dbd52dc5830e11455e749584bd729856871d1941fc745b"
+}

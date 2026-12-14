@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.id AS \"id!: Id\", d.name AS \"name!\", d.client AS \"client!: DeviceClient\",\n                  d.created_at AS \"created_at!: i64\", d.last_seen_at AS \"last_seen_at!: i64\",\n                  d.user_id AS \"user_id: Id\", d.guest_pin_id AS \"guest_pin_id: Id\",\n                  u.username AS \"username?: String\", u.role AS \"role?: UserRole\",\n                  g.label AS \"guest_label?: String\"\n           FROM devices d\n           LEFT JOIN users u ON u.id = d.user_id\n           LEFT JOIN guest_pins g ON g.id = d.guest_pin_id\n           WHERE d.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "name!",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "client!: DeviceClient",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "last_seen_at!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "user_id: Id",
+        "ordinal": 5,
+        "type_info": "Blob"
+      },
+      {
+        "name": "guest_pin_id: Id",
+        "ordinal": 6,
+        "type_info": "Blob"
+      },
+      {
+        "name": "username?: String",
+        "ordinal": 7,
+        "type_info": "Text"
+      },
+      {
+        "name": "role?: UserRole",
+        "ordinal": 8,
+        "type_info": "Text"
+      },
+      {
+        "name": "guest_label?: String",
+        "ordinal": 9,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "78bd148c42fbc773f219004cdb278e30e07fc8265019b4da79f627cdfb0c7cd0"
+}

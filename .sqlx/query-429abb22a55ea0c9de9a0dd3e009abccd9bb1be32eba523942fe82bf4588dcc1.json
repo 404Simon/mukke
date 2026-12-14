@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE guest_pins SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "429abb22a55ea0c9de9a0dd3e009abccd9bb1be32eba523942fe82bf4588dcc1"
+}

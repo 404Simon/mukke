@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT d.id AS \"id!: Id\" FROM devices d\n           JOIN guest_pins g ON g.id = d.guest_pin_id WHERE g.created_by = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e4304fa75eb2ba1af172ded136b464ff1b5bf16af347201afe473af80b36873a"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO guest_pins (id, label, pin_hash, pin_lookup, created_by, expires_at, created_at)\n         VALUES (?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 7
+    },
+    "nullable": []
+  },
+  "hash": "73368c2a6f126f232a9ecebd33d89dfac8bbde9254667d046c80e887cbf23523"
+}
