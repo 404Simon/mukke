@@ -120,6 +120,7 @@ Playlists and items belong to the caller. Another user's playlist returns 404.
 | Method and path | Role | Body | Response |
 | --- | --- | --- | --- |
 | `GET /ingest/search?q=&kind=` | U | none | `IngestSearchResult[]` |
+| `GET /ingest/albums/{sourceId}` | U | none | `IngestAlbumTrack[]`: `{ sourceId, title, artists, durationMs?, trackNumber? }` |
 | `POST /ingest/jobs` | U | `{ source: IngestSource, playlistId?, force? }` | `IngestJob` |
 | `POST /ingest/uploads` | U | multipart: `files[]`, `playlistId?`, `force?` | `IngestJob`. At most 2 GiB per request. |
 | `GET /ingest/jobs?status=&limit=&cursor=` | U | none | page of `IngestJob` |

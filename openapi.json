@@ -573,6 +573,38 @@
         }
       }
     },
+    "/api/v1/ingest/albums/{sourceId}": {
+      "get": {
+        "tags": [
+          "ingest"
+        ],
+        "operationId": "search_album",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IngestAlbumTrack"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ingest/jobs": {
       "get": {
         "tags": [
@@ -2223,6 +2255,42 @@
                 "type": "null"
               }
             ]
+          }
+        }
+      },
+      "IngestAlbumTrack": {
+        "type": "object",
+        "required": [
+          "sourceId",
+          "title",
+          "artists"
+        ],
+        "properties": {
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "trackNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
