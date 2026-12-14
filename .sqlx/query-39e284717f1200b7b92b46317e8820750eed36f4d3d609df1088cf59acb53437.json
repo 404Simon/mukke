@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT op AS \"op!: String\", user_id AS \"user_id: Id\"\n           FROM changes WHERE entity = ? AND entity_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "op!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "user_id: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "39e284717f1200b7b92b46317e8820750eed36f4d3d609df1088cf59acb53437"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT created_at AS \"created_at!: i64\" FROM likes\n               WHERE user_id = ? AND kind = ? AND item_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "created_at!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "32ccae55e151fada86ec8ce68172905091803a3ea1d0a0f0c810c44441504c54"
+}

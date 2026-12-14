@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT owner_id AS \"owner_id!: Id\" FROM playlists WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "owner_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f8e85811f29a4b807940a18f3f9f43a3e540fc6bfbf93e490de7417d2890d375"
+}

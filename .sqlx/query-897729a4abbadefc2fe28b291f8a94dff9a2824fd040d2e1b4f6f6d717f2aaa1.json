@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT MAX(length(position)) AS \"max: i64\" FROM playlist_items WHERE playlist_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "max: i64",
+        "ordinal": 0,
+        "type_info": "Null"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "897729a4abbadefc2fe28b291f8a94dff9a2824fd040d2e1b4f6f6d717f2aaa1"
+}
