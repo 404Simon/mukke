@@ -1,0 +1,23 @@
+name: wp-check
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  wp-check:
+    if: startsWith(github.head_ref, 'wp/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: just,cargo-nextest
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 scripts/wp-check "${{ github.head_ref }}" origin/main
