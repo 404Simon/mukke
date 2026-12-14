@@ -25,6 +25,7 @@ use super::tag::{self, GainValues, TrackTags};
 #[derive(Debug)]
 pub enum JobError {
     Cancelled,
+    ShuttingDown,
     Failed(String),
 }
 
@@ -84,6 +85,14 @@ impl Progress<'_> {
             tracing::error!(%error, "update ingest progress");
         }
         publish_job(self.state, self.runtime, self.user_id, self.job_id, false).await;
+    }
+}
+
+fn check_shutdown() -> Result<(), JobError> {
+    if crate::ops::shutdown_requested() {
+        Err(JobError::ShuttingDown)
+    } else {
+        Ok(())
     }
 }
 
@@ -758,6 +767,7 @@ async fn download_stage(
                     .ok();
                 return Err(JobError::Failed(message));
             }
+            Err(error) => return Err(error),
         }
         let Some(downloaded) = find_downloaded_file(&item_dir) else {
             let message = "yt-dlp downloaded no audio file".to_owned();
@@ -775,6 +785,7 @@ async fn download_stage(
                     .ok();
                 return Err(JobError::Failed(message));
             }
+            Err(error) => return Err(error),
         };
         item.file = Some(normalized);
         progress
@@ -1523,18 +1534,26 @@ pub async fn execute(
     cancel: &Cancel,
     job_dir: &Path,
 ) -> Result<IngestStatus, JobError> {
+    check_shutdown()?;
     let (title, mut items) = resolve(state, runtime, job, job_dir, cancel).await?;
+    check_shutdown()?;
     if title != job.title {
         store::update_job_title(state, job.id, &title)
             .await
             .map_err(JobError::from)?;
     }
     download_stage(state, runtime, job, job_dir, &mut items, cancel).await?;
+    check_shutdown()?;
     match_stage(state, runtime, job, &mut items, cancel).await?;
+    check_shutdown()?;
     tag_stage(state, runtime, job, &mut items, cancel).await?;
+    check_shutdown()?;
     lyrics_stage(state, runtime, job, &mut items, cancel).await?;
+    check_shutdown()?;
     replaygain_stage(state, runtime, job, &mut items, cancel).await?;
+    check_shutdown()?;
     dedup_stage(state, runtime, job, &mut items, cancel).await?;
+    check_shutdown()?;
     import_stage(state, runtime, job, &mut items, cancel).await
 }
 

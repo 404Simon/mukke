@@ -121,6 +121,7 @@ async fn run_claimed(
     runtime: &Arc<IngestRuntime>,
     job: ClaimedJob,
 ) -> anyhow::Result<()> {
+    let _guard = crate::ops::IngestGuard::new();
     let cancel = Cancel::new();
     runtime
         .cancellations
@@ -180,6 +181,7 @@ async fn run_claimed(
             .await?;
             publish_job(state, runtime, job.user_id, job.id, true).await;
         }
+        Err(JobError::ShuttingDown) => {}
     }
     runtime.cancellations.lock().await.remove(&job.id);
     runtime
@@ -192,7 +194,7 @@ async fn run_claimed(
 
 async fn worker(state: AppState, runtime: Arc<IngestRuntime>) {
     loop {
-        loop {
+        while !crate::ops::shutdown_requested() {
             match store::claim_next_job(&state).await {
                 Ok(Some(job)) => {
                     if let Err(error) = run_claimed(&state, &runtime, job).await {
@@ -207,9 +209,13 @@ async fn worker(state: AppState, runtime: Arc<IngestRuntime>) {
                 }
             }
         }
+        if crate::ops::shutdown_requested() {
+            break;
+        }
         tokio::select! {
             () = runtime.notify.notified() => {}
             () = sleep(Duration::from_millis(250)) => {}
+            () = crate::ops::shutdown_requested_future() => break,
         }
     }
 }
@@ -259,6 +265,21 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
             }
         });
     }
+    let shutdown_runtime = Arc::clone(&runtime);
+    tokio::spawn(async move {
+        crate::ops::shutdown_requested_future().await;
+        sleep(Duration::from_secs(20)).await;
+        let cancellations: Vec<Cancel> = shutdown_runtime
+            .cancellations
+            .lock()
+            .await
+            .values()
+            .cloned()
+            .collect();
+        for cancel in cancellations {
+            cancel.cancel();
+        }
+    });
     wake(&runtime);
     Ok(())
 }

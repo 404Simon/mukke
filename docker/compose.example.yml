@@ -1,0 +1,27 @@
+services:
+  mukke:
+    image: ghcr.io/404simon/mukke:latest
+    restart: unless-stopped
+    environment:
+      MUKKE_BIND: 0.0.0.0:4747
+      MUKKE_DATA_DIR: /data
+      MUKKE_MUSIC_DIR: /music
+      MUKKE_PUBLIC_URL: https://music.example.org
+      MUKKE_ADMIN_USERNAME: admin
+      MUKKE_ADMIN_PASSWORD: change-this-password
+      MUKKE_TRUSTED_PROXIES: 172.16.0.0/12
+      MUKKE_COOKIE_SECURE: "true"
+      MUKKE_TRANSCODE_CACHE_GB: "20"
+      MUKKE_INGEST_WORKERS: "2"
+      MUKKE_YTDLP_AUTO_UPDATE: "true"
+      MUKKE_LOG: info
+      MUKKE_LOGIN_LIMIT: "5"
+    volumes:
+      - ./data:/data
+      - ./music:/music
+    networks:
+      - pangolin
+
+networks:
+  pangolin:
+    external: true

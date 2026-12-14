@@ -12,21 +12,29 @@ path = "src/lib.rs"
 name = "mukke-server"
 path = "src/main.rs"
 
+[features]
+default = []
+embed-web = ["dep:rust-embed"]
+
 [dependencies]
 anyhow.workspace = true
 argon2.workspace = true
 axum = { workspace = true, features = ["multipart", "ws"] }
 base64.workspace = true
 blake3.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures-core = "0.3"
 fast_image_resize.workspace = true
 getrandom.workspace = true
 image.workspace = true
 ipnet.workspace = true
 lofty.workspace = true
+metrics.workspace = true
+metrics-exporter-prometheus.workspace = true
 mukke-api = { path = "../mukke-api" }
 notify.workspace = true
 reqwest.workspace = true
+rust-embed = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

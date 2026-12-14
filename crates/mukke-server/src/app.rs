@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderName, HeaderValue};
+use axum::{Router, middleware};
 use mukke_api::Id;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
@@ -134,6 +134,7 @@ pub fn router(state: AppState, mock: bool) -> Router {
     } else {
         router
     };
+    let router = ops::web::attach(router);
     router
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(
@@ -142,6 +143,7 @@ pub fn router(state: AppState, mock: bool) -> Router {
                 .gzip(true)
                 .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("audio/"))),
         )
+        .layer(middleware::from_fn(ops::metrics::track_request))
         .layer(TraceLayer::new_for_http())
         .layer(PropagateRequestIdLayer::new(x_request_id()))
         .layer(SetRequestIdLayer::new(x_request_id(), MakeRequestIdImpl))
