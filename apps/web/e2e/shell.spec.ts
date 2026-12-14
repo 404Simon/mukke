@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -35,8 +36,8 @@ test("login redirect, sign in, command palette and logout", async ({ page }) => 
   await page.goto("/");
   await expect(page).toHaveURL(/\/login\?next=%2F$/);
   await expect(page.getByLabel("Username")).toBeVisible();
-  await page.getByLabel("Username").fill("dev");
-  await page.getByLabel("Password").fill("dev");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expectShell(page);
 
@@ -59,7 +60,7 @@ test("guest keypad login", async ({ page, request }) => {
   const errors = watchErrors(page);
   const loginResponse = await request.post("/api/v1/auth/login", {
     headers: { "X-Mukke": "1" },
-    data: { username: "dev", password: "dev", deviceName: "e2e admin", client: "desktop" },
+    data: { username: E2E_USERNAME, password: E2E_PASSWORD, deviceName: "e2e admin", client: "desktop" },
   });
   expect(loginResponse.ok()).toBe(true);
   const { token } = (await loginResponse.json()) as { token: string };
@@ -80,6 +81,7 @@ test("guest keypad login", async ({ page, request }) => {
 });
 
 test("dev ui route shows primitives", async ({ page }) => {
+  test.skip(process.env.MUKKE_E2E_RELEASE === "1", "dev-only route");
   const errors = watchErrors(page);
   await page.goto("/dev/ui");
   await expect(page.getByRole("heading", { name: "UI primitives" })).toBeVisible();

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const port = Number(process.env.MUKKE_FAKE_PORT ?? "4847");
+const host = process.env.MUKKE_FAKE_HOST ?? "127.0.0.1";
 const cover = readFileSync(fileURLToPath(new URL("./cover.png", import.meta.url)));
 
 function queryTitle(query) {
@@ -113,6 +114,6 @@ const server = http.createServer((req, res) => {
   send(res, 404, "not found", "text/plain");
 });
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`fake ingest clients on http://127.0.0.1:${port}`);
+server.listen(port, host, () => {
+  console.log(`fake ingest clients on http://${host}:${port}`);
 });

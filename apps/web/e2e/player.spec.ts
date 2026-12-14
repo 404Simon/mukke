@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
   entity: string;
@@ -42,8 +43,8 @@ function watchErrors(page: Page): string[] {
 
 async function login(page: Page): Promise<void> {
   await page.goto("/login");
-  await page.getByLabel("Username").fill("dev");
-  await page.getByLabel("Password").fill("dev");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
   const sync = page.waitForResponse(
     (response) => response.url().includes("/api/v1/sync") && response.ok(),
   );
@@ -67,15 +68,10 @@ async function fetchLibrary(page: Page): Promise<LibraryTrack[]> {
 
 function orderedTracks(tracks: LibraryTrack[]): LibraryTrack[] {
   const preferred = ["Night", "Morning", "Evening", "Noon", "Dawn", "Dusk"];
-  const result: LibraryTrack[] = [];
-  for (const title of preferred) {
+  return preferred.flatMap((title) => {
     const found = tracks.find((track) => track.title === title);
-    if (found !== undefined) result.push(found);
-  }
-  for (const track of tracks) {
-    if (!result.includes(track)) result.push(track);
-  }
-  return result;
+    return found === undefined ? [] : [found];
+  });
 }
 
 async function createPlaylist(page: Page, name: string, trackIds: string[]): Promise<string> {
