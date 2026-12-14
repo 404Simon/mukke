@@ -6,6 +6,10 @@ sccache := if `command -v sccache || true` == "" { "" } else { "sccache" }
 default:
     @just --list
 
+setup:
+    git config core.hooksPath .githooks
+    pnpm -C apps/web install --frozen-lockfile
+
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
