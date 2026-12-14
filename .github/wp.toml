@@ -74,7 +74,7 @@ owns = ["apps/web/src/audio/**", "apps/web/src/features/settings/**", "apps/web/
 check = ["pnpm -C apps/web vitest run src/features/settings src/features/admin", "pnpm -C apps/web playwright test e2e/admin"]
 
 [wp.I1]
-owns = ["apps/web/e2e/**", "scripts/bench/**"]
+owns = ["apps/web/e2e/**", "scripts/bench/**", "apps/web/playwright.config.ts"]
 check = ["pnpm -C apps/web playwright test"]
 
 [wp.P1]
