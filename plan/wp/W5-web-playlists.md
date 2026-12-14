@@ -24,6 +24,12 @@ W1, S6.
 - Two browsers logged in as the same user see each other's playlist changes within 1 s.
 - Playwright covers create, rename, add, reorder, remove, delete, like and unlike.
 
+## Contracts
+
+- Playback: W2 exports the active controller as `player` from `apps/web/src/audio/index.ts`. W5 calls `player.playQueue(trackIds, index, contextLabel)`, `player.enqueue(...)`, and for shuffle `player.setShuffle(true)` then `playQueue`. W7 later swaps the implementation behind that same object.
+- Context menus: `apps/web/src/features/playlists` exports `AddToPlaylistMenuItems` (playlists plus New playlist) and `addTracksToPlaylist(trackIds, playlistId)`. W3 and W4 import them into their context menus. A palette command creates a new playlist.
+- Track drags use `dataTransfer` type `application/x-mukke-tracks` carrying a JSON array of track IDs.
+
 ## Verify
 
 `scripts/wp-check W5` passes.
