@@ -35,9 +35,10 @@ function budget(): Plugin {
 export default defineConfig({
   plugins: [tanstackRouter({ target: "react" }), react(), tailwindcss(), budget()],
   server: {
-    port: 5173,
+    port: Number(process.env.MUKKE_WEB_PORT ?? 5173),
+    strictPort: true,
     proxy: {
-      "/api": { target: "http://localhost:4747", ws: true },
+      "/api": { target: `http://localhost:${process.env.MUKKE_API_PORT ?? 4747}`, ws: true },
     },
   },
 });
