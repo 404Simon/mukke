@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO tracks (id, album_id, title, sort_title, disc_no, track_no, duration_ms,\n                             path, size, mtime, content_hash, format, sample_rate, channels,\n                             has_lyrics, added_at, updated_at)\n         VALUES (?, ?, ?, ?, 1, 1, 1000, ?, 1, 1, ?, 'mp3', 44100, 2, 0, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 8
+    },
+    "nullable": []
+  },
+  "hash": "339ca14174fb5146327905f80768484832b7660a26dfbfceeeccfde036550b00"
+}

@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT seq AS \"seq!: i64\", entity AS \"entity!: String\",\n                  op AS \"op!: String\", entity_id AS \"entity_id!: String\"\n           FROM changes\n           WHERE seq > ? AND (user_id IS NULL OR user_id = ?)\n           ORDER BY seq\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "seq!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "entity!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "op!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "entity_id!: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "32a37b04cbe64ac526193f4e32ade2c75c8fd913290e10cb6b448a9897af660d"
+}

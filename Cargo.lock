@@ -1614,6 +1614,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "blake3",
+ "futures-core",
  "getrandom 0.3.4",
  "image",
  "ipnet",

@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(\n                      MIN(seq),\n                      (SELECT seq FROM sqlite_sequence WHERE name = 'changes'),\n                      0\n                  ) AS \"min_seq!: i64\"\n           FROM changes",
+  "describe": {
+    "columns": [
+      {
+        "name": "min_seq!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a687bf9170130c74e7f338d57365b466f0fb8c88c0473d5f797a88012578057c"
+}

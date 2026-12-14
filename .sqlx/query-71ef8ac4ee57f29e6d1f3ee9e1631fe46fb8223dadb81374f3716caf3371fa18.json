@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO likes (user_id, kind, item_id, created_at) VALUES (?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "71ef8ac4ee57f29e6d1f3ee9e1631fe46fb8223dadb81374f3716caf3371fa18"
+}
