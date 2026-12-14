@@ -399,7 +399,7 @@ export function SettingsPage() {
   const theme = useTheme((state) => state.mode);
   const setTheme = useTheme((state) => state.setMode);
   const [deviceName, setDeviceNameState] = useState(() => getDeviceName());
-  const guest = role === "guest";
+  const account = role === "user" || role === "admin";
 
   function changeDeviceName(value: string) {
     setDeviceNameState(value);
@@ -443,7 +443,7 @@ export function SettingsPage() {
         </SettingRow>
       </Section>
 
-      {!guest && <PlaybackSection />}
+      {account && <PlaybackSection />}
 
       <Section title="This browser" description="Used when this browser logs in to a server.">
         <SettingRow
@@ -463,7 +463,7 @@ export function SettingsPage() {
         </SettingRow>
       </Section>
 
-      {!guest && (
+      {account && (
         <>
           <AccountSection />
           <DevicesSection />
