@@ -735,21 +735,21 @@ async fn prune_album(tx: &mut SqliteConnection, album_id: Id) -> Result<Vec<i64>
     Ok(seqs)
 }
 
-fn release_type(probed: &Probed) -> Option<String> {
+fn release_type(probed: &Probed) -> String {
     let has_album = probed
         .album
         .as_deref()
         .is_some_and(|album| !album.trim().is_empty());
     if !has_album {
-        return Some("single".to_owned());
+        return "single".to_owned();
     }
     let Some(value) = probed.release_type.as_deref() else {
-        return Some("album".to_owned());
+        return "album".to_owned();
     };
     let value = value.trim().to_ascii_lowercase();
     match value.as_str() {
-        "album" | "single" | "ep" | "compilation" | "other" => Some(value),
-        _ => Some("album".to_owned()),
+        "album" | "single" | "ep" | "compilation" | "other" => value,
+        _ => "album".to_owned(),
     }
 }
 
@@ -885,7 +885,7 @@ async fn write_file(
         file.probed.album_mbid.as_deref(),
     );
     let album_mbid = matching::clean_mbid(file.probed.album_mbid.as_deref());
-    let release_type = release_type(&file.probed);
+    let release_type = Some(release_type(&file.probed));
     let existing_album = sqlx::query!(
         r#"SELECT id AS "id!: Id", title, sort_title,
                   artist_id AS "artist_id!: Id", year, release_type, mbid,
