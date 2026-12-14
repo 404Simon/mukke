@@ -24,6 +24,7 @@ v1 is the server and the web app. The plan lives in [plan/](plan/README.md) unti
 | --- | --- |
 | `just setup` | Git hooks and web dependencies, once per checkout |
 | `just dev` | Server on :4747 with fixture music, Vite on :5173 |
+| `just sqlx-prepare` | Regenerate .sqlx after changing a query |
 | `just check` | fmt, clippy, tests, sqlx offline check, oxlint, tsc, vitest |
 | `just test-e2e` | Playwright against the server with the web app embedded |
 | `just gen-api` | TypeScript types from the server's OpenAPI output |

@@ -6,6 +6,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderName, HeaderValue};
 use mukke_api::Id;
 use tower_http::compression::CompressionLayer;
+use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 use tower_http::request_id::{
     MakeRequestId, PropagateRequestIdLayer, RequestId, SetRequestIdLayer,
 };
@@ -135,7 +136,12 @@ pub fn router(state: AppState, mock: bool) -> Router {
     };
     router
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
-        .layer(CompressionLayer::new().zstd(true).gzip(true))
+        .layer(
+            CompressionLayer::new()
+                .zstd(true)
+                .gzip(true)
+                .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("audio/"))),
+        )
         .layer(TraceLayer::new_for_http())
         .layer(PropagateRequestIdLayer::new(x_request_id()))
         .layer(SetRequestIdLayer::new(x_request_id(), MakeRequestIdImpl))

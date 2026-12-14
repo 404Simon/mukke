@@ -34,6 +34,10 @@ lint:
 test:
     RUSTFLAGS="{{mold}}" RUSTC_WRAPPER="{{sccache}}" cargo nextest run --workspace
 
+sqlx-prepare:
+    rm -f target/sqlx.db && DATABASE_URL=sqlite:target/sqlx.db sqlx database create && DATABASE_URL=sqlite:target/sqlx.db sqlx migrate run --source crates/mukke-server/migrations
+    DATABASE_URL=sqlite:target/sqlx.db cargo sqlx prepare --workspace -- --all-targets || { git checkout -- .sqlx; exit 1; }
+
 sqlx-check:
     SQLX_OFFLINE=true cargo sqlx prepare --check --workspace -- --all-targets
 
