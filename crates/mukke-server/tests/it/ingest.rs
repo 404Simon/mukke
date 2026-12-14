@@ -503,6 +503,30 @@ async fn song_search_download_tags_lyrics_replaygain_and_changed() {
 }
 
 #[tokio::test]
+async fn album_preview_returns_tracks() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("ytm-search", &album_ytm_script());
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let response = client
+        .get(app.url("/api/v1/ingest/albums/MPREb_fake"))
+        .send()
+        .await
+        .expect("album preview");
+    assert_eq!(response.status(), StatusCode::OK);
+    let tracks: Vec<Value> = response.json().await.expect("album tracks json");
+    assert_eq!(tracks.len(), 10);
+    assert_eq!(tracks[0]["sourceId"], "song-1");
+    assert_eq!(tracks[0]["title"], "Track 1");
+    assert_eq!(tracks[0]["artists"], json!(["The Testers"]));
+    assert_eq!(tracks[0]["durationMs"], 2000);
+    assert_eq!(tracks[0]["trackNumber"], 1);
+    assert_eq!(tracks[9]["sourceId"], "song-10");
+    assert_eq!(tracks[9]["trackNumber"], 10);
+}
+
+#[tokio::test]
 async fn album_download_with_ten_tracks_and_one_duplicate() {
     let fake = FakeEnv::start().await;
     fake.write_script("ytm-search", &album_ytm_script());

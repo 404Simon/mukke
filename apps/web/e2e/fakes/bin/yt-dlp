@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+dir="$(cd "$(dirname "$0")" && pwd)"
+sample="$dir/../sample.opus"
+out=""
+dump=0
+update=0
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    -J|--dump-json) dump=1; shift ;;
+    -U) update=1; shift ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+if [ "$update" = "1" ]; then
+  exit 0
+fi
+if [ "$dump" = "1" ]; then
+  if [[ "$url" == *"fail-once"* ]]; then
+    echo '{"id":"fail-once","title":"Fail Once","duration":2,"artist":"The Testers","album":"First Light"}'
+  elif [[ "$url" == *"url-import"* ]]; then
+    echo '{"id":"url-import","title":"Url Song","duration":2,"artist":"The Testers","album":"Night Drive"}'
+  else
+    echo '{"id":"fake-song","title":"Midnight","duration":2,"artist":"The Testers","album":"First Light"}'
+  fi
+  exit 0
+fi
+if [ -n "$out" ]; then
+  source="$sample"
+  if [[ "$url" == *"fail-once"* ]]; then
+    source="$dir/../sample-retry.opus"
+    state="${MUKKE_FAKE_STATE_DIR:-/tmp/mukke-fake-state}"
+    mkdir -p "$state"
+    key="$(printf '%s' "$url" | cksum | awk '{print $1}')"
+    file="$state/fail-once-$key"
+    count=0
+    if [ -f "$file" ]; then count="$(cat "$file")"; fi
+    count=$((count + 1))
+    printf '%s' "$count" > "$file"
+    if [ "$count" -le 4 ]; then
+      echo "ERROR: Unable to extract video data" >&2
+      exit 1
+    fi
+  elif [[ "$url" == *"url-import"* ]]; then
+    source="$dir/../sample-url.opus"
+  fi
+  sleep 0.5
+  out="${out//%(ext)s/opus}"
+  mkdir -p "$(dirname "$out")"
+  cp "$source" "$out"
+fi

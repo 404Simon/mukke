@@ -23,6 +23,11 @@ W1, S8.
 
 - Playwright with the mocked ingest clients: search, download a song, see the progress, play the result. Retry a failed job. Upload a file.
 
+## Decisions
+
+- Playwright runs against the real server offline: stand-in executables live under `apps/web/e2e/fakes/bin` (same behavior as the S8 test fakes) and a small Node HTTP server under `apps/web/e2e/fakes` answers the recorded MusicBrainz, Cover Art Archive and lrclib responses. `playwright.config.ts` starts the fake server and points the server at it via `MUKKE_FAKE_BIN_DIR` and `MUKKE_*_URL`, using a port derived from `MUKKE_API_PORT` (API port + 100). No `page.route` for the ingest API.
+- Album preview uses a new user-auth route `GET /api/v1/ingest/albums/{sourceId}` returning the album's tracks (title, artists, duration, track number, sourceId), reusing the existing `ytm-search album` output, with fake coverage, an integration test, `plan/api.md` and `just gen-api`.
+
 ## Verify
 
 `scripts/wp-check W6` passes.

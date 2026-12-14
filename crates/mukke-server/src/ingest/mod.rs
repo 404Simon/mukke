@@ -16,7 +16,8 @@ use mukke_api::ingest::{
     CreateIngestJob, InLibrary, IngestJob, IngestJobsPage, IngestKind, IngestSearchResult,
     IngestSource, IngestStatus, RetryIngestJob,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
 
@@ -33,9 +34,20 @@ const ALLOWED_UPLOAD_EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 500;
 
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct IngestAlbumTrack {
+    pub source_id: String,
+    pub title: String,
+    pub artists: Vec<String>,
+    pub duration_ms: Option<i64>,
+    pub track_number: Option<i64>,
+}
+
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(search))
+        .routes(routes!(search_album))
         .routes(routes!(create_job))
         .routes(
             routes!(upload).map(|m| m.layer(axum::extract::DefaultBodyLimit::max(UPLOAD_LIMIT))),
@@ -86,6 +98,46 @@ async fn search(
     };
     mark_in_library(&state, &mut results).await?;
     Ok(Json(results))
+}
+
+#[utoipa::path(
+    get,
+    path = "/ingest/albums/{sourceId}",
+    params(("sourceId" = String, Path)),
+    responses((status = 200, body = Vec<IngestAlbumTrack>)),
+    tag = "ingest"
+)]
+async fn search_album(
+    State(state): State<AppState>,
+    _auth: UserAuth,
+    AxumPath(source_id): AxumPath<String>,
+) -> Result<Json<Vec<IngestAlbumTrack>>, ApiError> {
+    let source_id = source_id.trim();
+    if source_id.is_empty() {
+        return Err(ApiError::bad_request("Missing sourceId"));
+    }
+    let runtime = runner::runtime(&state);
+    let album = runtime
+        .clients
+        .ytmusic
+        .album(source_id, &cancel::Cancel::new())
+        .await?;
+    let tracks = album
+        .tracks
+        .into_iter()
+        .map(|track| IngestAlbumTrack {
+            source_id: track.source_id,
+            title: track.title,
+            artists: if track.artists.is_empty() {
+                album.artists.clone()
+            } else {
+                track.artists
+            },
+            duration_ms: track.duration_ms,
+            track_number: track.track_number,
+        })
+        .collect();
+    Ok(Json(tracks))
 }
 
 async fn mark_in_library(
