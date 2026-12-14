@@ -1,4 +1,4 @@
-shared = ["plan/**", "Cargo.lock", "crates/mukke-server/Cargo.toml", ".sqlx/**", "apps/web/package.json", "pnpm-lock.yaml", "apps/web/pnpm-lock.yaml"]
+shared = ["plan/**", "openapi.json", "Cargo.lock", "crates/mukke-server/Cargo.toml", ".sqlx/**", "apps/web/package.json", "pnpm-lock.yaml", "apps/web/pnpm-lock.yaml"]
 always = ["just check"]
 
 [wp.WP0]

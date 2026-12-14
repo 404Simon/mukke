@@ -7,7 +7,7 @@
     "build": "tsr generate && vite build",
     "preview": "vite preview",
     "routes": "tsr generate",
-    "gen:api": "cargo run -q --manifest-path ../../Cargo.toml -p mukke-server -- openapi > src/api/openapi.json && openapi-typescript src/api/openapi.json -o src/api/schema.d.ts && rm src/api/openapi.json",
+    "gen:api": "openapi-typescript ../../openapi.json -o src/api/schema.d.ts",
     "lint": "oxlint src",
     "typecheck": "tsr generate && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",

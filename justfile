@@ -43,6 +43,7 @@ web:
 check: fmt-check lint test sqlx-check web
 
 gen-api:
+    cargo run -q -p mukke-server -- openapi > openapi.json
     pnpm -C apps/web gen:api
 
 test-e2e:

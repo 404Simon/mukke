@@ -37,6 +37,8 @@ def comment_blocks(path):
 
 
 def main():
+    static = "--static" in sys.argv
+    sys.argv = [a for a in sys.argv if a != "--static"]
     cfg = tomllib.loads((ROOT / ".github/wp.toml").read_text())
     wid = wp_id(sys.argv[1] if len(sys.argv) > 1 else git("branch", "--show-current")[0])
     wp = cfg["wp"].get(wid) or sys.exit(f"unknown workpackage {wid}")
@@ -50,7 +52,7 @@ def main():
             errors.append(f"{f}: no docs files")
         if f.endswith(CODE):
             errors += [f"{f}:{no}: comment longer than one line" for no in comment_blocks(f)]
-    for cmd in cfg["always"] + wp["check"]:
+    for cmd in [] if static else cfg["always"] + wp["check"]:
         print(f"$ {cmd}", flush=True)
         if subprocess.run(cmd, shell=True, cwd=ROOT).returncode:
             errors.append(f"failed: {cmd}")

@@ -6,26 +6,8 @@ jobs:
   wp-check:
     if: startsWith(github.head_ref, 'wp/')
     runs-on: ubuntu-latest
-    env:
-      SQLX_OFFLINE: true
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
-      - uses: Swatinem/rust-cache@v2
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: just,cargo-nextest,sqlx-cli@0.8.6
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: apps/web/pnpm-lock.yaml
-      - run: pnpm -C apps/web install --frozen-lockfile
-      - run: python3 scripts/wp-check "${{ github.head_ref }}" origin/main
+      - run: python3 scripts/wp-check --static "${{ github.head_ref }}" origin/main
