@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO search_fts (kind, entity_id, text) VALUES ('track', ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c1fd183e892cacf543b083cc5274f732daa1ffcbcea44a2ffb6fb2e89884af03"
+}

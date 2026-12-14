@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.id AS \"id!: Id\", a.title AS \"title!: String\",\n                  a.sort_title AS \"sort_title!: String\", a.artist_id AS \"artist_id!: Id\",\n                  a.year AS \"year: i64\", a.release_type AS \"release_type: String\",\n                  a.mbid AS \"mbid: String\", a.artwork_id AS \"artwork_id: Id\",\n                  a.created_at AS \"created_at!: i64\", a.updated_at AS \"updated_at!: i64\"\n           FROM albums a WHERE a.artist_id = ? ORDER BY a.sort_title, a.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "year: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "release_type: String",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 7,
+        "type_info": "Blob"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "c0660920386ca35b89f195f3c6311c07b032ca74a4d142c339bd3ab9eb7ecf9c"
+}
