@@ -1,5 +1,188 @@
-import { expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
+import type {
+  QueueOp,
+  ServerMessage,
+  Session,
+} from "../../api/types";
+import type { ClientFrame, ServerFrame } from "../../data/ws";
+import {
+  SessionController,
+  type SessionTransport,
+} from "./session-controller";
+import { applyQueueOp, emptySession, extrapolatePosition } from "./session-model";
 
-test("connect placeholder", () => {
-  expect(true).toBe(true);
+type ServerFrameType = ServerFrame["t"];
+
+class FakeTransport implements SessionTransport {
+  sent: ClientFrame[] = [];
+  offset = 0;
+  deviceId = "self-device";
+  private handlers = new Map<string, Set<(frame: ServerFrame) => void>>();
+
+  send(frame: ClientFrame): boolean {
+    this.sent.push(frame);
+    return true;
+  }
+
+  on<T extends ServerFrameType>(
+    type: T,
+    handler: (frame: Extract<ServerFrame, { t: T }>) => void,
+  ): () => void {
+    let set = this.handlers.get(type);
+    if (set === undefined) {
+      set = new Set();
+      this.handlers.set(type, set);
+    }
+    const wrapped = (frame: ServerFrame) => {
+      if (frame.t === type) handler(frame as Extract<ServerFrame, { t: T }>);
+    };
+    set.add(wrapped);
+    return () => {
+      set?.delete(wrapped);
+    };
+  }
+
+  emit(frame: ServerMessage): void {
+    const set = this.handlers.get(frame.t);
+    if (set === undefined) return;
+    for (const handler of Array.from(set)) handler(frame);
+  }
+
+  getClockOffset(): number {
+    return this.offset;
+  }
+
+  getDeviceId(): string {
+    return this.deviceId;
+  }
+}
+
+function session(overrides: Partial<Session> = {}): Session {
+  return {
+    ...emptySession(10_000),
+    version: 4,
+    queue: {
+      items: [
+        { id: "item-a", trackId: "track-a" },
+        { id: "item-b", trackId: "track-b" },
+      ],
+      index: 0,
+      contextLabel: "Album",
+    },
+    ...overrides,
+  };
+}
+
+const controllers: SessionController[] = [];
+
+function makeController(transport: FakeTransport): SessionController {
+  const controller = new SessionController({ transport });
+  controllers.push(controller);
+  return controller;
+}
+
+afterEach(() => {
+  for (const controller of controllers.splice(0)) controller.dispose();
+});
+
+describe("position extrapolation", () => {
+  test("returns the stored position while paused", () => {
+    const paused = session({ playing: false, positionMs: 12_000, positionAt: 5_000 });
+    expect(extrapolatePosition(paused, 99_000, 2_000)).toBe(12_000);
+  });
+
+  test("adds elapsed server time with the clock offset while playing", () => {
+    const playing = session({ playing: true, positionMs: 1_000, positionAt: 10_000 });
+    expect(extrapolatePosition(playing, 12_500, 500)).toBe(4_000);
+    expect(extrapolatePosition(playing, 12_500, -1_500)).toBe(2_000);
+  });
+
+  test("never extrapolates into the past", () => {
+    const playing = session({ playing: true, positionMs: 3_000, positionAt: 20_000 });
+    expect(extrapolatePosition(playing, 15_000, 0)).toBe(3_000);
+  });
+
+  test("controller position uses the session, the clock and the offset", () => {
+    const transport = new FakeTransport();
+    transport.offset = 500;
+    const controller = makeController(transport);
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ playing: true, positionMs: 2_000, positionAt: 10_000 }),
+      devices: [],
+      serverSeq: 0,
+    });
+    const now = Date.now();
+    const expected = 2_000 + Math.max(0, now + 500 - 10_000);
+    const measured = controller.position().positionMs;
+    expect(Math.abs(measured - expected)).toBeLessThan(50);
+  });
+});
+
+describe("conflict rollback", () => {
+  test("optimistic queue edits roll back to the server session on conflict", () => {
+    const transport = new FakeTransport();
+    const controller = makeController(transport);
+    const serverSession = session({ playing: false, activeDeviceId: null });
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: serverSession,
+      devices: [],
+      serverSeq: 0,
+    });
+    expect(controller.getState().queue.items.map((item) => item.trackId)).toEqual([
+      "track-a",
+      "track-b",
+    ]);
+
+    controller.playQueue(["track-c", "track-d"], 1, "Playlist");
+    const frame = transport.sent.find((item) => item.t === "queue");
+    expect(frame).toMatchObject({
+      t: "queue",
+      baseVersion: 4,
+      op: {
+        op: "playQueue",
+        trackIds: ["track-c", "track-d"],
+        index: 1,
+        contextLabel: "Playlist",
+      },
+    });
+    expect(transport.sent.some((item) => item.t === "command")).toBe(true);
+    expect(controller.getState().queue.items.map((item) => item.trackId)).toEqual([
+      "track-c",
+      "track-d",
+    ]);
+    expect(controller.getState().trackId).toBe("track-d");
+
+    transport.emit({ t: "conflict", session: serverSession });
+    const state = controller.getState();
+    expect(state.queue.items.map((item) => item.trackId)).toEqual(["track-a", "track-b"]);
+    expect(state.trackId).toBe("track-a");
+    expect(state.playing).toBe(false);
+  });
+
+  test("queue operations match the server semantics for index and context", () => {
+    const base = session().queue;
+    const op: QueueOp = { op: "moveQueueItem", itemId: "item-a", toIndex: 1 };
+    const moved = applyQueueOp(base, op);
+    expect(moved.items.map((item) => item.id)).toEqual(["item-b", "item-a"]);
+    expect(moved.items[moved.index]?.id).toBe("item-a");
+    const enqueued = applyQueueOp(moved, {
+      op: "enqueue",
+      trackIds: ["track-c"],
+      mode: "next",
+    });
+    expect(enqueued.items.map((item) => item.trackId)).toEqual([
+      "track-b",
+      "track-a",
+      "track-c",
+    ]);
+    const removed = applyQueueOp(enqueued, {
+      op: "removeFromQueue",
+      itemIds: [enqueued.items[enqueued.index]?.id ?? ""],
+    });
+    expect(removed.items.map((item) => item.trackId)).toEqual(["track-b", "track-c"]);
+  });
 });

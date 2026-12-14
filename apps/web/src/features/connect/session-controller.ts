@@ -1,0 +1,656 @@
+import type {
+  EternalOptions,
+  PlayerController,
+  PlayerState,
+  Queue as PlayerQueue,
+  ReplayGainMode,
+  RepeatMode,
+} from "../../audio/types";
+import { Engine } from "../../audio/engine";
+import type {
+  Id,
+  OnlineDevice,
+  Queue,
+  QueueOp,
+  Session,
+  TransportCommand,
+} from "../../api/types";
+import {
+  getClockOffset,
+  getDeviceId,
+  on,
+  sendFrame,
+  type ClientFrame,
+  type ServerFrame,
+} from "../../data/ws";
+import {
+  applyQueueOp,
+  emptySession,
+  extrapolatePosition,
+  queueEqual,
+  sessionTrackId,
+  withModes,
+} from "./session-model";
+import { resetConnectUi, useConnectUi } from "./state";
+
+type ServerFrameType = ServerFrame["t"];
+
+export interface SessionTransport {
+  send(frame: ClientFrame): boolean;
+  on<T extends ServerFrameType>(
+    type: T,
+    handler: (frame: Extract<ServerFrame, { t: T }>) => void,
+  ): () => void;
+  getClockOffset(): number;
+  getDeviceId(): string;
+}
+
+export interface SessionControllerOptions {
+  engine?: Engine;
+  transport?: SessionTransport;
+}
+
+const wsTransport: SessionTransport = {
+  send: (frame) => sendFrame(frame),
+  on: (type, handler) => on(type, handler),
+  getClockOffset: () => getClockOffset(),
+  getDeviceId: () => getDeviceId(),
+};
+
+const PUBLISH_INTERVAL_MS = 10_000;
+const ACTIVATION_POLL_MS = 10;
+const ACTIVATION_TIMEOUT_MS = 8_000;
+
+function toPlayerQueue(queue: Queue): PlayerQueue {
+  return {
+    items: queue.items,
+    index: queue.index,
+    contextLabel: queue.contextLabel ?? null,
+  };
+}
+
+function queueItemId(queue: Queue): Id | null {
+  return queue.items[queue.index]?.id ?? null;
+}
+
+function engineSignature(state: PlayerState): string {
+  const eternal = state.eternal.enabled ? "1" : "0";
+  return [
+    state.trackId ?? "",
+    state.playing ? "1" : "0",
+    state.volume.toFixed(3),
+    eternal,
+    String(state.queue.index),
+  ].join("|");
+}
+
+export class SessionController implements PlayerController {
+  private readonly engine: Engine;
+  private readonly transport: SessionTransport;
+  private readonly selfDeviceId: Id;
+  private readonly listeners = new Set<(state: PlayerState) => void>();
+  private readonly disposers: Array<() => void> = [];
+  private readonly engineUnsubscribe: () => void;
+  private session: Session;
+  private state: PlayerState;
+  private devices: OnlineDevice[] = [];
+  private active = false;
+  private applying = 0;
+  private disposed = false;
+  private activationToken = 0;
+  private engineSignatureValue = "";
+  private publishTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(options: SessionControllerOptions = {}) {
+    this.transport = options.transport ?? wsTransport;
+    this.engine = options.engine ?? new Engine({ active: false });
+    this.selfDeviceId = this.transport.getDeviceId();
+    this.session = emptySession(Date.now());
+    this.state = this.computeState();
+    this.engineUnsubscribe = this.engine.subscribe(() => {
+      this.handleEngineState();
+    });
+    this.disposers.push(
+      this.transport.on("welcome", (frame) => this.handleWelcome(frame)),
+      this.transport.on("session", (frame) => this.handleSession(frame.session)),
+      this.transport.on("devices", (frame) => this.handleDevices(frame.devices)),
+      this.transport.on("command", (frame) => this.handleCommand(frame.cmd)),
+      this.transport.on("activate", (frame) => this.handleActivate(frame.positionMs, frame.play)),
+      this.transport.on("deactivate", () => this.handleDeactivate()),
+      this.transport.on("conflict", (frame) => this.handleConflict(frame.session)),
+    );
+    this.refreshState();
+  }
+
+  getState(): PlayerState {
+    return this.state;
+  }
+
+  subscribe(listener: (state: PlayerState) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  position(): { positionMs: number; durationMs: number } {
+    if (this.active) return this.engine.position();
+    return {
+      positionMs: extrapolatePosition(
+        this.session,
+        Date.now(),
+        this.transport.getClockOffset(),
+      ),
+      durationMs: 0,
+    };
+  }
+
+  playQueue(trackIds: Id[], index: number, contextLabel?: string): void {
+    this.queueOp(
+      { op: "playQueue", trackIds, index, contextLabel: contextLabel ?? null },
+      true,
+    );
+  }
+
+  enqueue(trackIds: Id[], mode: "next" | "last"): void {
+    this.queueOp({ op: "enqueue", trackIds, mode }, false);
+  }
+
+  removeFromQueue(itemIds: Id[]): void {
+    if (itemIds.length === 0) return;
+    this.queueOp({ op: "removeFromQueue", itemIds }, false);
+  }
+
+  moveQueueItem(itemId: Id, toIndex: number): void {
+    this.queueOp({ op: "moveQueueItem", itemId, toIndex }, false);
+  }
+
+  jump(index: number): void {
+    this.queueOp({ op: "jump", index }, true);
+  }
+
+  play(): void {
+    if (this.active) {
+      this.engine.play();
+      return;
+    }
+    this.sendCommand({ c: "play" });
+  }
+
+  pause(): void {
+    if (this.active) {
+      this.engine.pause();
+      return;
+    }
+    this.sendCommand({ c: "pause" });
+  }
+
+  toggle(): void {
+    if (this.active) {
+      this.engine.toggle();
+      return;
+    }
+    this.sendCommand(this.session.playing ? { c: "pause" } : { c: "play" });
+  }
+
+  next(): void {
+    if (this.active) {
+      this.engine.next();
+      return;
+    }
+    this.sendCommand({ c: "next" });
+  }
+
+  previous(): void {
+    if (this.active) {
+      this.engine.previous();
+      this.sendState();
+      return;
+    }
+    this.sendCommand({ c: "previous" });
+  }
+
+  seek(positionMs: number): void {
+    if (this.active) {
+      this.engine.seek(positionMs);
+      this.sendState();
+      return;
+    }
+    this.sendCommand({ c: "seek", positionMs: Math.max(0, Math.round(positionMs)) });
+  }
+
+  setVolume(volume: number): void {
+    if (this.active) {
+      this.engine.setVolume(volume);
+      return;
+    }
+    this.sendCommand({ c: "setVolume", volume });
+  }
+
+  setShuffle(on: boolean): void {
+    if (this.session.shuffle === on) return;
+    if (!this.transport.send({ t: "setMode", shuffle: on })) return;
+    this.session = withModes(
+      { ...this.session, version: this.session.version + 1 },
+      { shuffle: on },
+    );
+    if (this.active) {
+      this.suppress(() => {
+        this.engine.setShuffle(on);
+      });
+      this.engineSignatureValue = engineSignature(this.engine.getState());
+    }
+    this.refreshState();
+  }
+
+  setRepeat(mode: RepeatMode): void {
+    if (this.session.repeat === mode) return;
+    if (!this.transport.send({ t: "setMode", repeat: mode })) return;
+    this.session = withModes(
+      { ...this.session, version: this.session.version + 1 },
+      { repeat: mode },
+    );
+    if (this.active) {
+      this.suppress(() => {
+        this.engine.setRepeat(mode);
+      });
+      this.engineSignatureValue = engineSignature(this.engine.getState());
+    }
+    this.refreshState();
+  }
+
+  setEternal(on: boolean): void {
+    if (this.session.eternal.enabled === on) return;
+    if (!this.transport.send({ t: "setMode", eternal: { enabled: on } })) return;
+    this.session = withModes(
+      { ...this.session, version: this.session.version + 1 },
+      { eternalEnabled: on },
+    );
+    if (this.active) {
+      this.suppress(() => {
+        this.engine.setEternal(on);
+      });
+      this.engineSignatureValue = engineSignature(this.engine.getState());
+    }
+    this.refreshState();
+  }
+
+  setReplayGain(mode: ReplayGainMode): void {
+    this.engine.setReplayGain(mode);
+  }
+
+  setCrossfade(seconds: number): void {
+    this.engine.setCrossfade(seconds);
+  }
+
+  setEternalOptions(options: EternalOptions): void {
+    this.suppress(() => {
+      this.engine.setEternalOptions(options);
+    });
+    this.engineSignatureValue = engineSignature(this.engine.getState());
+    this.refreshState();
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.activationToken += 1;
+    this.clearPublishTimer();
+    this.engineUnsubscribe();
+    for (const dispose of this.disposers) dispose();
+    this.engine.destroy();
+    this.listeners.clear();
+    resetConnectUi();
+  }
+
+  private queueOp(op: QueueOp, start: boolean): void {
+    if (this.disposed) return;
+    const base = this.session;
+    const wasActive = this.active;
+    if (!this.transport.send({ t: "queue", baseVersion: base.version, op })) return;
+    const before = queueItemId(base.queue);
+    const queue = applyQueueOp(base.queue, op);
+    const after = queueItemId(queue);
+    const now = Date.now() + this.transport.getClockOffset();
+    this.session = {
+      ...base,
+      version: base.version + 1,
+      queue,
+      positionMs: before === after ? base.positionMs : 0,
+      positionAt: before === after ? base.positionAt : now,
+    };
+    if (start && !wasActive) this.sendCommand({ c: "play" });
+    if (this.active) {
+      this.suppress(() => {
+        this.engine.setQueue(queue.items, queue.index, queue.contextLabel ?? null, start);
+      });
+      this.engineSignatureValue = engineSignature(this.engine.getState());
+      this.refreshState();
+      this.updatePublishTimer();
+      this.sendState();
+      return;
+    }
+    this.refreshState();
+  }
+
+  private sendCommand(cmd: TransportCommand): void {
+    this.transport.send({ t: "command", cmd });
+  }
+
+  private sendState(): void {
+    if (!this.active || this.disposed) return;
+    const state = this.engine.getState();
+    const position = this.engine.position();
+    this.transport.send({
+      t: "state",
+      positionMs: Math.max(0, Math.round(position.positionMs)),
+      playing: state.playing,
+      volume: state.volume,
+      trackId: state.trackId,
+      eternal: { enabled: state.eternal.enabled },
+    });
+  }
+
+  private suppress(fn: () => void): void {
+    this.applying += 1;
+    try {
+      fn();
+    } finally {
+      this.applying -= 1;
+    }
+  }
+
+  private computeState(): PlayerState {
+    const engineState = this.engine.getState();
+    if (this.active) {
+      return {
+        queue: engineState.queue,
+        trackId: engineState.trackId ?? sessionTrackId(this.session),
+        playing: engineState.playing,
+        buffering: engineState.buffering,
+        volume: engineState.volume,
+        shuffle: engineState.shuffle,
+        repeat: engineState.repeat,
+        eternal: engineState.eternal,
+        error: engineState.error,
+      };
+    }
+    return {
+      queue: toPlayerQueue(this.session.queue),
+      trackId: sessionTrackId(this.session),
+      playing: this.session.playing,
+      buffering: false,
+      volume: this.session.volume,
+      shuffle: this.session.shuffle,
+      repeat: this.session.repeat,
+      eternal: { enabled: this.session.eternal.enabled, status: "off" },
+      error: null,
+    };
+  }
+
+  private refreshState(): void {
+    this.state = this.computeState();
+    for (const listener of this.listeners) listener(this.state);
+    this.updateUi();
+  }
+
+  private updateUi(): void {
+    const current = useConnectUi.getState();
+    const next = {
+      devices: this.devices,
+      activeDeviceId: this.session.activeDeviceId ?? null,
+      selfDeviceId: this.selfDeviceId,
+      playing: this.state.playing,
+      eternalEnabled: this.session.eternal.enabled,
+    };
+    if (
+      current.devices !== next.devices ||
+      current.activeDeviceId !== next.activeDeviceId ||
+      current.selfDeviceId !== next.selfDeviceId ||
+      current.playing !== next.playing ||
+      current.eternalEnabled !== next.eternalEnabled
+    ) {
+      useConnectUi.setState(next);
+    }
+  }
+
+  private handleEngineState(): void {
+    if (this.disposed || this.applying > 0) return;
+    this.refreshState();
+    if (!this.active) return;
+    this.updatePublishTimer();
+    const signature = engineSignature(this.engine.getState());
+    if (signature === this.engineSignatureValue) return;
+    this.engineSignatureValue = signature;
+    this.sendState();
+  }
+
+  private updatePublishTimer(): void {
+    const shouldRun = !this.disposed && this.active && this.engine.getState().playing;
+    if (shouldRun) {
+      if (this.publishTimer === null) {
+        this.publishTimer = setInterval(() => {
+          if (this.active && this.engine.getState().playing) this.sendState();
+        }, PUBLISH_INTERVAL_MS);
+      }
+      return;
+    }
+    this.clearPublishTimer();
+  }
+
+  private clearPublishTimer(): void {
+    if (this.publishTimer === null) return;
+    clearInterval(this.publishTimer);
+    this.publishTimer = null;
+  }
+
+  private handleWelcome(frame: Extract<ServerFrame, { t: "welcome" }>): void {
+    if (this.disposed) return;
+    const incoming = frame.session ?? null;
+    this.devices = frame.devices;
+    if (incoming === null) {
+      if (this.active) this.deactivateLocal();
+      this.active = false;
+      this.session = emptySession(Date.now() + this.transport.getClockOffset());
+      this.refreshState();
+      return;
+    }
+    const wasActive = this.active;
+    this.session = incoming;
+    if (incoming.activeDeviceId === this.selfDeviceId) {
+      if (wasActive) {
+        this.active = true;
+        this.sendState();
+        this.syncActiveEngine(incoming, true);
+        this.engineSignatureValue = engineSignature(this.engine.getState());
+        this.refreshState();
+        this.updatePublishTimer();
+        return;
+      }
+      this.active = true;
+      this.session = { ...incoming, activeDeviceId: this.selfDeviceId };
+      const position = extrapolatePosition(
+        incoming,
+        Date.now(),
+        this.transport.getClockOffset(),
+      );
+      this.refreshState();
+      void this.runActivation(position, incoming.playing);
+      return;
+    }
+    if (wasActive) this.deactivateLocal();
+    this.active = false;
+    this.refreshState();
+  }
+
+  private handleSession(session: Session): void {
+    if (this.disposed) return;
+    if (session.version < this.session.version) return;
+    this.session = session;
+    if (this.active && session.activeDeviceId !== this.selfDeviceId) {
+      this.deactivateLocal();
+      return;
+    }
+    if (this.active) {
+      this.syncActiveEngine(session, false);
+    }
+    this.refreshState();
+  }
+
+  private handleDevices(devices: OnlineDevice[]): void {
+    if (this.disposed) return;
+    this.devices = devices;
+    this.updateUi();
+  }
+
+  private handleActivate(positionMs: number, play: boolean): void {
+    if (this.disposed) return;
+    this.active = true;
+    this.session = { ...this.session, activeDeviceId: this.selfDeviceId };
+    void this.runActivation(positionMs, play);
+  }
+
+  private handleDeactivate(): void {
+    if (this.disposed) return;
+    this.activationToken += 1;
+    this.active = false;
+    this.clearPublishTimer();
+    this.suppress(() => {
+      this.engine.pause();
+      this.engine.setQueue([], 0, null, false);
+      this.engine.setActive(false);
+      if (this.engine.getState().eternal.enabled) this.engine.setEternal(false);
+    });
+    this.engineSignatureValue = engineSignature(this.engine.getState());
+    if (this.session.activeDeviceId === this.selfDeviceId) {
+      this.session = { ...this.session, activeDeviceId: null };
+    }
+    this.refreshState();
+  }
+
+  private deactivateLocal(): void {
+    this.handleDeactivate();
+  }
+
+  private handleConflict(session: Session): void {
+    if (this.disposed) return;
+    this.session = session;
+    if (this.active) {
+      if (session.activeDeviceId === this.selfDeviceId) {
+        const position = extrapolatePosition(
+          session,
+          Date.now(),
+          this.transport.getClockOffset(),
+        );
+        void this.runActivation(position, session.playing);
+        return;
+      }
+      this.deactivateLocal();
+      return;
+    }
+    this.refreshState();
+  }
+
+  private handleCommand(cmd: TransportCommand): void {
+    if (this.disposed || !this.active) return;
+    switch (cmd.c) {
+      case "play":
+        this.engine.play();
+        break;
+      case "pause":
+        this.engine.pause();
+        break;
+      case "next":
+        this.engine.next();
+        break;
+      case "previous":
+        this.engine.previous();
+        this.sendState();
+        break;
+      case "seek":
+        this.engine.seek(cmd.positionMs);
+        this.sendState();
+        break;
+      case "setVolume":
+        this.engine.setVolume(cmd.volume);
+        break;
+    }
+  }
+
+  private syncActiveEngine(session: Session, forceQueue: boolean): void {
+    const engineState = this.engine.getState();
+    this.suppress(() => {
+      if (engineState.shuffle !== session.shuffle) this.engine.setShuffle(session.shuffle);
+      if (engineState.repeat !== session.repeat) this.engine.setRepeat(session.repeat);
+      if (engineState.eternal.enabled !== session.eternal.enabled) {
+        this.engine.setEternal(session.eternal.enabled);
+      }
+      if (forceQueue || !queueEqual(engineState.queue, toPlayerQueue(session.queue))) {
+        this.engine.setQueue(
+          session.queue.items,
+          session.queue.index,
+          session.queue.contextLabel ?? null,
+          false,
+        );
+      }
+    });
+    this.engineSignatureValue = engineSignature(this.engine.getState());
+  }
+
+  private async runActivation(positionMs: number, play: boolean): Promise<void> {
+    const token = ++this.activationToken;
+    const session = this.session;
+    this.engineSignatureValue = "";
+    this.applying += 1;
+    try {
+      const engine = this.engine;
+      engine.setActive(true);
+      if (engine.getState().playing) engine.pause();
+      engine.setQueue([], 0, null, false);
+      if (engine.getState().eternal.enabled) engine.setEternal(false);
+      engine.setVolume(session.volume);
+      engine.setShuffle(session.shuffle);
+      engine.setRepeat(session.repeat);
+      if (session.eternal.enabled) engine.setEternal(true);
+      const index = session.queue.items.length === 0
+        ? 0
+        : Math.max(0, Math.min(session.queue.items.length - 1, Math.trunc(session.queue.index)));
+      const item = session.queue.items[index];
+      if (item === undefined) {
+        engine.setQueue([], 0, session.queue.contextLabel ?? null, false);
+      } else {
+        engine.setQueue(session.queue.items, index, session.queue.contextLabel ?? null, false);
+        engine.play();
+        engine.pause();
+        await this.waitForEngineTrack(token, item.trackId);
+        if (this.disposed || token !== this.activationToken || !this.active) return;
+        engine.seek(positionMs);
+        if (play) engine.play();
+      }
+    } finally {
+      this.applying -= 1;
+    }
+    if (this.disposed || token !== this.activationToken || !this.active) return;
+    this.engineSignatureValue = engineSignature(this.engine.getState());
+    this.refreshState();
+    this.updatePublishTimer();
+    this.sendState();
+  }
+
+  private async waitForEngineTrack(token: number, trackId: Id): Promise<void> {
+    const deadline = Date.now() + ACTIVATION_TIMEOUT_MS;
+    while (!this.disposed && token === this.activationToken && this.active) {
+      const engineState = this.engine.getState();
+      const position = this.engine.position();
+      if (engineState.trackId === trackId && position.durationMs > 0) return;
+      if (Date.now() >= deadline) return;
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, ACTIVATION_POLL_MS);
+      });
+    }
+  }
+}
+
+export function createSessionController(options?: SessionControllerOptions): SessionController {
+  return new SessionController(options);
+}
