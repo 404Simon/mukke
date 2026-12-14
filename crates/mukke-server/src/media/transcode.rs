@@ -158,6 +158,7 @@ impl MediaManager {
         };
         let mut command = Command::new("ffmpeg");
         command
+            .env_remove("LD_LIBRARY_PATH")
             .arg("-hide_banner")
             .arg("-loglevel")
             .arg("error")
