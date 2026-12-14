@@ -16,6 +16,8 @@ dev:
     export MUKKE_DATA_DIR=dev-data/data
     export MUKKE_MUSIC_DIR=dev-data/music
     export MUKKE_COOKIE_SECURE=false
+    export MUKKE_YTDLP_AUTO_UPDATE=false
+    pnpm -C apps/web install --frozen-lockfile
     cargo run -q -p mukke-server -- dev-seed
     cargo run -q -p mukke-server -- serve &
     server=$!
