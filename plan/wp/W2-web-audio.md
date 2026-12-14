@@ -53,7 +53,7 @@ interface PlayerState {
 ## Tasks
 
 1. **Engine.** One `AudioContext` with the graph source nodes, a per-track ReplayGain node, a crossfade gain node, a volume node and the destination. Track mode or album mode: album gain when the queue context is that album, track gain otherwise. Pre-amp of 0 dB, missing ReplayGain at -6 dB, clipping protection through the peak value. These are the user's mpd settings.
-2. **Decoded playback.** Fetch `original?h=<contentHash>`, decode with `decodeAudioData`, play with `AudioBufferSourceNode`. Start decoding the next track 30 s before the current one ends. Schedule it at the exact end time of the current buffer for zero gap. Keep at most the current, next and previous buffers.
+2. **Decoded playback.** Fetch `original?h=<contentHash>`, decode with `decodeAudioData`, play with `AudioBufferSourceNode`. Start decoding the next track 30 s before the current one ends. Schedule it at the exact end time of the current buffer for zero gap. Keep at most the current and preloaded next buffers; in eternal mode keep only the current buffer. Release all other buffers immediately on track change, seek, queue change and stop, and expose `decodedBytes()`.
 3. **Fast start.** When the current track is not decoded yet, play it at once through an `<audio>` element routed into the graph by `MediaElementAudioSourceNode`. When the decoded buffer is ready, start it at the element's position and crossfade over 30 ms, then release the element.
 4. **Long tracks.** Tracks over 15 minutes play only through the element. Eternal mode is `unavailable` for them.
 5. **Crossfade.** Off by default, 0 to 12 s. Off means gapless.
@@ -69,13 +69,14 @@ interface PlayerState {
 - Gapless: a Vitest browser test with two fixture tracks cut from one sine sweep finds no discontinuity at the boundary.
 - Fast start: first sound within 150 ms of `play` on the LAN, measured with Playwright against the dev server.
 - Eternal mode starts on a 4-minute track in under 6 s on the Dell, and instantly with a cached analysis.
-- Memory stays under 400 MB while playing an album of 5-minute tracks, as reported by `performance.measureUserAgentSpecificMemory` in Chrome.
+- Decoded audio held stays at or below two tracks, asserted by a browser test.
 - Media keys work in Firefox and Chrome on Linux.
 
 ## Decisions
 
 - The generated wasm package stays gitignored and uncommitted. `apps/web/package.json` has a `build:wasm` script that runs wasm-pack (`--release --target web`) into `src/audio/eternal/pkg`. `just web` runs it before gen/lint/typecheck/test/build, and `just dev` runs it before Vite. CI's web job installs the pinned Rust toolchain (with the wasm32 target from `rust-toolchain.toml`), rust-cache (saved only on main), wasm-pack via taiki-e/install-action, and Chromium, then runs `build:wasm` before typecheck. The web path filter includes `crates/eternal-wasm/**` and `rust-toolchain.toml`.
 - `apps/web/vitest.config.ts` has a Chromium browser project for `src/audio` tests and keeps jsdom for all other tests. `@vitest/browser` and `@vitest/browser-playwright` are devDependencies. CI installs Chromium with `pnpm -C apps/web exec playwright install --with-deps chromium` and caches `~/.cache/ms-playwright` keyed by the pnpm lockfile.
+- `performance.measureUserAgentSpecificMemory` does not count WebAudio buffer storage, so the engine exposes `decodedBytes()` (length × channels × 4 for held buffers) and a browser test asserts the two-track bound instead.
 
 ## Verify
 

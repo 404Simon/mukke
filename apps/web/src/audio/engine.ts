@@ -110,6 +110,7 @@ export class Engine implements PlayerController {
   private tickTimer: number | undefined;
   private current: TrackChain | undefined;
   private nextScheduled: ScheduledNext | undefined;
+  private retiring = new Set<TrackChain>();
   private generation = 0;
   private eternalToken = 0;
   private eternalAbort: AbortController | undefined;
@@ -171,6 +172,17 @@ export class Engine implements PlayerController {
 
   setActive(active: boolean): void {
     this.active = active;
+  }
+
+  decodedBytes(): number {
+    const seen = new Set<AudioBuffer>();
+    let bytes = 0;
+    for (const buffer of this.buffers.values()) {
+      if (seen.has(buffer)) continue;
+      seen.add(buffer);
+      bytes += buffer.length * buffer.numberOfChannels * 4;
+    }
+    return bytes;
   }
 
   setCrossfade(seconds: number): void {
@@ -450,9 +462,14 @@ export class Engine implements PlayerController {
     }
     if (chain.buffer !== undefined && this.context !== undefined) {
       this.cancelNextScheduled();
+      if (durationMs - target > PREFETCH_WINDOW_MS) {
+        this.plannedNextIndex = undefined;
+        this.pruneBuffers();
+      }
       if (chain.source !== undefined) {
         const old = chain.source;
         old.onended = null;
+        old.buffer = null;
         try {
           old.stop();
         } catch {
@@ -530,6 +547,7 @@ export class Engine implements PlayerController {
         this.startDecoded(chain, buffer, positionMs, false);
         this.setMediaSessionPlayback();
       }
+      if (this.state.playing) this.updatePrefetch();
       return;
     }
     this.patchEternal({
@@ -539,6 +557,10 @@ export class Engine implements PlayerController {
       beat: undefined,
       lastJump: undefined,
     });
+    this.plannedNextIndex = undefined;
+    this.cancelNextScheduled();
+    this.releaseRetiring();
+    this.pruneBuffers();
     const chain = this.current;
     if (chain === undefined) return;
     if (chain.track.durationMs > LONG_TRACK_MS) {
@@ -652,9 +674,7 @@ export class Engine implements PlayerController {
     const promise = (async () => {
       const context = this.ensureContext();
       const data = await this.api.fetchAudio(track);
-      const buffer = await context.decodeAudioData(data);
-      this.cacheBuffer(track.id, buffer);
-      return buffer;
+      return context.decodeAudioData(data);
     })();
     this.decoding.set(track.id, promise);
     void promise.then(
@@ -668,28 +688,33 @@ export class Engine implements PlayerController {
     return promise;
   }
 
-  private cacheBuffer(id: Id, buffer: AudioBuffer): void {
-    this.buffers.delete(id);
+  private retainBuffer(id: Id, buffer: AudioBuffer): void {
     this.buffers.set(id, buffer);
-    while (this.buffers.size > 3) {
-      let removed = false;
-      for (const key of this.buffers.keys()) {
-        if (key === this.current?.track.id || key === this.nextScheduled?.trackId) continue;
-        this.buffers.delete(key);
-        removed = true;
-        break;
-      }
-      if (!removed) break;
-    }
+    this.pruneBuffers();
   }
 
   private getCachedBuffer(id: Id): AudioBuffer | undefined {
-    const buffer = this.buffers.get(id);
-    if (buffer !== undefined) {
-      this.buffers.delete(id);
-      this.buffers.set(id, buffer);
+    return this.buffers.get(id);
+  }
+
+  private pruneBuffers(): void {
+    const allowed = new Set<Id>();
+    if (this.current?.buffer !== undefined) allowed.add(this.current.track.id);
+    if (this.nextScheduled?.chain.buffer !== undefined) allowed.add(this.nextScheduled.trackId);
+    for (const chain of this.retiring) {
+      if (chain.buffer !== undefined) allowed.add(chain.track.id);
     }
-    return buffer;
+    if (
+      !this.state.eternal.enabled &&
+      this.plannedNextIndex !== undefined &&
+      this.plannedNextIndex !== null
+    ) {
+      const item = this.state.queue.items[this.plannedNextIndex];
+      if (item !== undefined && this.buffers.has(item.trackId)) allowed.add(item.trackId);
+    }
+    for (const id of this.buffers.keys()) {
+      if (!allowed.has(id)) this.buffers.delete(id);
+    }
   }
 
   private createChain(track: Track, albumMode: boolean): TrackChain {
@@ -718,6 +743,7 @@ export class Engine implements PlayerController {
     if (chain.source !== undefined) {
       const source = chain.source;
       source.onended = null;
+      source.buffer = null;
       try {
         source.stop();
       } catch {
@@ -760,6 +786,13 @@ export class Engine implements PlayerController {
     chain.buffer = undefined;
     chain.beats = undefined;
     chain.ended = true;
+    this.retiring.delete(chain);
+    this.pruneBuffers();
+  }
+
+  private releaseRetiring(): void {
+    for (const chain of this.retiring) this.disposeChain(chain);
+    this.pruneBuffers();
   }
 
   private releaseElement(chain: TrackChain): void {
@@ -799,21 +832,27 @@ export class Engine implements PlayerController {
     const scheduled = this.nextScheduled;
     this.nextScheduled = undefined;
     if (scheduled !== undefined) this.disposeChain(scheduled.chain);
+    this.pruneBuffers();
   }
 
   private invalidateNextPlan(): void {
-    this.cancelNextScheduled();
     this.plannedNextIndex = undefined;
+    this.cancelNextScheduled();
+    this.pruneBuffers();
   }
 
   private leaveCurrent(): void {
     const chain = this.current;
     this.current = undefined;
+    this.plannedNextIndex = undefined;
     this.cancelNextScheduled();
-    if (chain === undefined) return;
-    this.settleListen(chain);
-    this.reportPlay(chain, false);
-    this.disposeChain(chain);
+    this.releaseRetiring();
+    if (chain !== undefined) {
+      this.settleListen(chain);
+      this.reportPlay(chain, false);
+      this.disposeChain(chain);
+    }
+    this.pruneBuffers();
   }
 
   private cancelEternalTask(): void {
@@ -890,7 +929,6 @@ export class Engine implements PlayerController {
     try {
       const buffer = await this.decodeTrack(track);
       if (gen !== this.generation || this.current !== chain) return;
-      chain.buffer = buffer;
       let positionMs = startPositionMs;
       if (chain.element !== undefined) {
         const elementTime = chain.element.currentTime * 1000;
@@ -989,6 +1027,7 @@ export class Engine implements PlayerController {
     chain.source = source;
     chain.decodedGain = gain;
     chain.buffer = buffer;
+    this.retainBuffer(chain.track.id, buffer);
     chain.mode = "decoded";
     chain.ended = false;
     chain.pendingPositionMs = undefined;
@@ -1032,6 +1071,7 @@ export class Engine implements PlayerController {
     if (gen !== this.generation) return;
     this.set({ error: messageOf(error), buffering: false });
     this.cancelEternalTask();
+    this.plannedNextIndex = undefined;
     if (chain !== undefined) {
       chain.reported = true;
       if (this.current === chain) this.current = undefined;
@@ -1040,6 +1080,8 @@ export class Engine implements PlayerController {
     } else {
       this.cancelNextScheduled();
     }
+    this.releaseRetiring();
+    this.pruneBuffers();
     const item = this.state.queue.items[this.state.queue.index];
     if (item === undefined) {
       this.set({ playing: false, trackId: null });
@@ -1069,6 +1111,7 @@ export class Engine implements PlayerController {
       return;
     }
     if (chain.source !== source) return;
+    source.buffer = null;
     if (this.nextScheduled !== undefined) {
       this.promoteNext(true);
       return;
@@ -1087,6 +1130,9 @@ export class Engine implements PlayerController {
       void this.startTrack(nextIndex, 0);
       return;
     }
+    chain.buffer = undefined;
+    this.releaseRetiring();
+    this.pruneBuffers();
     if (this.context?.state === "running") {
       void this.context.suspend().catch(() => undefined);
     }
@@ -1099,6 +1145,9 @@ export class Engine implements PlayerController {
     if (scheduled === undefined) return;
     this.nextScheduled = undefined;
     const old = this.current;
+    const chain = scheduled.chain;
+    this.current = chain;
+    this.plannedNextIndex = undefined;
     if (old !== undefined) {
       this.settleListen(old);
       this.reportPlay(old, true);
@@ -1107,12 +1156,11 @@ export class Engine implements PlayerController {
         this.shuffleHistory.push(this.state.queue.index);
       }
       if (expectedEnded) this.disposeChain(old);
+      else this.retiring.add(old);
     }
-    const chain = scheduled.chain;
-    this.current = chain;
     chain.startedAtMs = Date.now();
     chain.listenStartedAt = this.state.playing ? Date.now() : undefined;
-    this.plannedNextIndex = undefined;
+    this.pruneBuffers();
     this.set({
       queue: { ...this.state.queue, index: scheduled.index },
       trackId: chain.track.id,
@@ -1143,7 +1191,14 @@ export class Engine implements PlayerController {
   private updatePrefetch(): void {
     const chain = this.current;
     if (chain === undefined || chain.mode === "eternal" || chain.ended) return;
-    if (this.nextScheduled !== undefined || this.prefetchingItemId !== undefined) return;
+    if (
+      this.state.eternal.enabled ||
+      this.retiring.size > 0 ||
+      this.nextScheduled !== undefined ||
+      this.prefetchingItemId !== undefined
+    ) {
+      return;
+    }
     const { positionMs, durationMs } = this.position();
     if (durationMs - positionMs > PREFETCH_WINDOW_MS) return;
     const index = this.state.queue.index;
@@ -1184,10 +1239,14 @@ export class Engine implements PlayerController {
           this.current !== chain ||
           this.plannedNextIndex !== nextIndex ||
           chain.mode !== "decoded" ||
+          this.state.eternal.enabled ||
+          this.retiring.size > 0 ||
           this.nextScheduled !== undefined
         ) {
           return;
         }
+        const position = this.position();
+        if (position.durationMs - position.positionMs > PREFETCH_WINDOW_MS) return;
         this.scheduleNextSource(chain, track, buffer, nextIndex);
         return;
       } catch (error) {
@@ -1250,6 +1309,7 @@ export class Engine implements PlayerController {
       startContextTime: startTime,
       endContextTime: nextChain.endContextTime,
     };
+    this.retainBuffer(track.id, buffer);
   }
 
   private computeNextIndex(
@@ -1418,6 +1478,10 @@ export class Engine implements PlayerController {
   private startEternalPreparation(gen: number, track: Track): void {
     this.cancelEternalTask();
     if (!this.state.eternal.enabled) return;
+    this.plannedNextIndex = undefined;
+    this.cancelNextScheduled();
+    this.releaseRetiring();
+    this.pruneBuffers();
     if (track.durationMs > LONG_TRACK_MS) {
       this.patchEternal({
         status: "unavailable",
@@ -1459,6 +1523,7 @@ export class Engine implements PlayerController {
       const chain = this.current;
       if (chain === undefined || chain.track.id !== track.id) return;
       chain.buffer = buffer;
+      this.retainBuffer(track.id, buffer);
       const onProgress = (progress: number) => {
         if (!this.isEternalCurrent(token, gen, track) || signal.aborted) return;
         const status: EternalState["status"] =
@@ -1540,6 +1605,7 @@ export class Engine implements PlayerController {
     if (chain.source !== undefined) {
       const source = chain.source;
       source.onended = null;
+      source.buffer = null;
       try {
         source.stop();
       } catch {
