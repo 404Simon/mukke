@@ -27,13 +27,21 @@ const ARTIST_WEIGHT = 0.65;
 const ALBUM_WEIGHT = 0.45;
 const EXACT_BONUS = 1.6;
 const LIKED_BONUS = 1.08;
+const SLICE_MS = 4;
+const FOLD_CACHE_LIMIT = 50_000;
+
+const foldCache = new Map<string, string>();
 
 export function foldText(text: string): string {
-  return text
+  const cached = foldCache.get(text);
+  if (cached !== undefined) return cached;
+  const folded = text
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
     .replace(/ß/g, "ss");
+  if (foldCache.size < FOLD_CACHE_LIMIT) foldCache.set(text, folded);
+  return folded;
 }
 
 export function tokenize(text: string): string[] {
@@ -55,7 +63,7 @@ function addTokens(target: Map<string, number>, text: string, weight: number) {
 
 export class SearchIndex {
   private entries = new Map<string, IndexedEntry>();
-  private postings = new Map<string, Map<string, number>>();
+  private postings = new Map<string, Map<IndexedEntry, number>>();
   private tokensSorted: string[] | null = null;
 
   clear() {
@@ -66,7 +74,7 @@ export class SearchIndex {
 
   put(kind: SearchKind, id: string, tokens: Map<string, number>) {
     const key = entryKey(kind, id);
-    this.remove(key);
+    this.removeKey(kind, id);
     if (tokens.size === 0) return;
     const entry: IndexedEntry = { key, kind, id, tokens };
     this.entries.set(key, entry);
@@ -76,23 +84,20 @@ export class SearchIndex {
         posting = new Map();
         this.postings.set(token, posting);
       }
-      posting.set(key, weight);
+      posting.set(entry, weight);
     }
     this.tokensSorted = null;
   }
 
   removeKey(kind: SearchKind, id: string) {
-    this.remove(entryKey(kind, id));
-  }
-
-  private remove(key: string) {
+    const key = entryKey(kind, id);
     const entry = this.entries.get(key);
     if (entry === undefined) return;
     this.entries.delete(key);
     for (const token of entry.tokens.keys()) {
       const posting = this.postings.get(token);
       if (posting === undefined) continue;
-      posting.delete(key);
+      posting.delete(entry);
       if (posting.size === 0) this.postings.delete(token);
     }
     this.tokensSorted = null;
@@ -117,9 +122,9 @@ export class SearchIndex {
     const queryTokens = tokenize(text);
     if (queryTokens.length === 0) return [];
     const sorted = this.sortedTokens();
-    const perToken: Map<string, number>[] = [];
+    const perToken: Map<IndexedEntry, number>[] = [];
     for (const queryToken of queryTokens) {
-      const found = new Map<string, number>();
+      const found = new Map<IndexedEntry, number>();
       let low = 0;
       let high = sorted.length;
       while (low < high) {
@@ -134,10 +139,10 @@ export class SearchIndex {
         const posting = this.postings.get(token);
         if (posting !== undefined) {
           const multiplier = token === queryToken ? EXACT_BONUS : 1;
-          for (const [key, weight] of posting) {
+          for (const [entry, weight] of posting) {
             const score = weight * multiplier;
-            const previous = found.get(key);
-            if (previous === undefined || score > previous) found.set(key, score);
+            const previous = found.get(entry);
+            if (previous === undefined || score > previous) found.set(entry, score);
           }
         }
         index += 1;
@@ -150,16 +155,11 @@ export class SearchIndex {
     const smallest = perToken[0];
     if (smallest === undefined) return [];
     const best: SearchHit[] = [];
-    const worse = (a: SearchHit, b: SearchHit): boolean => {
-      if (a.score !== b.score) return a.score < b.score;
-      if (a.kind !== b.kind) return a.kind > b.kind;
-      return a.id > b.id;
-    };
-    for (const [key, firstScore] of smallest) {
+    for (const [entry, firstScore] of smallest) {
       let score = firstScore;
       let matchedAll = true;
       for (let i = 1; i < perToken.length; i += 1) {
-        const value = perToken[i]?.get(key);
+        const value = perToken[i]?.get(entry);
         if (value === undefined) {
           matchedAll = false;
           break;
@@ -167,16 +167,20 @@ export class SearchIndex {
         score += value;
       }
       if (!matchedAll) continue;
-      const entry = this.entries.get(key);
-      if (entry === undefined) continue;
       if (isLiked(entry.kind, entry.id)) score *= LIKED_BONUS;
-      const hit: SearchHit = { kind: entry.kind, id: entry.id, score };
       const last = best[best.length - 1];
-      if (best.length >= limit && last !== undefined && !worse(last, hit)) continue;
+      if (best.length >= limit && last !== undefined) {
+        if (score < last.score) continue;
+        if (score === last.score) {
+          if (entry.kind > last.kind) continue;
+          if (entry.kind === last.kind && entry.id >= last.id) continue;
+        }
+      }
+      const hit: SearchHit = { kind: entry.kind, id: entry.id, score };
       let position = best.length;
       while (position > 0) {
         const previous = best[position - 1];
-        if (previous !== undefined && worse(previous, hit)) {
+        if (previous !== undefined && (previous.score < score || (previous.score === score && (previous.kind > hit.kind || (previous.kind === hit.kind && previous.id > hit.id))))) {
           best[position] = previous;
           position -= 1;
         } else {
@@ -190,24 +194,21 @@ export class SearchIndex {
   }
 }
 
-const index = new SearchIndex();
-let initialized = false;
-
-function addArtist(artist: Artist) {
+function artistTokens(artist: Artist): Map<string, number> {
   const tokens = new Map<string, number>();
   addTokens(tokens, artist.name, TITLE_WEIGHT);
-  index.put("artist", artist.id, tokens);
+  return tokens;
 }
 
-function addAlbum(album: Album) {
+function albumTokens(album: Album): Map<string, number> {
   const tokens = new Map<string, number>();
   addTokens(tokens, album.title, TITLE_WEIGHT);
   const artist = store.getArtist(album.artistId);
   if (artist !== undefined) addTokens(tokens, artist.name, ARTIST_WEIGHT);
-  index.put("album", album.id, tokens);
+  return tokens;
 }
 
-function addTrack(track: Track) {
+function trackTokens(track: Track): Map<string, number> {
   const tokens = new Map<string, number>();
   addTokens(tokens, track.title, TITLE_WEIGHT);
   for (const artistId of track.artistIds) {
@@ -216,47 +217,168 @@ function addTrack(track: Track) {
   }
   const album = store.getAlbum(track.albumId);
   if (album !== undefined) addTokens(tokens, album.title, ALBUM_WEIGHT);
-  index.put("track", track.id, tokens);
+  return tokens;
+}
+
+const index = new SearchIndex();
+let initialized = false;
+let ready = false;
+let buildGeneration = 0;
+let buildTimer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelBuild() {
+  buildGeneration += 1;
+  if (buildTimer !== null) {
+    clearTimeout(buildTimer);
+    buildTimer = null;
+  }
+}
+
+function scheduleBuild() {
+  cancelBuild();
+  const generation = buildGeneration;
+  ready = false;
+  const data = store.snapshot();
+  const artistIds = data.artists.map((artist) => artist.id);
+  const albumIds = data.albums.map((album) => album.id);
+  const trackIds = data.tracks.map((track) => track.id);
+  if (artistIds.length + albumIds.length + trackIds.length === 0) {
+    index.clear();
+    index.prepare();
+    ready = true;
+    return;
+  }
+  let stage = 0;
+  let offset = 0;
+  const step = () => {
+    buildTimer = null;
+    if (generation !== buildGeneration) return;
+    const started = performance.now();
+    let processed = 0;
+    for (;;) {
+      let id: string | undefined;
+      if (stage === 0) {
+        id = artistIds[offset];
+        if (id !== undefined) {
+          offset += 1;
+          const artist = store.getArtist(id);
+          if (artist !== undefined) index.put("artist", id, artistTokens(artist));
+        }
+      } else if (stage === 1) {
+        id = albumIds[offset];
+        if (id !== undefined) {
+          offset += 1;
+          const album = store.getAlbum(id);
+          if (album !== undefined) index.put("album", id, albumTokens(album));
+        }
+      } else if (stage === 2) {
+        id = trackIds[offset];
+        if (id !== undefined) {
+          offset += 1;
+          const track = store.getTrack(id);
+          if (track !== undefined) index.put("track", id, trackTokens(track));
+        }
+      } else {
+        break;
+      }
+      if (id === undefined) {
+        stage += 1;
+        offset = 0;
+        continue;
+      }
+      processed += 1;
+      if (processed % 32 === 0 && performance.now() - started >= SLICE_MS) break;
+    }
+    if (stage === 3) {
+      index.prepare();
+      if (generation !== buildGeneration) return;
+      ready = true;
+      store.bumpVersion();
+      return;
+    }
+    buildTimer = setTimeout(step, 0);
+  };
+  buildTimer = setTimeout(step, 0);
+}
+
+function rebuildSearchIndexNow() {
+  index.clear();
+  const data = store.snapshot();
+  for (const artist of data.artists) index.put("artist", artist.id, artistTokens(artist));
+  for (const album of data.albums) index.put("album", album.id, albumTokens(album));
+  for (const track of data.tracks) index.put("track", track.id, trackTokens(track));
+  index.prepare();
 }
 
 export function rebuildSearchIndex() {
-  index.clear();
-  const data = store.snapshot();
-  for (const artist of data.artists) addArtist(artist);
-  for (const album of data.albums) addAlbum(album);
-  for (const track of data.tracks) addTrack(track);
-  index.prepare();
+  cancelBuild();
+  rebuildSearchIndexNow();
+  ready = true;
 }
 
 export function initSearch(): void {
   if (initialized) return;
   initialized = true;
-  rebuildSearchIndex();
   store.subscribeEntities((affected) => {
     if (affected.reset) {
-      rebuildSearchIndex();
+      index.clear();
+      scheduleBuild();
       return;
     }
     for (const id of affected.artists) {
       index.removeKey("artist", id);
       const artist = store.getArtist(id);
-      if (artist !== undefined) addArtist(artist);
+      if (artist !== undefined) index.put("artist", id, artistTokens(artist));
     }
     for (const id of affected.albums) {
       index.removeKey("album", id);
       const album = store.getAlbum(id);
-      if (album !== undefined) addAlbum(album);
+      if (album !== undefined) index.put("album", id, albumTokens(album));
     }
     for (const id of affected.tracks) {
       index.removeKey("track", id);
       const track = store.getTrack(id);
-      if (track !== undefined) addTrack(track);
+      if (track !== undefined) index.put("track", id, trackTokens(track));
     }
   });
+  scheduleBuild();
+}
+
+function fallbackQuery(text: string, limit: number): SearchHit[] {
+  const queryTokens = tokenize(text);
+  if (queryTokens.length === 0 || limit <= 0) return [];
+  const data = store.snapshot();
+  const hits: SearchHit[] = [];
+  const consider = (kind: SearchKind, id: string, tokens: Map<string, number>) => {
+    let score = 0;
+    for (const queryToken of queryTokens) {
+      let best = 0;
+      for (const [token, weight] of tokens) {
+        if (!token.startsWith(queryToken)) continue;
+        const value = weight * (token === queryToken ? EXACT_BONUS : 1);
+        if (value > best) best = value;
+      }
+      if (best === 0) return;
+      score += best;
+    }
+    if (store.isLiked(kind, id)) score *= LIKED_BONUS;
+    hits.push({ kind, id, score });
+  };
+  for (const artist of data.artists) consider("artist", artist.id, artistTokens(artist));
+  for (const album of data.albums) consider("album", album.id, albumTokens(album));
+  for (const track of data.tracks) consider("track", track.id, trackTokens(track));
+  hits.sort(
+    (a, b) =>
+      b.score - a.score ||
+      (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  return hits.slice(0, limit);
 }
 
 export function search(text: string, limit = 30): SearchHit[] {
-  return index.query(text, limit, (kind, id) => store.isLiked(kind, id));
+  if (ready) return index.query(text, limit, (kind, id) => store.isLiked(kind, id));
+  return fallbackQuery(text, limit);
 }
 
 export function searchGroups(text: string, limit = 30): SearchGroups {
