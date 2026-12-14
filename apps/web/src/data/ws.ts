@@ -1,100 +1,19 @@
 import { create } from "zustand";
-import type {
-  DeviceClient,
-  Id,
-  IngestJob,
-  ScanStatus,
+import type { ClientMessage, ServerMessage } from "../api/types";
+
+export type {
+  EternalMode,
+  OnlineDevice,
+  Queue,
+  QueueItem,
+  QueueOp,
+  RepeatMode,
+  Session,
+  TransportCommand,
 } from "../api/types";
 
-export type RepeatMode = "off" | "all" | "one";
-
-export interface EternalMode {
-  enabled: boolean;
-}
-
-export interface QueueItem {
-  id: Id;
-  trackId: Id;
-}
-
-export interface Queue {
-  items: QueueItem[];
-  index: number;
-  contextLabel: string | null;
-}
-
-export interface Session {
-  version: number;
-  activeDeviceId: Id | null;
-  queue: Queue;
-  positionMs: number;
-  positionAt: number;
-  playing: boolean;
-  shuffle: boolean;
-  repeat: RepeatMode;
-  eternal: EternalMode;
-  volume: number;
-}
-
-export interface OnlineDevice {
-  id: Id;
-  name: string;
-  client: DeviceClient;
-  canPlay: boolean;
-  active: boolean;
-}
-
-export type TransportCommand =
-  | { c: "play" }
-  | { c: "pause" }
-  | { c: "next" }
-  | { c: "previous" }
-  | { c: "seek"; positionMs: number }
-  | { c: "setVolume"; volume: number };
-
-export type QueueOp =
-  | { op: "playQueue"; trackIds: Id[]; index: number; contextLabel?: string | null }
-  | { op: "enqueue"; trackIds: Id[]; mode: "next" | "last" }
-  | { op: "removeFromQueue"; itemIds: Id[] }
-  | { op: "moveQueueItem"; itemId: Id; toIndex: number }
-  | { op: "jump"; index: number }
-  | { op: "clear" };
-
-export type ClientFrame =
-  | { t: "hello"; deviceId: Id; client: DeviceClient; canPlay: boolean }
-  | { t: "ping"; id: number }
-  | {
-      t: "state";
-      positionMs: number;
-      playing: boolean;
-      volume: number;
-      trackId?: Id | null;
-      eternal: EternalMode;
-    }
-  | { t: "command"; cmd: TransportCommand }
-  | { t: "queue"; baseVersion: number; op: QueueOp }
-  | { t: "transfer"; toDeviceId: Id; play: boolean }
-  | { t: "setMode"; shuffle?: boolean; repeat?: RepeatMode; eternal?: EternalMode };
-
-export type ServerFrame =
-  | {
-      t: "welcome";
-      serverTime: number;
-      session: Session | null;
-      devices: OnlineDevice[];
-      serverSeq: number;
-    }
-  | { t: "pong"; id: number; serverTime: number }
-  | { t: "session"; session: Session }
-  | { t: "devices"; devices: OnlineDevice[] }
-  | { t: "command"; cmd: TransportCommand }
-  | { t: "activate"; positionMs: number; play: boolean }
-  | { t: "deactivate" }
-  | { t: "conflict"; session: Session }
-  | { t: "changed"; seq: number }
-  | { t: "job"; job: IngestJob }
-  | { t: "scan"; status: ScanStatus }
-  | { t: "logout" };
+export type ClientFrame = ClientMessage;
+export type ServerFrame = ServerMessage;
 
 type ServerFrameType = ServerFrame["t"];
 
