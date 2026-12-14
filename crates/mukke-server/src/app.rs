@@ -10,7 +10,7 @@ use tower_http::request_id::{
     MakeRequestId, PropagateRequestIdLayer, RequestId, SetRequestIdLayer,
 };
 use tower_http::trace::TraceLayer;
-use utoipa::PartialSchema;
+use utoipa::{PartialSchema, ToSchema};
 use utoipa::openapi::{Info, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
 
@@ -92,9 +92,21 @@ pub fn api() -> OpenApiRouter<AppState> {
         ("StatsRange", mukke_api::playlists::StatsRange::schema()),
         ("IngestKind", mukke_api::ingest::IngestKind::schema()),
         ("IngestStatus", mukke_api::ingest::IngestStatus::schema()),
+        (
+            "ClientMessage",
+            mukke_api::realtime::ClientMessage::schema(),
+        ),
+        (
+            "ServerMessage",
+            mukke_api::realtime::ServerMessage::schema(),
+        ),
     ] {
         components.schemas.insert(name.to_owned(), schema);
     }
+    let mut nested = Vec::new();
+    mukke_api::realtime::ClientMessage::schemas(&mut nested);
+    mukke_api::realtime::ServerMessage::schemas(&mut nested);
+    components.schemas.extend(nested);
     router
 }
 

@@ -237,10 +237,7 @@ async fn mock_response(examples: Arc<MockExamples>, request: Request, next: Next
         )
     });
     let response = next.run(request).await;
-    if !matches!(
-        response.status(),
-        StatusCode::NOT_IMPLEMENTED | StatusCode::UNAUTHORIZED
-    ) {
+    if response.status() != StatusCode::NOT_IMPLEMENTED {
         return response;
     }
     let Some(key) = key else { return response };

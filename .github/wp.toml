@@ -42,7 +42,7 @@ owns = ["crates/mukke-server/src/ops/**", "crates/mukke-server/tests/ops.rs", "c
 check = ["cargo nextest run -p mukke-server --test ops", "docker build -f docker/Dockerfile ."]
 
 [wp.W1]
-owns = ["apps/web/src/api/**", "apps/web/src/data/**", "apps/web/src/shell/**", "apps/web/src/ui/**", "apps/web/src/routes/__root.tsx", "apps/web/src/routes/login.tsx", "apps/web/src/routes/guest.tsx", "apps/web/src/routes/_app.tsx", "apps/web/src/main.tsx", "apps/web/src/index.css"]
+owns = ["apps/web/src/api/**", "apps/web/src/data/**", "apps/web/src/shell/**", "apps/web/src/ui/**", "apps/web/src/routes/__root.tsx", "apps/web/src/routes/login.tsx", "apps/web/src/routes/guest.tsx", "apps/web/src/routes/_app.tsx", "apps/web/src/main.tsx", "apps/web/src/index.css", "apps/web/e2e/shell*", "apps/web/src/routes/index.tsx"]
 check = ["pnpm -C apps/web vitest run src/data src/shell src/ui", "pnpm -C apps/web playwright test e2e/shell"]
 
 [wp.W2]

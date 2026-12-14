@@ -1726,6 +1726,200 @@
           "delete"
         ]
       },
+      "ClientMessage": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "device_id",
+              "client",
+              "can_play",
+              "t"
+            ],
+            "properties": {
+              "can_play": {
+                "type": "boolean"
+              },
+              "client": {
+                "$ref": "#/components/schemas/DeviceClient"
+              },
+              "device_id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "hello"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "t"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "ping"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "position_ms",
+              "playing",
+              "volume",
+              "eternal",
+              "t"
+            ],
+            "properties": {
+              "eternal": {
+                "$ref": "#/components/schemas/EternalMode"
+              },
+              "playing": {
+                "type": "boolean"
+              },
+              "position_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "state"
+                ]
+              },
+              "track_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "volume": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmd",
+              "t"
+            ],
+            "properties": {
+              "cmd": {
+                "$ref": "#/components/schemas/TransportCommand"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "command"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "base_version",
+              "op",
+              "t"
+            ],
+            "properties": {
+              "base_version": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "op": {
+                "$ref": "#/components/schemas/QueueOp"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "queue"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "to_device_id",
+              "play",
+              "t"
+            ],
+            "properties": {
+              "play": {
+                "type": "boolean"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "transfer"
+                ]
+              },
+              "to_device_id": {
+                "$ref": "#/components/schemas/Id"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "t"
+            ],
+            "properties": {
+              "eternal": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EternalMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "repeat": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RepeatMode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "shuffle": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "setMode"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "CreateGuestPin": {
         "type": "object",
         "required": [
@@ -1876,8 +2070,26 @@
           "android"
         ]
       },
+      "EnqueueMode": {
+        "type": "string",
+        "enum": [
+          "next",
+          "last"
+        ]
+      },
       "EternalAnalysis": {
         "type": "object"
+      },
+      "EternalMode": {
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
       },
       "GuestLoginRequest": {
         "type": "object",
@@ -2468,6 +2680,33 @@
           }
         }
       },
+      "OnlineDevice": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "client",
+          "canPlay",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "canPlay": {
+            "type": "boolean"
+          },
+          "client": {
+            "$ref": "#/components/schemas/DeviceClient"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "PasswordChange": {
         "type": "object",
         "required": [
@@ -2565,6 +2804,184 @@
           }
         }
       },
+      "Queue": {
+        "type": "object",
+        "required": [
+          "items",
+          "index"
+        ],
+        "properties": {
+          "contextLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QueueItem"
+            }
+          }
+        }
+      },
+      "QueueItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "trackId"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "trackId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "QueueOp": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "track_ids",
+              "index",
+              "op"
+            ],
+            "properties": {
+              "context_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "index": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "playQueue"
+                ]
+              },
+              "track_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "track_ids",
+              "mode",
+              "op"
+            ],
+            "properties": {
+              "mode": {
+                "$ref": "#/components/schemas/EnqueueMode"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "enqueue"
+                ]
+              },
+              "track_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "item_ids",
+              "op"
+            ],
+            "properties": {
+              "item_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Id"
+                }
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "removeFromQueue"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "item_id",
+              "to_index",
+              "op"
+            ],
+            "properties": {
+              "item_id": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "moveQueueItem"
+                ]
+              },
+              "to_index": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "index",
+              "op"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "op": {
+                "type": "string",
+                "enum": [
+                  "jump"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op"
+            ],
+            "properties": {
+              "op": {
+                "type": "string",
+                "enum": [
+                  "clear"
+                ]
+              }
+            }
+          }
+        ]
+      },
       "RemovePlaylistItems": {
         "type": "object",
         "required": [
@@ -2578,6 +2995,14 @@
             }
           }
         }
+      },
+      "RepeatMode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "all",
+          "one"
+        ]
       },
       "ReplayGain": {
         "type": "object",
@@ -2716,6 +3141,313 @@
             "items": {
               "$ref": "#/components/schemas/Track"
             }
+          }
+        }
+      },
+      "ServerMessage": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "server_time",
+              "devices",
+              "server_seq",
+              "t"
+            ],
+            "properties": {
+              "devices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OnlineDevice"
+                }
+              },
+              "server_seq": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "server_time": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "session": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Session"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "welcome"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "server_time",
+              "t"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "server_time": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "pong"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "session",
+              "t"
+            ],
+            "properties": {
+              "session": {
+                "$ref": "#/components/schemas/Session"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "session"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "devices",
+              "t"
+            ],
+            "properties": {
+              "devices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OnlineDevice"
+                }
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "devices"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "cmd",
+              "t"
+            ],
+            "properties": {
+              "cmd": {
+                "$ref": "#/components/schemas/TransportCommand"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "command"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "position_ms",
+              "play",
+              "t"
+            ],
+            "properties": {
+              "play": {
+                "type": "boolean"
+              },
+              "position_ms": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "activate"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "t"
+            ],
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "deactivate"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "session",
+              "t"
+            ],
+            "properties": {
+              "session": {
+                "$ref": "#/components/schemas/Session"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "conflict"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "seq",
+              "t"
+            ],
+            "properties": {
+              "seq": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "changed"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "job",
+              "t"
+            ],
+            "properties": {
+              "job": {
+                "$ref": "#/components/schemas/IngestJob"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "job"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "t"
+            ],
+            "properties": {
+              "status": {
+                "$ref": "#/components/schemas/ScanStatus"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "scan"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "t"
+            ],
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "logout"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "required": [
+          "version",
+          "queue",
+          "positionMs",
+          "positionAt",
+          "playing",
+          "shuffle",
+          "repeat",
+          "eternal",
+          "volume"
+        ],
+        "properties": {
+          "activeDeviceId": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Id"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eternal": {
+            "$ref": "#/components/schemas/EternalMode"
+          },
+          "playing": {
+            "type": "boolean"
+          },
+          "positionAt": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "positionMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "queue": {
+            "$ref": "#/components/schemas/Queue"
+          },
+          "repeat": {
+            "$ref": "#/components/schemas/RepeatMode"
+          },
+          "shuffle": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "volume": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -2913,6 +3645,104 @@
           "opus-64",
           "opus-128",
           "opus-192"
+        ]
+      },
+      "TransportCommand": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "play"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "pause"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "next"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "previous"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "position_ms",
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "seek"
+                ]
+              },
+              "position_ms": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "volume",
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "setVolume"
+                ]
+              },
+              "volume": {
+                "type": "number",
+                "format": "double"
+              }
+            }
+          }
         ]
       },
       "UpdatePlaylist": {
