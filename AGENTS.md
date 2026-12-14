@@ -27,4 +27,4 @@ Your task is one workpackage in `plan/wp`. Read it, `plan/README.md`, and the fi
 Conventional commits: `feat(server): ...`, `fix(web): ...`. No `Co-Authored-By` trailers and no "Generated with" lines in commits or pull requests.
 
 A workpackage is done when its pull request is open on a branch rebased onto main and `python3 scripts/wp-check <id>` prints `<id> ok`; paste that output into the pull request. GitHub Actions CI is off to save budget, so this local run is the gate. Work in your own checkout on your own branch. Never commit to main.
-Timing assertions live only in budget tests: Rust tests whose name contains `budget`, web tests written as `test.skipIf(!process.env.MUKKE_BUDGETS)("budget: ...")`. `just budgets` runs them alone, because parallel agents load the machine.
+Timing assertions live only in budget tests: Rust tests whose name contains `budget`, web tests written as `test.skipIf(!import.meta.env.MUKKE_BUDGETS)("budget: ...")`. `just budgets` runs them alone, because parallel agents load the machine.
