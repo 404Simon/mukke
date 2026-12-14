@@ -190,3 +190,8 @@ async fn create_guest_pin(
 async fn delete_guest_pin(_admin: AdminAuth, _id: Path<Id>) -> Result<StatusCode, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

@@ -48,3 +48,8 @@ async fn transcode(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError>
 async fn artwork(_viewer: Viewer, _id: Path<Id>) -> Result<Response, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

@@ -43,3 +43,8 @@ async fn scan_status(_admin: AdminAuth) -> Result<Json<ScanStatus>, ApiError> {
 pub async fn import_file(_state: &AppState, _path: &Path) -> anyhow::Result<Id> {
     todo!()
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

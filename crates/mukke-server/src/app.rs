@@ -98,6 +98,18 @@ pub fn api() -> OpenApiRouter<AppState> {
     router
 }
 
+pub async fn start(state: &AppState) -> anyhow::Result<()> {
+    auth::start(state).await?;
+    library::start(state).await?;
+    catalog::start(state).await?;
+    media::start(state).await?;
+    sync::start(state).await?;
+    playlists::start(state).await?;
+    realtime::start(state).await?;
+    ingest::start(state).await?;
+    ops::start(state).await
+}
+
 pub fn openapi() -> OpenApi {
     api().into_openapi()
 }

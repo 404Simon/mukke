@@ -106,3 +106,8 @@ async fn get_eternal(_viewer: Viewer) -> Result<Json<EternalAnalysis>, ApiError>
 async fn put_eternal(_auth: UserAuth, _body: Bytes) -> Result<StatusCode, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

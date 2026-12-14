@@ -49,12 +49,18 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
         bus: Bus::new(),
         paths,
     };
+    app::start(&state).await?;
     let router = app::router(state, mock);
     let listener = tokio::net::TcpListener::bind(config.bind)
         .await
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
-    axum::serve(listener, router).await.context("serve")
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await
+    .context("serve")
 }
 
 async fn dev_seed() -> anyhow::Result<()> {

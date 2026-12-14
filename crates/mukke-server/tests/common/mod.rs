@@ -51,13 +51,18 @@ impl TestApp {
             bus: Bus::new(),
             paths,
         };
+        app::start(&state).await.expect("start");
         let router = app::router(state.clone(), mock);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .expect("bind");
         let address = listener.local_addr().expect("address");
         let handle = tokio::spawn(async move {
-            let _ = axum::serve(listener, router).await;
+            let _ = axum::serve(
+                listener,
+                router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .await;
         });
         Self {
             base_url: format!("http://{address}"),

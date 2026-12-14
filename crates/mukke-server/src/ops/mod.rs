@@ -43,3 +43,8 @@ async fn metrics() -> Result<Response, ApiError> {
 async fn version() -> Result<Json<VersionInfo>, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

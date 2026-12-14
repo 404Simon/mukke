@@ -115,3 +115,8 @@ async fn retry_job(
 async fn cancel_job(_auth: UserAuth, _id: Path<Id>) -> Result<StatusCode, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

@@ -186,3 +186,8 @@ pub async fn append_tracks(
 ) -> Result<Vec<PlaylistItem>, sqlx::Error> {
     todo!()
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}

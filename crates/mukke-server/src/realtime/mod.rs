@@ -20,3 +20,8 @@ pub fn router() -> OpenApiRouter<AppState> {
 async fn connect(_viewer: Viewer, _upgrade: WebSocketUpgrade) -> Result<Response, ApiError> {
     Err(ApiError::NotImplemented)
 }
+
+#[allow(clippy::unused_async)]
+pub async fn start(_state: &AppState) -> anyhow::Result<()> {
+    Ok(())
+}
