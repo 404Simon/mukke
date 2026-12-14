@@ -1,25 +1,26 @@
 # AGENTS.md
 
-Your task is one workpackage issue on GitHub. Read it, issue #1 (the plan), and the issues it links: #2 architecture, #3 API contract, #4 web UI.
+Your task is one workpackage in `plan/wp`. Read it, `plan/README.md`, and the files it links: `plan/architecture.md`, `plan/api.md` and, for web work, `plan/web-ui.md`.
 
 ## Rules
 
 - Work on the branch `wp/<id>-<slug>`, for example `wp/s3-media`.
 - Change only the paths that `.github/wp.toml` lists for your workpackage. `scripts/wp-check` fails on any other path.
-- After WP0, the contract is `crates/mukke-api`, `migrations/0001_init.sql`, the route table and the bus events. Changes to it may only add. List them in the pull request.
-- New migrations use your workpackage's number range from issue #1.
+- After WP0, the contract is `crates/mukke-api`, `migrations/0001_init.sql`, the route table and the bus events. Changes to it may only add.
+- New migrations use your workpackage's number range from `plan/README.md`.
 - Do not commit generated files.
-- When the issue leaves a choice open, pick the option closest to #2 and #3, note it under "Assumptions" in the pull request, and keep going. Stop only when the contract itself is wrong, and say so in a comment on the issue.
-- Done means `scripts/wp-check <id>` passes and the pull request shows the evidence for every acceptance item.
+- When something is unclear, ask the user. Then implement the answer completely. Do not guess, do not leave a stub, and do not cut scope without asking.
+- Write the user's answer into the plan file it concerns.
+- Done means `scripts/wp-check <id>` passes and every acceptance item in your workpackage holds.
 
 ## Code
 
 - Write the least code that passes the acceptance items. Delete code instead of adding options for later.
 - Comments are at most one line, and only where the code cannot say it. `wp-check` rejects longer comment blocks.
-- Write no docs. The only Markdown files are this one, `README.md` and the pull request template. Facts go into the README, which stays under 100 lines. Decisions go into the issue.
+- Write no docs. The only Markdown files are this one, `README.md`, the pull request template and `plan/`, which gets deleted when v1 ships. The README stays under 100 lines.
 - Rust: handlers return `Result<_, ApiError>`, use `sqlx::query!` with committed `.sqlx/` files, call `changes::record` in the same transaction as any write to a synced entity, and move blocking work off the async executor.
 - TypeScript: strict, no `any`, API types only from the generated schema. Playback position and other values that change faster than once per second never go through React state.
-- Every list longer than 100 rows is virtualized. A new dependency over 30 KB gzipped needs a reason in the pull request.
+- Every list longer than 100 rows is virtualized. A new dependency over 30 KB gzipped needs the user's approval.
 
 ## Commits
 

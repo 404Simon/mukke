@@ -46,8 +46,8 @@ def main():
     for f in changed_files(base):
         if not any(fnmatch.fnmatch(f, g) for g in allowed):
             errors.append(f"{f}: outside the paths {wid} owns")
-        if f.endswith(".md") and f not in ALLOWED_MD:
-            errors.append(f"{f}: no docs files, put it in the README or the issue")
+        if f.endswith(".md") and f not in ALLOWED_MD and not f.startswith("plan/"):
+            errors.append(f"{f}: no docs files")
         if f.endswith(CODE):
             errors += [f"{f}:{no}: comment longer than one line" for no in comment_blocks(f)]
     for cmd in cfg["always"] + wp["check"]:

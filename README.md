@@ -4,7 +4,7 @@ Self-hosted music server with web, desktop and Android clients.
 
 The server owns the audio files, the metadata, and each user's playlists, likes, history and playback session. It downloads songs and albums from YouTube Music or any URL yt-dlp supports, and accepts uploads. Every file gets MusicBrainz tags, cover art, synced lyrics from lrclib and ReplayGain. Every client plays Eternal Jukebox mode on the device, and Connect moves playback between devices.
 
-v1 is the server and the web app. The plan is issue [#1](https://github.com/404Simon/mukke/issues/1). The architecture, API contract and web UI guide are issues #2, #3 and #4. Each workpackage is one issue, #5 to #23.
+v1 is the server and the web app. The plan lives in [plan/](plan/README.md) until v1 ships.
 
 ## Layout
 
