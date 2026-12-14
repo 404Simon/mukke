@@ -65,8 +65,12 @@ impl Config {
         };
         let config = Self {
             bind,
-            data_dir: env("MUKKE_DATA_DIR").map_or(default.data_dir, PathBuf::from),
-            music_dir: env("MUKKE_MUSIC_DIR").map_or(default.music_dir, PathBuf::from),
+            data_dir: std::path::absolute(
+                env("MUKKE_DATA_DIR").map_or(default.data_dir, PathBuf::from),
+            )?,
+            music_dir: std::path::absolute(
+                env("MUKKE_MUSIC_DIR").map_or(default.music_dir, PathBuf::from),
+            )?,
             public_url: env("MUKKE_PUBLIC_URL"),
             admin_username: env("MUKKE_ADMIN_USERNAME"),
             admin_password: env("MUKKE_ADMIN_PASSWORD"),

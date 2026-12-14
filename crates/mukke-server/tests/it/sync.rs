@@ -733,3 +733,37 @@ async fn sync_benchmark() {
     assert_eq!(page.changes.len(), 10_000);
     eprintln!("benchmark sync since=0 limit=10000: {elapsed:?}");
 }
+
+#[tokio::test]
+async fn lyrics_added_later_reach_sync() {
+    let app = TestApp::spawn().await;
+    let base = "The Testers/Second Wind (2025)/03 - Night";
+    for ext in ["mp3", "lrc"] {
+        let name = format!("{base}.{ext}");
+        common::copy_fixture(&name, &app.state.paths.music.join(&name));
+    }
+    mukke_server::library::scan::request_scan(&app.state, true).await;
+    while mukke_server::library::scan::status(&app.state)
+        .await
+        .running
+    {
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    let (_user, token) = app.create_user(mukke_api::entities::UserRole::User).await;
+    let body: serde_json::Value = app
+        .client(&token)
+        .get(app.url("/api/v1/sync?since=0"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let night = body["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|change| change["data"]["title"] == "Night")
+        .expect("night track in sync");
+    assert_eq!(night["data"]["hasLyrics"], true);
+}
