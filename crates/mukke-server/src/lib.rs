@@ -10,6 +10,7 @@ pub mod id;
 pub mod ingest;
 pub mod library;
 pub mod media;
+pub mod mock;
 pub mod ops;
 pub mod playlists;
 pub mod realtime;

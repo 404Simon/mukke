@@ -4,7 +4,7 @@ One agent does this before anything else. Every other workpackage builds on it, 
 
 ## Owns
 
-Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.toml`, `crates/mukke-api/**`, `crates/mukke-server/src/{main,app,config,db,id,time,error,changes,bus}.rs`, `crates/mukke-server/src/auth/extract.rs`, `migrations/0001_init.sql`, `tests/common/**`, `justfile`, `.github/**`, `apps/web/{package.json,vite.config.ts,tsconfig*.json,index.html}`. Later workpackages change shared files only through the contract change rule in AGENTS.md.
+Everything that exists when WP0 merges. After WP0, the shared files are: `Cargo.toml`, `crates/mukke-api/**`, `crates/mukke-server/src/{main,app,mock,config,db,id,time,error,changes,bus}.rs`, `crates/mukke-server/src/auth/extract.rs`, `migrations/0001_init.sql`, `tests/common/**`, `justfile`, `.github/**`, `apps/web/{package.json,vite.config.ts,tsconfig*.json,index.html}`. Later workpackages change shared files only through the contract change rule in AGENTS.md.
 
 ## Tasks
 
