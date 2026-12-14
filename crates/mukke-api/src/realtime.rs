@@ -57,14 +57,19 @@ pub struct OnlineDevice {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[serde(tag = "c", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(tag = "c", rename_all = "camelCase")]
 pub enum TransportCommand {
     Play,
     Pause,
     Next,
     Previous,
-    Seek { position_ms: i64 },
-    SetVolume { volume: f64 },
+    #[serde(rename_all = "camelCase")]
+    Seek {
+        position_ms: i64,
+    },
+    SetVolume {
+        volume: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -75,24 +80,29 @@ pub enum EnqueueMode {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(tag = "op", rename_all = "camelCase")]
 pub enum QueueOp {
+    #[serde(rename_all = "camelCase")]
     PlayQueue {
         track_ids: Vec<Id>,
         index: i64,
         context_label: Option<String>,
     },
+    #[serde(rename_all = "camelCase")]
     Enqueue {
         track_ids: Vec<Id>,
         mode: EnqueueMode,
     },
+    #[serde(rename_all = "camelCase")]
     RemoveFromQueue {
         item_ids: Vec<Id>,
     },
+    #[serde(rename_all = "camelCase")]
     MoveQueueItem {
         item_id: Id,
         to_index: i64,
     },
+    #[serde(rename_all = "camelCase")]
     Jump {
         index: i64,
     },
@@ -100,16 +110,17 @@ pub enum QueueOp {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[serde(tag = "t", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(tag = "t", rename_all = "camelCase")]
 pub enum ClientMessage {
+    #[serde(rename_all = "camelCase")]
     Hello {
         device_id: Id,
         client: DeviceClient,
         can_play: bool,
     },
-    Ping {
-        id: i64,
-    },
+    #[serde(rename_all = "camelCase")]
+    Ping { id: i64 },
+    #[serde(rename_all = "camelCase")]
     State {
         position_ms: i64,
         playing: bool,
@@ -117,17 +128,13 @@ pub enum ClientMessage {
         track_id: Option<Id>,
         eternal: EternalMode,
     },
-    Command {
-        cmd: TransportCommand,
-    },
-    Queue {
-        base_version: i64,
-        op: QueueOp,
-    },
-    Transfer {
-        to_device_id: Id,
-        play: bool,
-    },
+    #[serde(rename_all = "camelCase")]
+    Command { cmd: TransportCommand },
+    #[serde(rename_all = "camelCase")]
+    Queue { base_version: i64, op: QueueOp },
+    #[serde(rename_all = "camelCase")]
+    Transfer { to_device_id: Id, play: bool },
+    #[serde(rename_all = "camelCase")]
     SetMode {
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
@@ -136,41 +143,51 @@ pub enum ClientMessage {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[serde(tag = "t", rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(tag = "t", rename_all = "camelCase")]
 pub enum ServerMessage {
+    #[serde(rename_all = "camelCase")]
     Welcome {
         server_time: i64,
         session: Option<Session>,
         devices: Vec<OnlineDevice>,
         server_seq: i64,
     },
+    #[serde(rename_all = "camelCase")]
     Pong {
         id: i64,
         server_time: i64,
     },
+    #[serde(rename_all = "camelCase")]
     Session {
         session: Session,
     },
+    #[serde(rename_all = "camelCase")]
     Devices {
         devices: Vec<OnlineDevice>,
     },
+    #[serde(rename_all = "camelCase")]
     Command {
         cmd: TransportCommand,
     },
+    #[serde(rename_all = "camelCase")]
     Activate {
         position_ms: i64,
         play: bool,
     },
     Deactivate,
+    #[serde(rename_all = "camelCase")]
     Conflict {
         session: Session,
     },
+    #[serde(rename_all = "camelCase")]
     Changed {
         seq: i64,
     },
+    #[serde(rename_all = "camelCase")]
     Job {
         job: IngestJob,
     },
+    #[serde(rename_all = "camelCase")]
     Scan {
         status: ScanStatus,
     },

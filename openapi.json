@@ -1731,19 +1731,19 @@
           {
             "type": "object",
             "required": [
-              "device_id",
+              "deviceId",
               "client",
-              "can_play",
+              "canPlay",
               "t"
             ],
             "properties": {
-              "can_play": {
+              "canPlay": {
                 "type": "boolean"
               },
               "client": {
                 "$ref": "#/components/schemas/DeviceClient"
               },
-              "device_id": {
+              "deviceId": {
                 "$ref": "#/components/schemas/Id"
               },
               "t": {
@@ -1776,7 +1776,7 @@
           {
             "type": "object",
             "required": [
-              "position_ms",
+              "positionMs",
               "playing",
               "volume",
               "eternal",
@@ -1789,7 +1789,7 @@
               "playing": {
                 "type": "boolean"
               },
-              "position_ms": {
+              "positionMs": {
                 "type": "integer",
                 "format": "int64"
               },
@@ -1799,7 +1799,7 @@
                   "state"
                 ]
               },
-              "track_id": {
+              "trackId": {
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/Id"
@@ -1836,12 +1836,12 @@
           {
             "type": "object",
             "required": [
-              "base_version",
+              "baseVersion",
               "op",
               "t"
             ],
             "properties": {
-              "base_version": {
+              "baseVersion": {
                 "type": "integer",
                 "format": "int64"
               },
@@ -1859,7 +1859,7 @@
           {
             "type": "object",
             "required": [
-              "to_device_id",
+              "toDeviceId",
               "play",
               "t"
             ],
@@ -1873,7 +1873,7 @@
                   "transfer"
                 ]
               },
-              "to_device_id": {
+              "toDeviceId": {
                 "$ref": "#/components/schemas/Id"
               }
             }
@@ -2445,14 +2445,14 @@
             "type": "object",
             "required": [
               "kind",
-              "source_id",
+              "sourceId",
               "type"
             ],
             "properties": {
               "kind": {
                 "$ref": "#/components/schemas/IngestKind"
               },
-              "source_id": {
+              "sourceId": {
                 "type": "string"
               },
               "type": {
@@ -2849,12 +2849,12 @@
           {
             "type": "object",
             "required": [
-              "track_ids",
+              "trackIds",
               "index",
               "op"
             ],
             "properties": {
-              "context_label": {
+              "contextLabel": {
                 "type": [
                   "string",
                   "null"
@@ -2870,7 +2870,7 @@
                   "playQueue"
                 ]
               },
-              "track_ids": {
+              "trackIds": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Id"
@@ -2881,7 +2881,7 @@
           {
             "type": "object",
             "required": [
-              "track_ids",
+              "trackIds",
               "mode",
               "op"
             ],
@@ -2895,7 +2895,7 @@
                   "enqueue"
                 ]
               },
-              "track_ids": {
+              "trackIds": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Id"
@@ -2906,11 +2906,11 @@
           {
             "type": "object",
             "required": [
-              "item_ids",
+              "itemIds",
               "op"
             ],
             "properties": {
-              "item_ids": {
+              "itemIds": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Id"
@@ -2927,12 +2927,12 @@
           {
             "type": "object",
             "required": [
-              "item_id",
-              "to_index",
+              "itemId",
+              "toIndex",
               "op"
             ],
             "properties": {
-              "item_id": {
+              "itemId": {
                 "$ref": "#/components/schemas/Id"
               },
               "op": {
@@ -2941,7 +2941,7 @@
                   "moveQueueItem"
                 ]
               },
-              "to_index": {
+              "toIndex": {
                 "type": "integer",
                 "format": "int64"
               }
@@ -3149,9 +3149,9 @@
           {
             "type": "object",
             "required": [
-              "server_time",
+              "serverTime",
               "devices",
-              "server_seq",
+              "serverSeq",
               "t"
             ],
             "properties": {
@@ -3161,11 +3161,11 @@
                   "$ref": "#/components/schemas/OnlineDevice"
                 }
               },
-              "server_seq": {
+              "serverSeq": {
                 "type": "integer",
                 "format": "int64"
               },
-              "server_time": {
+              "serverTime": {
                 "type": "integer",
                 "format": "int64"
               },
@@ -3191,7 +3191,7 @@
             "type": "object",
             "required": [
               "id",
-              "server_time",
+              "serverTime",
               "t"
             ],
             "properties": {
@@ -3199,7 +3199,7 @@
                 "type": "integer",
                 "format": "int64"
               },
-              "server_time": {
+              "serverTime": {
                 "type": "integer",
                 "format": "int64"
               },
@@ -3271,7 +3271,7 @@
           {
             "type": "object",
             "required": [
-              "position_ms",
+              "positionMs",
               "play",
               "t"
             ],
@@ -3279,7 +3279,7 @@
               "play": {
                 "type": "boolean"
               },
-              "position_ms": {
+              "positionMs": {
                 "type": "integer",
                 "format": "int64"
               },
@@ -3708,7 +3708,7 @@
           {
             "type": "object",
             "required": [
-              "position_ms",
+              "positionMs",
               "c"
             ],
             "properties": {
@@ -3718,7 +3718,7 @@
                   "seek"
                 ]
               },
-              "position_ms": {
+              "positionMs": {
                 "type": "integer",
                 "format": "int64"
               }

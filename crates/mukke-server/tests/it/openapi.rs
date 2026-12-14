@@ -23,3 +23,24 @@ fn openapi_has_no_dangling_refs() {
         .collect();
     assert!(missing.is_empty(), "unregistered schemas: {missing:?}");
 }
+
+#[test]
+fn openapi_properties_are_camel_case() {
+    let doc = serde_json::to_value(mukke_server::app::openapi()).unwrap();
+    let mut snake = Vec::new();
+    collect_snake(&doc["components"], &mut snake);
+    assert!(snake.is_empty(), "snake_case properties: {snake:?}");
+}
+
+fn collect_snake(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            if let Some(serde_json::Value::Object(props)) = map.get("properties") {
+                out.extend(props.keys().filter(|k| k.contains('_')).cloned());
+            }
+            map.values().for_each(|v| collect_snake(v, out));
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|v| collect_snake(v, out)),
+        _ => {}
+    }
+}

@@ -34,14 +34,16 @@ pub struct IngestSearchResult {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[serde(
-    tag = "type",
-    rename_all = "lowercase",
-    rename_all_fields = "camelCase"
-)]
+#[serde(tag = "type", rename_all = "lowercase")]
 pub enum IngestSource {
-    Ytmusic { kind: IngestKind, source_id: String },
-    Url { url: String },
+    #[serde(rename_all = "camelCase")]
+    Ytmusic {
+        kind: IngestKind,
+        source_id: String,
+    },
+    Url {
+        url: String,
+    },
     Upload,
 }
 
