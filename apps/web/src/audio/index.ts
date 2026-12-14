@@ -4,6 +4,7 @@ export { LocalController, createLocalController } from "./local-controller";
 export { DEFAULT_ISLAND_THRESHOLD_SECONDS, analysisKey } from "./eternal/analysis";
 export { replayGainFactor } from "./replaygain";
 export { nextTrackStart, startBufferSource } from "./schedule";
+export { player, setController } from "./player";
 export type {
   Album,
   AlbumDetail,

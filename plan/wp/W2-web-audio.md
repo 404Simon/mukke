@@ -48,6 +48,8 @@ interface PlayerState {
 
 `LocalController` implements it with a queue in memory, used by guests. W7 adds a controller that uses the server session for users. Both drive the same `Engine`.
 
+`apps/web/src/audio/index.ts` exports the active controller as the stable `player: PlayerController` object, plus the `PlayerController` and `PlayerState` types. W3, W4 and W5 import `{ player }` from it. The object delegates to an internal controller that defaults to `LocalController`; W7 swaps the implementation with `setController(controller: PlayerController)` without changing the exported object.
+
 ## Tasks
 
 1. **Engine.** One `AudioContext` with the graph source nodes, a per-track ReplayGain node, a crossfade gain node, a volume node and the destination. Track mode or album mode: album gain when the queue context is that album, track gain otherwise. Pre-amp of 0 dB, missing ReplayGain at -6 dB, clipping protection through the peak value. These are the user's mpd settings.
