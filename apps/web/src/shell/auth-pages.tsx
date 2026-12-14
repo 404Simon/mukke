@@ -1,0 +1,249 @@
+import { Delete, X } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter, useRouterState } from "@tanstack/react-router";
+import { guestLogin, login, useSession } from "../data/session";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Spinner } from "../ui/spinner";
+
+function nextPath(searchStr: string): string {
+  const value = new URLSearchParams(searchStr).get("next");
+  if (value === null || !value.startsWith("/") || value.startsWith("//")) return "/";
+  return value;
+}
+
+function AuthLayout({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  children: ReactNode;
+}) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-background p-4 text-foreground">
+      <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-border bg-card p-6 text-card-foreground shadow-sm">
+        <div className="mb-5">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            mukke
+          </p>
+          <h1 className="mt-1 text-xl font-semibold tracking-tight">{title}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+        </div>
+        {children}
+      </div>
+    </main>
+  );
+}
+
+function FormError({ message }: { message: string | null }) {
+  if (message === null) return null;
+  return (
+    <p role="alert" className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+      {message}
+    </p>
+  );
+}
+
+function useAuthenticatedRedirect() {
+  const router = useRouter();
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const status = useSession((state) => state.status);
+  const next = nextPath(searchStr);
+  useEffect(() => {
+    if (status === "authenticated") router.history.replace(next);
+  }, [status, next, router]);
+}
+
+export function LoginPage() {
+  const router = useRouter();
+  useAuthenticatedRedirect();
+  const status = useSession((state) => state.status);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await login(username.trim(), password);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Login failed");
+      setBusy(false);
+    }
+  }
+
+  if (status === "authenticated") return null;
+
+  return (
+    <AuthLayout title="Sign in" subtitle="Use your mukke account to continue.">
+      <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-username" className="text-sm font-medium">
+            Username
+          </label>
+          <Input
+            id="login-username"
+            name="username"
+            autoComplete="username"
+            autoFocus
+            required
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-password" className="text-sm font-medium">
+            Password
+          </label>
+          <Input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        <FormError message={error} />
+        <Button type="submit" className="w-full" disabled={busy}>
+          {busy && <Spinner className="text-primary-foreground" />}
+          Sign in
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          onClick={() => router.history.push("/guest")}
+        >
+          Continue as guest
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
+
+export function GuestPage() {
+  const router = useRouter();
+  useAuthenticatedRedirect();
+  const status = useSession((state) => state.status);
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr });
+  const [pin, setPin] = useState(() => {
+    const initial = new URLSearchParams(searchStr).get("pin");
+    return initial !== null && /^\d{0,8}$/.test(initial) ? initial : "";
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submitPin(value: string) {
+    if (busy) return;
+    if (value.length !== 8) {
+      setError("Enter all 8 digits");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await guestLogin(value);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Guest login failed");
+      setPin("");
+      setBusy(false);
+    }
+  }
+
+  function updatePin(value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, 8);
+    setPin(digits);
+    setError(null);
+    if (digits.length === 8) void submitPin(digits);
+  }
+
+  function pressDigit(digit: string) {
+    updatePin(pin + digit);
+  }
+
+  function backspace() {
+    updatePin(pin.slice(0, -1));
+  }
+
+  if (status === "authenticated") return null;
+
+  return (
+    <AuthLayout title="Guest access" subtitle="Enter the 8-digit PIN to listen.">
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitPin(pin);
+        }}
+      >
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="guest-pin" className="text-sm font-medium">
+            PIN
+          </label>
+          <Input
+            id="guest-pin"
+            name="pin"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            aria-label="PIN"
+            placeholder="00000000"
+            className="text-center font-mono text-lg tracking-[0.45em]"
+            value={pin}
+            onChange={(event) => updatePin(event.target.value)}
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-2" aria-label="Numeric keypad">
+          {KEYPAD_DIGITS.map((digit) => (
+            <Button key={digit} variant="outline" className="font-mono text-base" onClick={() => pressDigit(digit)}>
+              {digit}
+            </Button>
+          ))}
+          <Button
+            variant="ghost"
+            aria-label="Clear PIN"
+            disabled={pin.length === 0}
+            onClick={() => updatePin("")}
+          >
+            <X className="size-4" />
+          </Button>
+          <Button variant="outline" className="font-mono text-base" onClick={() => pressDigit("0")}>
+            0
+          </Button>
+          <Button
+            variant="ghost"
+            aria-label="Delete digit"
+            disabled={pin.length === 0}
+            onClick={backspace}
+          >
+            <Delete className="size-4" />
+          </Button>
+        </div>
+        <FormError message={error} />
+        <Button type="submit" className="w-full" disabled={busy || pin.length !== 8}>
+          {busy && <Spinner className="text-primary-foreground" />}
+          Continue
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="w-full"
+          onClick={() => router.history.push("/login")}
+        >
+          Use username and password
+        </Button>
+      </form>
+    </AuthLayout>
+  );
+}

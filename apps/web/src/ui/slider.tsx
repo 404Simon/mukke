@@ -1,0 +1,51 @@
+import { Slider as BaseSlider } from "@base-ui/react/slider";
+import type { ComponentPropsWithoutRef } from "react";
+import { cn } from "./utils";
+
+export interface SliderProps
+  extends Omit<ComponentPropsWithoutRef<"div">, "defaultValue" | "onChange"> {
+  value?: number;
+  defaultValue?: number;
+  onValueChange?: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  disabled?: boolean;
+}
+
+export function Slider({
+  className,
+  value,
+  defaultValue,
+  onValueChange,
+  min,
+  max,
+  step,
+  disabled,
+  ...props
+}: SliderProps) {
+  return (
+    <BaseSlider.Root
+      data-slot="slider"
+      className={cn(
+        "relative flex w-full touch-none select-none items-center py-1.5 data-[disabled]:opacity-64",
+        className,
+      )}
+      value={value}
+      defaultValue={defaultValue}
+      onValueChange={(next) => onValueChange?.(next)}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      {...props}
+    >
+      <BaseSlider.Control className="flex h-4 w-full items-center">
+        <BaseSlider.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-muted">
+          <BaseSlider.Indicator className="h-full bg-primary" />
+        </BaseSlider.Track>
+        <BaseSlider.Thumb className="block size-3.5 rounded-full border border-border bg-background shadow-xs outline-none focus-visible:ring-2 focus-visible:ring-ring/40 pointer-coarse:size-5" />
+      </BaseSlider.Control>
+    </BaseSlider.Root>
+  );
+}

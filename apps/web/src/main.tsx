@@ -1,7 +1,9 @@
 import { RouterProvider, createRouter } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { bootSession, useSession } from "./data/session";
 import { routeTree } from "./routeTree.gen";
+import { initTheme } from "./shell/theme";
 import "./index.css";
 
 const router = createRouter({ routeTree });
@@ -17,8 +19,18 @@ if (container === null) {
   throw new Error("missing #root element");
 }
 
-createRoot(container).render(
-  <StrictMode>
-    <RouterProvider router={router} />
-  </StrictMode>,
-);
+async function start() {
+  initTheme();
+  try {
+    await bootSession();
+  } catch {
+    useSession.setState({ status: "anonymous", user: null, device: null, dataReady: false });
+  }
+  createRoot(container as HTMLElement).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+    </StrictMode>,
+  );
+}
+
+void start();
