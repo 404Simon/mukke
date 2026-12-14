@@ -156,6 +156,7 @@ async fn insert_artwork(app: &TestApp, width: u32, height: u32) -> (Id, String) 
 
 fn make_long_flac(path: &Path) {
     let status = Command::new("ffmpeg")
+        .env_remove("LD_LIBRARY_PATH")
         .args([
             "-v",
             "error",
