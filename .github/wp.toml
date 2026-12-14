@@ -70,7 +70,7 @@ owns = ["apps/web/src/features/connect/**", "apps/web/e2e/connect*"]
 check = ["pnpm -C apps/web vitest run src/features/connect", "pnpm -C apps/web playwright test e2e/connect"]
 
 [wp.W8]
-owns = ["apps/web/src/features/settings/**", "apps/web/src/features/admin/**", "apps/web/src/routes/_app/settings*", "apps/web/src/routes/_app/admin*", "apps/web/e2e/admin*"]
+owns = ["apps/web/src/audio/**", "apps/web/src/features/settings/**", "apps/web/src/features/admin/**", "apps/web/src/routes/_app/settings*", "apps/web/src/routes/_app/admin*", "apps/web/e2e/admin*"]
 check = ["pnpm -C apps/web vitest run src/features/settings src/features/admin", "pnpm -C apps/web playwright test e2e/admin"]
 
 [wp.I1]
