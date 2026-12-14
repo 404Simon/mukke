@@ -723,6 +723,7 @@ async fn search_and_detail_budgets() {
         detail.push(started.elapsed().as_micros());
     }
     let detail_p99 = percentile(&mut detail, 99);
+    eprintln!("track detail p99: {detail_p99} us");
     assert!(detail_p99 < 10_000, "track detail p99 is {detail_p99} us");
 
     let mut search_times = Vec::new();
@@ -739,6 +740,7 @@ async fn search_and_detail_budgets() {
         search_times.push(started.elapsed().as_micros());
     }
     let search_p99 = percentile(&mut search_times, 99);
+    eprintln!("search p99: {search_p99} us");
     assert!(search_p99 < 20_000, "search p99 is {search_p99} us");
 }
 
