@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO playback_sessions (user_id, version, state, updated_at)\n                 VALUES (?, ?, ?, ?)\n                 ON CONFLICT(user_id) DO UPDATE SET\n                   version = excluded.version,\n                   state = excluded.state,\n                   updated_at = excluded.updated_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "01442401e4d4e27af4783ce050fee648f50c04191a65a06f08367742df0cc003"
+}

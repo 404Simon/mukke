@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(MAX(seq), 0) AS \"server_seq!: i64\" FROM changes",
+  "describe": {
+    "columns": [
+      {
+        "name": "server_seq!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "674d4f9199563f9d12cec610c0bba1ef403ee8ac0691f2abac7695a4e907e4a1"
+}

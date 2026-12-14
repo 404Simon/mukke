@@ -149,7 +149,7 @@ IngestJob { id, source, title, status, stage?, progress, error?, playlistId?,
 
 ## WebSocket (S7)
 
-`GET /api/v1/ws` upgrades with cookie or bearer auth. Frames are JSON objects with a `t` field. Each frame stays under 64 KB. A queue longer than 2,000 items is sent as its IDs only.
+`GET /api/v1/ws` upgrades with cookie or bearer auth. Frames are JSON objects with a `t` field. Queue items carry only IDs, so a full 10,000-item queue frame is about 500 KB; there is no frame size cap.
 
 Client to server:
 
