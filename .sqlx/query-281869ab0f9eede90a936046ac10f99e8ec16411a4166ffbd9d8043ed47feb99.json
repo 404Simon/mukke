@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.track_id AS \"id!: Id\", COUNT(*) AS \"plays!: i64\",\n                          COALESCE(SUM(p.played_ms), 0) AS \"played_ms!: i64\"\n                   FROM plays p\n                   WHERE p.user_id = ? AND (? IS NULL OR p.started_at >= ?)\n                   GROUP BY p.track_id\n                   ORDER BY COUNT(*) DESC, played_ms DESC, p.track_id ASC LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "plays!: i64",
+        "ordinal": 1,
+        "type_info": "Null"
+      },
+      {
+        "name": "played_ms!: i64",
+        "ordinal": 2,
+        "type_info": "Null"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "281869ab0f9eede90a936046ac10f99e8ec16411a4166ffbd9d8043ed47feb99"
+}

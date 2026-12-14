@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id AS \"user_id!: Id\", track_id AS \"track_id!: Id\",\n                  started_at AS \"started_at!: i64\", played_ms AS \"played_ms!: i64\",\n                  completed AS \"completed!: i64\", device_id AS \"device_id: Id\"\n           FROM plays WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "track_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "started_at!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "played_ms!: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "completed!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "device_id: Id",
+        "ordinal": 5,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "a65ca1d035f90a4db29b39256d9c79c6fc7db705ee6b9b7bb7cb0b690aec2f4d"
+}

@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT position AS \"position!: String\" FROM playlist_items\n                   WHERE playlist_id = ? AND position > ? ORDER BY position ASC LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "position!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "eb2d4e6ce49e4f52acb27ea1a10aa1737cdafe4b18684b2ec7a0d06c8509dfb4"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM likes WHERE user_id = ? AND kind = ? AND item_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "97dd84e99282f1db49bb44810c8bedcfdcdee20cb869bfb548b52944d397e0fd"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE playlist_items SET position = 'temp:' || hex(id) WHERE playlist_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "3fbcd07c1ff924e5c041aacb7c3c89517403fbc17812d54a416606aa24255e17"
+}

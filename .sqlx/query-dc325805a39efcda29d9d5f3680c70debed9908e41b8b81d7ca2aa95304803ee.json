@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT ta.artist_id AS \"id!: Id\", COUNT(*) AS \"plays!: i64\",\n                          COALESCE(SUM(p.played_ms), 0) AS \"played_ms!: i64\"\n                   FROM plays p\n                   JOIN (SELECT DISTINCT track_id, artist_id FROM track_artists) ta\n                     ON ta.track_id = p.track_id\n                   WHERE p.user_id = ? AND (? IS NULL OR p.started_at >= ?)\n                   GROUP BY ta.artist_id\n                   ORDER BY COUNT(*) DESC, played_ms DESC, ta.artist_id ASC LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "plays!: i64",
+        "ordinal": 1,
+        "type_info": "Null"
+      },
+      {
+        "name": "played_ms!: i64",
+        "ordinal": 2,
+        "type_info": "Null"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "dc325805a39efcda29d9d5f3680c70debed9908e41b8b81d7ca2aa95304803ee"
+}

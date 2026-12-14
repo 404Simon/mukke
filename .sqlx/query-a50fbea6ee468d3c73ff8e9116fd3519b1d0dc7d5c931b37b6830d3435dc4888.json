@@ -1,0 +1,44 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\", playlist_id AS \"playlist_id!: Id\",\n                  track_id AS \"track_id!: Id\", position AS \"position!: String\",\n                  added_at AS \"added_at!: i64\"\n           FROM playlist_items WHERE playlist_id = ? ORDER BY position ASC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "playlist_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "track_id!: Id",
+        "ordinal": 2,
+        "type_info": "Blob"
+      },
+      {
+        "name": "position!: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "added_at!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a50fbea6ee468d3c73ff8e9116fd3519b1d0dc7d5c931b37b6830d3435dc4888"
+}
