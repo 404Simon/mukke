@@ -55,6 +55,7 @@ toolchain:
 
 budgets:
     cargo nextest run -p mukke-server --profile budgets
+    MUKKE_BUDGETS=1 pnpm -C apps/web vitest run --project unit -t budget
 
 check: toolchain fmt-check lint test sqlx-check web
 

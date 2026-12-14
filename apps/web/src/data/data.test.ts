@@ -230,7 +230,7 @@ describe("search", () => {
     liveStore.clear();
   });
 
-  test("answers a keystroke over 20,000 tracks in under 8 ms", () => {
+  test.skipIf(!process.env.MUKKE_BUDGETS)("budget: answers a keystroke over 20,000 tracks in under 8 ms", () => {
     const store = liveStore;
     store.clear();
     const artists: Artist[] = [];
