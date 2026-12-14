@@ -40,7 +40,10 @@ web:
     pnpm -C apps/web test
     pnpm -C apps/web build
 
-check: fmt-check lint test sqlx-check web
+toolchain:
+    @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
+
+check: toolchain fmt-check lint test sqlx-check web
 
 gen-api:
     cargo run -q -p mukke-server -- openapi > openapi.json

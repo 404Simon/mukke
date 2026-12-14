@@ -39,7 +39,7 @@ services:
     environment:
       MUKKE_PUBLIC_URL: https://music.example.org
       MUKKE_ADMIN_USERNAME: admin
-      MUKKE_ADMIN_PASSWORD: change-me
+      MUKKE_ADMIN_PASSWORD: change-this-password
     volumes:
       - ./data:/data
       - ./music:/music
