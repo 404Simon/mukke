@@ -4,17 +4,6 @@ export type { components, paths };
 
 type Schemas = components["schemas"];
 
-// utoipa omits serde rename_all_fields, so map generated enum variant keys back to the camelCase wire format.
-type CamelizeKey<K extends string> = K extends `${infer Head}_${infer Tail}`
-  ? `${Head}${Capitalize<CamelizeKey<Tail>>}`
-  : K;
-
-type Camelize<T> = T extends readonly unknown[]
-  ? { [K in keyof T]: Camelize<T[K]> }
-  : T extends object
-    ? { [K in keyof T as K extends string ? CamelizeKey<K> : K]: Camelize<T[K]> }
-    : T;
-
 export type Id = Schemas["Id"];
 export type Artist = Schemas["Artist"];
 export type Album = Schemas["Album"];
@@ -45,9 +34,9 @@ export type QueueItem = Schemas["QueueItem"];
 export type Queue = Schemas["Queue"];
 export type Session = Schemas["Session"];
 export type OnlineDevice = Schemas["OnlineDevice"];
-export type TransportCommand = Camelize<Schemas["TransportCommand"]>;
-export type QueueOp = Camelize<Schemas["QueueOp"]>;
-export type ClientMessage = Camelize<Schemas["ClientMessage"]>;
-export type ServerMessage = Camelize<Schemas["ServerMessage"]>;
+export type TransportCommand = Schemas["TransportCommand"];
+export type QueueOp = Schemas["QueueOp"];
+export type ClientMessage = Schemas["ClientMessage"];
+export type ServerMessage = Schemas["ServerMessage"];
 
 export type ApiPath = keyof paths;
