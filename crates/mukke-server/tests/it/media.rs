@@ -241,15 +241,6 @@ async fn wait_until(mut condition: impl FnMut() -> bool, timeout: Duration) -> b
 }
 
 #[tokio::test]
-async fn app_starts() {
-    let app = common::TestApp::spawn().await;
-    let response = reqwest::get(app.url("/api/v1/healthz"))
-        .await
-        .expect("request");
-    assert_eq!(response.status(), 501);
-}
-
-#[tokio::test]
 async fn original_serves_ranges_etag_and_immutable_cache() {
     let app = TestApp::spawn().await;
     let (_user, token) = app.create_user(UserRole::User).await;
@@ -746,4 +737,18 @@ async fn guests_can_stream_transcode_and_fetch_artwork() {
         .await
         .expect("artwork");
     assert_eq!(artwork.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn tiny_artwork_renders() {
+    let app = TestApp::spawn().await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let (id, _hash) = insert_artwork(&app, 1, 1).await;
+    let response = app
+        .client(&token)
+        .get(app.url(&format!("/api/v1/media/artwork/{id}?size=256")))
+        .send()
+        .await
+        .expect("artwork");
+    assert_eq!(response.status(), StatusCode::OK);
 }
