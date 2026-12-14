@@ -31,6 +31,36 @@ pub async fn record(
     .await
 }
 
+pub async fn record_many(
+    tx: &mut SqliteConnection,
+    entity: &str,
+    entity_ids: &[String],
+    op: &str,
+    user_id: Id,
+    at: i64,
+) -> Result<Option<i64>, sqlx::Error> {
+    if entity_ids.is_empty() {
+        return Ok(None);
+    }
+    for chunk in entity_ids.chunks(500) {
+        let mut query = sqlx::QueryBuilder::new(
+            "INSERT OR REPLACE INTO changes (entity, entity_id, op, user_id, at) ",
+        );
+        query.push_values(chunk, |mut row, id| {
+            row.push_bind(entity)
+                .push_bind(id.as_str())
+                .push_bind(op)
+                .push_bind(user_id)
+                .push_bind(at);
+        });
+        query.build().execute(&mut *tx).await?;
+    }
+    let seq = sqlx::query_scalar!(r#"SELECT last_insert_rowid() AS "seq!: i64""#)
+        .fetch_one(&mut *tx)
+        .await?;
+    Ok(Some(seq))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,5 +105,26 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ids, vec!["b".to_owned(), "a".to_owned()]);
+    }
+
+    #[tokio::test]
+    async fn record_many_replaces_like_record() {
+        let mut conn = migrated().await;
+        let mut tx = conn.begin().await.unwrap();
+        let user = Id::new();
+        let first = record(&mut tx, "playlistItem", "a", "upsert", Some(user))
+            .await
+            .unwrap();
+        let ids = vec!["a".to_owned(), "b".to_owned()];
+        let last = record_many(&mut tx, "playlistItem", &ids, "delete", user, 1)
+            .await
+            .unwrap();
+        tx.commit().await.unwrap();
+        assert!(last.unwrap() > first);
+        let rows: Vec<String> = sqlx::query_scalar!("SELECT op FROM changes")
+            .fetch_all(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(rows, vec!["delete".to_owned(), "delete".to_owned()]);
     }
 }

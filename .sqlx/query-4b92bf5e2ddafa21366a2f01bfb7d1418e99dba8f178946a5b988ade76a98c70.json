@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT op FROM changes",
+  "describe": {
+    "columns": [
+      {
+        "name": "op",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "4b92bf5e2ddafa21366a2f01bfb7d1418e99dba8f178946a5b988ade76a98c70"
+}

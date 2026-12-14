@@ -110,7 +110,7 @@ Change {
 | `PUT /likes/{kind}/{itemId}` | U | none | `Like` |
 | `DELETE /likes/{kind}/{itemId}` | U | none | 204 |
 | `POST /plays` | U | `{ trackId, startedAt, playedMs, completed }` | 204 |
-| `GET /history?before=&limit=` | U | none | `{ items: [{ id, trackId, startedAt, playedMs, completed }], nextCursor }` |
+| `GET /history?before=&limit=` | U | none | `{ items: [{ id, trackId, startedAt, playedMs, completed }], nextCursor }`, `before` is the previous `nextCursor` (`startedAt:id`) |
 | `GET /stats/top?kind=&range=&limit=` | U | none | `[{ id, plays, playedMs }]`. `kind` is track, album or artist. `range` is 7d, 30d, 365d or all. |
 
 Playlists and items belong to the caller. Another user's playlist returns 404.

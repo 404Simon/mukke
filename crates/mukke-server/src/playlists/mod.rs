@@ -161,36 +161,6 @@ fn is_foreign_key(error: &sqlx::Error) -> bool {
 }
 
 // Bulk equivalent of changes::record, one round trip per chunk for large playlists.
-async fn record_many(
-    tx: &mut SqliteConnection,
-    entity: &str,
-    entity_ids: &[String],
-    op: &str,
-    owner: Id,
-    at: i64,
-) -> Result<Option<i64>, sqlx::Error> {
-    if entity_ids.is_empty() {
-        return Ok(None);
-    }
-    for chunk in entity_ids.chunks(500) {
-        let mut query = sqlx::QueryBuilder::new(
-            "INSERT OR REPLACE INTO changes (entity, entity_id, op, user_id, at) ",
-        );
-        query.push_values(chunk, |mut row, id| {
-            row.push_bind(entity)
-                .push_bind(id.as_str())
-                .push_bind(op)
-                .push_bind(owner)
-                .push_bind(at);
-        });
-        query.build().execute(&mut *tx).await?;
-    }
-    let seq = sqlx::query_scalar!(r#"SELECT last_insert_rowid() AS "seq!: i64""#)
-        .fetch_one(&mut *tx)
-        .await?;
-    Ok(Some(seq))
-}
-
 async fn playlist_has_long_key(
     tx: &mut SqliteConnection,
     playlist_id: Id,
@@ -233,7 +203,9 @@ async fn rebalance_playlist(
         positions.insert(item.id, position);
         ids.push(item.id.to_string());
     }
-    let seq = record_many(&mut *tx, "playlistItem", &ids, "upsert", owner, now_ms()).await?;
+    let seq =
+        crate::changes::record_many(&mut *tx, "playlistItem", &ids, "upsert", owner, now_ms())
+            .await?;
     let mut seqs = Vec::new();
     if let Some(seq) = seq {
         seqs.push(seq);
@@ -404,7 +376,7 @@ async fn delete_playlist(
     .execute(&mut *tx)
     .await?;
     let item_ids: Vec<String> = item_ids.into_iter().map(|id| id.to_string()).collect();
-    record_many(
+    crate::changes::record_many(
         &mut tx,
         "playlistItem",
         &item_ids,
@@ -555,7 +527,7 @@ async fn add_items(
         return Err(error.into());
     }
     let item_change_ids: Vec<String> = items.iter().map(|item| item.id.to_string()).collect();
-    record_many(
+    crate::changes::record_many(
         &mut tx,
         "playlistItem",
         &item_change_ids,
@@ -676,7 +648,7 @@ async fn move_items(
     }
     let now = now_ms();
     let item_change_ids: Vec<String> = moved.iter().map(|item| item.id.to_string()).collect();
-    record_many(
+    crate::changes::record_many(
         &mut tx,
         "playlistItem",
         &item_change_ids,
@@ -738,7 +710,8 @@ async fn remove_items(
     let mut seq = None;
     if !removed.is_empty() {
         let now = now_ms();
-        record_many(&mut tx, "playlistItem", &removed, "delete", owner, now).await?;
+        crate::changes::record_many(&mut tx, "playlistItem", &removed, "delete", owner, now)
+            .await?;
         seq = Some(touch_playlist(&mut tx, owner, playlist_id, now).await?);
     }
     tx.commit().await?;
@@ -1199,7 +1172,7 @@ pub async fn append_tracks(
     }
     insert_items(&mut *tx, &items).await?;
     let item_change_ids: Vec<String> = items.iter().map(|item| item.id.to_string()).collect();
-    record_many(
+    crate::changes::record_many(
         &mut *tx,
         "playlistItem",
         &item_change_ids,
