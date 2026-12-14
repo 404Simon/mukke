@@ -20,6 +20,7 @@ dev:
     cargo run -q -p mukke-server -- serve &
     server=$!
     trap 'kill $server 2>/dev/null || true' EXIT
+    pnpm -C apps/web build:wasm
     pnpm -C apps/web dev
 
 fmt:
@@ -42,6 +43,7 @@ sqlx-check:
     SQLX_OFFLINE=true cargo sqlx prepare --check --workspace -- --all-targets
 
 web:
+    pnpm -C apps/web build:wasm
     pnpm -C apps/web gen:api
     pnpm -C apps/web lint
     pnpm -C apps/web typecheck

@@ -70,6 +70,11 @@ interface PlayerState {
 - Memory stays under 400 MB while playing an album of 5-minute tracks, as reported by `performance.measureUserAgentSpecificMemory` in Chrome.
 - Media keys work in Firefox and Chrome on Linux.
 
+## Decisions
+
+- The generated wasm package stays gitignored and uncommitted. `apps/web/package.json` has a `build:wasm` script that runs wasm-pack (`--release --target web`) into `src/audio/eternal/pkg`. `just web` runs it before gen/lint/typecheck/test/build, and `just dev` runs it before Vite. CI's web job installs the pinned Rust toolchain (with the wasm32 target from `rust-toolchain.toml`), rust-cache (saved only on main), wasm-pack via taiki-e/install-action, and Chromium, then runs `build:wasm` before typecheck. The web path filter includes `crates/eternal-wasm/**` and `rust-toolchain.toml`.
+- `apps/web/vitest.config.ts` has a Chromium browser project for `src/audio` tests and keeps jsdom for all other tests. `@vitest/browser` and `@vitest/browser-playwright` are devDependencies. CI installs Chromium with `pnpm -C apps/web exec playwright install --with-deps chromium` and caches `~/.cache/ms-playwright` keyed by the pnpm lockfile.
+
 ## Verify
 
 `scripts/wp-check W2` passes.
