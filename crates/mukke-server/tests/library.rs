@@ -147,7 +147,7 @@ async fn scan_fixtures_imports_everything_and_second_scan_is_noop() {
     .await
     .expect("night track");
     assert_eq!(night.1, 1);
-    assert!(!night.2.is_empty());
+    assert_eq!(night.2.len(), 16);
     let lyrics: (i64, String, String) =
         sqlx::query_as("SELECT synced, body, source FROM lyrics WHERE track_id = ?")
             .bind(&night.0)
