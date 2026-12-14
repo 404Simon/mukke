@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO track_artists (track_id, artist_id, position) VALUES (?, ?, 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7ca86de2ff6d5276b0e97b55116199ee7103d33358d6b2ee77b5bcb84a98c627"
+}

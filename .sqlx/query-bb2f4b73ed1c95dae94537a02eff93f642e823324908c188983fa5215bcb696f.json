@@ -1,0 +1,158 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: Id\", t.album_id AS \"album_id!: Id\",\n                  t.title AS \"title!: String\", t.sort_title AS \"sort_title!: String\",\n                  t.disc_no AS \"disc_no!: i64\", t.track_no AS \"track_no: i64\",\n                  t.duration_ms AS \"duration_ms!: i64\", t.format AS \"format!: String\",\n                  t.sample_rate AS \"sample_rate!: i64\", t.channels AS \"channels!: i64\",\n                  t.bitrate AS \"bitrate: i64\", t.content_hash AS \"content_hash!: Vec<u8>\",\n                  t.artwork_id AS \"artwork_id: Id\", t.has_lyrics AS \"has_lyrics!: i64\",\n                  t.rg_track_gain AS \"rg_track_gain: f64\",\n                  t.rg_track_peak AS \"rg_track_peak: f64\",\n                  t.rg_album_gain AS \"rg_album_gain: f64\",\n                  t.rg_album_peak AS \"rg_album_peak: f64\", t.mbid AS \"mbid: String\",\n                  t.isrc AS \"isrc: String\", t.genre AS \"genre: String\",\n                  t.added_at AS \"added_at!: i64\", t.updated_at AS \"updated_at!: i64\",\n                  ta.artist_id AS \"artist_id: Id\"\n           FROM (\n             SELECT t.id AS id,\n                    bm25(search_fts, 0.0, 0.0, 1.0)\n                      - CASE WHEN lower(t.title) = lower(?) THEN 1000.0 ELSE 0.0 END AS score\n             FROM search_fts JOIN tracks t ON t.id = search_fts.entity_id\n             WHERE search_fts MATCH ? AND search_fts.kind = 'track'\n             ORDER BY score LIMIT ?\n           ) ranked\n           JOIN tracks t ON t.id = ranked.id\n           LEFT JOIN track_artists ta ON ta.track_id = t.id\n           ORDER BY ranked.score, t.id, ta.position",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "album_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title!: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "disc_no!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "track_no: i64",
+        "ordinal": 5,
+        "type_info": "Integer"
+      },
+      {
+        "name": "duration_ms!: i64",
+        "ordinal": 6,
+        "type_info": "Integer"
+      },
+      {
+        "name": "format!: String",
+        "ordinal": 7,
+        "type_info": "Text"
+      },
+      {
+        "name": "sample_rate!: i64",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "channels!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      },
+      {
+        "name": "bitrate: i64",
+        "ordinal": 10,
+        "type_info": "Integer"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 11,
+        "type_info": "Blob"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 12,
+        "type_info": "Blob"
+      },
+      {
+        "name": "has_lyrics!: i64",
+        "ordinal": 13,
+        "type_info": "Integer"
+      },
+      {
+        "name": "rg_track_gain: f64",
+        "ordinal": 14,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_track_peak: f64",
+        "ordinal": 15,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_gain: f64",
+        "ordinal": 16,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_peak: f64",
+        "ordinal": 17,
+        "type_info": "Float"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 18,
+        "type_info": "Text"
+      },
+      {
+        "name": "isrc: String",
+        "ordinal": 19,
+        "type_info": "Text"
+      },
+      {
+        "name": "genre: String",
+        "ordinal": 20,
+        "type_info": "Text"
+      },
+      {
+        "name": "added_at!: i64",
+        "ordinal": 21,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 22,
+        "type_info": "Integer"
+      },
+      {
+        "name": "artist_id: Id",
+        "ordinal": 23,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bb2f4b73ed1c95dae94537a02eff93f642e823324908c188983fa5215bcb696f"
+}

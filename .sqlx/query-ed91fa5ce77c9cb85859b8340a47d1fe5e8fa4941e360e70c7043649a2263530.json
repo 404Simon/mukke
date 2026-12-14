@@ -1,0 +1,152 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: Id\", t.album_id AS \"album_id!: Id\",\n                  t.title AS \"title!: String\", t.sort_title AS \"sort_title!: String\",\n                  t.disc_no AS \"disc_no!: i64\", t.track_no AS \"track_no: i64\",\n                  t.duration_ms AS \"duration_ms!: i64\", t.format AS \"format!: String\",\n                  t.sample_rate AS \"sample_rate!: i64\", t.channels AS \"channels!: i64\",\n                  t.bitrate AS \"bitrate: i64\", t.content_hash AS \"content_hash!: Vec<u8>\",\n                  t.artwork_id AS \"artwork_id: Id\", t.has_lyrics AS \"has_lyrics!: i64\",\n                  t.rg_track_gain AS \"rg_track_gain: f64\",\n                  t.rg_track_peak AS \"rg_track_peak: f64\",\n                  t.rg_album_gain AS \"rg_album_gain: f64\",\n                  t.rg_album_peak AS \"rg_album_peak: f64\", t.mbid AS \"mbid: String\",\n                  t.isrc AS \"isrc: String\", t.genre AS \"genre: String\",\n                  t.added_at AS \"added_at!: i64\", t.updated_at AS \"updated_at!: i64\"\n           FROM tracks t WHERE t.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "album_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title!: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "disc_no!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "track_no: i64",
+        "ordinal": 5,
+        "type_info": "Integer"
+      },
+      {
+        "name": "duration_ms!: i64",
+        "ordinal": 6,
+        "type_info": "Integer"
+      },
+      {
+        "name": "format!: String",
+        "ordinal": 7,
+        "type_info": "Text"
+      },
+      {
+        "name": "sample_rate!: i64",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "channels!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      },
+      {
+        "name": "bitrate: i64",
+        "ordinal": 10,
+        "type_info": "Integer"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 11,
+        "type_info": "Blob"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 12,
+        "type_info": "Blob"
+      },
+      {
+        "name": "has_lyrics!: i64",
+        "ordinal": 13,
+        "type_info": "Integer"
+      },
+      {
+        "name": "rg_track_gain: f64",
+        "ordinal": 14,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_track_peak: f64",
+        "ordinal": 15,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_gain: f64",
+        "ordinal": 16,
+        "type_info": "Float"
+      },
+      {
+        "name": "rg_album_peak: f64",
+        "ordinal": 17,
+        "type_info": "Float"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 18,
+        "type_info": "Text"
+      },
+      {
+        "name": "isrc: String",
+        "ordinal": 19,
+        "type_info": "Text"
+      },
+      {
+        "name": "genre: String",
+        "ordinal": 20,
+        "type_info": "Text"
+      },
+      {
+        "name": "added_at!: i64",
+        "ordinal": 21,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 22,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "ed91fa5ce77c9cb85859b8340a47d1fe5e8fa4941e360e70c7043649a2263530"
+}

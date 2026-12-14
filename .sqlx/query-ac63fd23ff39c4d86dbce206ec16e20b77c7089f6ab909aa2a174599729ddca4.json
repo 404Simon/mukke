@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT a.id AS \"id!: Id\", a.title AS \"title!: String\",\n                  a.sort_title AS \"sort_title!: String\", a.artist_id AS \"artist_id!: Id\",\n                  a.year AS \"year: i64\", a.release_type AS \"release_type: String\",\n                  a.mbid AS \"mbid: String\", a.artwork_id AS \"artwork_id: Id\",\n                  a.created_at AS \"created_at!: i64\", a.updated_at AS \"updated_at!: i64\"\n           FROM search_fts JOIN albums a ON a.id = search_fts.entity_id\n           WHERE search_fts MATCH ? AND search_fts.kind = 'album'\n           ORDER BY bm25(search_fts, 0.0, 0.0, 1.0)\n                    - CASE WHEN lower(a.title) = lower(?) THEN 1000.0 ELSE 0.0 END\n           LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "year: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "release_type: String",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 7,
+        "type_info": "Blob"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "ac63fd23ff39c4d86dbce206ec16e20b77c7089f6ab909aa2a174599729ddca4"
+}

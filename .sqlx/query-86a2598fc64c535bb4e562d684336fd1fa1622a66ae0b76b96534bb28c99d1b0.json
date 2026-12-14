@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT artist_id AS \"artist_id!: Id\"\n           FROM track_artists WHERE track_id = ? ORDER BY position",
+  "describe": {
+    "columns": [
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "86a2598fc64c535bb4e562d684336fd1fa1622a66ae0b76b96534bb28c99d1b0"
+}

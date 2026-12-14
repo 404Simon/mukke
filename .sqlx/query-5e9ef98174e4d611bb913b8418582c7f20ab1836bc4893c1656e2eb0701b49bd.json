@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO eternal_analyses\n         (content_hash, analysis_key, data, size, uploaded_by, created_at)\n         VALUES (?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "5e9ef98174e4d611bb913b8418582c7f20ab1836bc4893c1656e2eb0701b49bd"
+}

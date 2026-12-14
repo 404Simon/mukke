@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO lyrics (track_id, synced, body, source, updated_at)\n         VALUES (?, 1, ?, 'sidecar', ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2169a17a442f5c7eabbde5804ebdc734356fbcad26bb16de703320a1f13ef41c"
+}

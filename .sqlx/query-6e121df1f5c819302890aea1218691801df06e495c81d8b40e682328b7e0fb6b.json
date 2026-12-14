@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT DISTINCT al.id AS \"id!: Id\", al.title AS \"title!: String\",\n                  al.sort_title AS \"sort_title!: String\", al.artist_id AS \"artist_id!: Id\",\n                  al.year AS \"year: i64\", al.release_type AS \"release_type: String\",\n                  al.mbid AS \"mbid: String\", al.artwork_id AS \"artwork_id: Id\",\n                  al.created_at AS \"created_at!: i64\", al.updated_at AS \"updated_at!: i64\"\n           FROM albums al\n           JOIN tracks t ON t.album_id = al.id\n           JOIN track_artists ta ON ta.track_id = t.id\n           WHERE ta.artist_id = ? AND al.artist_id != ?\n           ORDER BY al.sort_title, al.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "sort_title!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist_id!: Id",
+        "ordinal": 3,
+        "type_info": "Blob"
+      },
+      {
+        "name": "year: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "release_type: String",
+        "ordinal": 5,
+        "type_info": "Text"
+      },
+      {
+        "name": "mbid: String",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "artwork_id: Id",
+        "ordinal": 7,
+        "type_info": "Blob"
+      },
+      {
+        "name": "created_at!: i64",
+        "ordinal": 8,
+        "type_info": "Integer"
+      },
+      {
+        "name": "updated_at!: i64",
+        "ordinal": 9,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "6e121df1f5c819302890aea1218691801df06e495c81d8b40e682328b7e0fb6b"
+}

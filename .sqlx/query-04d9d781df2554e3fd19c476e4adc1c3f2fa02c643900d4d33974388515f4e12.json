@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM search_fts WHERE kind = ? AND entity_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "04d9d781df2554e3fd19c476e4adc1c3f2fa02c643900d4d33974388515f4e12"
+}

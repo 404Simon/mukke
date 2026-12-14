@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT synced AS \"synced!: i64\", body AS \"body!: String\",\n                  source AS \"source!: String\"\n           FROM lyrics WHERE track_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "synced!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "body!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "source!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "cebf7e0ba37a4082562a85ece3d3f0f504d21faf1303599377c01a9ab2f1aa75"
+}
