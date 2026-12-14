@@ -6,6 +6,8 @@ export type Album = components["schemas"]["Album"];
 export type Artist = components["schemas"]["Artist"];
 export type AlbumDetail = components["schemas"]["AlbumDetail"];
 export type ReplayGain = components["schemas"]["ReplayGain"];
+
+export type ReplayGainMode = "track" | "album" | "auto" | "off";
 export type MeResponse = components["schemas"]["MeResponse"];
 export type PlayReport = components["schemas"]["PlayReport"];
 
@@ -64,6 +66,9 @@ export interface PlayerController {
   setShuffle(on: boolean): void;
   setRepeat(mode: "off" | "all" | "one"): void;
   setEternal(on: boolean): void;
+  setReplayGain(mode: ReplayGainMode): void;
+  setCrossfade(seconds: number): void;
+  setEternalOptions(options: EternalOptions): void;
 }
 
 export interface EternalOptions {

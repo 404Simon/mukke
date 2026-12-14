@@ -1,7 +1,9 @@
 import { LocalController } from "./local-controller";
+import { applyAudioPreferences } from "./preferences";
 import type { PlayerController } from "./types";
 
 let active: PlayerController = new LocalController();
+applyAudioPreferences(active);
 
 export const player: PlayerController = {
   getState: () => active.getState(),
@@ -22,8 +24,12 @@ export const player: PlayerController = {
   setShuffle: (on) => active.setShuffle(on),
   setRepeat: (mode) => active.setRepeat(mode),
   setEternal: (on) => active.setEternal(on),
+  setReplayGain: (mode) => active.setReplayGain(mode),
+  setCrossfade: (seconds) => active.setCrossfade(seconds),
+  setEternalOptions: (options) => active.setEternalOptions(options),
 };
 
 export function setController(controller: PlayerController): void {
   active = controller;
+  applyAudioPreferences(active);
 }

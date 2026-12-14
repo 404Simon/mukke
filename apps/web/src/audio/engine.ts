@@ -15,6 +15,7 @@ import type {
   PlayerController,
   PlayerState,
   QueueItem,
+  ReplayGainMode,
   RepeatMode,
   Track,
 } from "./types";
@@ -99,9 +100,10 @@ export class Engine implements PlayerController {
   private readonly api: AudioApi;
   private readonly listeners = new Set<(state: PlayerState) => void>();
   private readonly mediaSession: MediaSessionController;
-  private readonly eternalOptions: EternalOptions;
+  private eternalOptions: EternalOptions;
   private readonly reportPlaysEnabled: boolean;
   private active: boolean;
+  private replayGainMode: ReplayGainMode = "auto";
   private crossfadeSeconds: number;
   private state: PlayerState;
 
@@ -189,6 +191,24 @@ export class Engine implements PlayerController {
     this.crossfadeSeconds = clamp(Number.isFinite(seconds) ? seconds : 0, 0, 12);
     this.invalidateNextPlan();
     if (this.current && this.state.playing) this.updatePrefetch();
+  }
+
+  setReplayGain(mode: ReplayGainMode): void {
+    if (this.replayGainMode === mode) return;
+    this.replayGainMode = mode;
+    this.applyAlbumMode(this.albumMode ?? false);
+  }
+
+  setEternalOptions(options: EternalOptions): void {
+    const changed =
+      options.threshold !== this.eternalOptions.threshold ||
+      options.islandThresholdSeconds !== this.eternalOptions.islandThresholdSeconds;
+    if (!changed) return;
+    this.eternalOptions = { ...options };
+    if (this.state.eternal.enabled && this.current !== undefined) {
+      this.setEternal(false);
+      this.setEternal(true);
+    }
   }
 
   setQueue(items: QueueItem[], index: number, contextLabel: string | null, start = false): void {
@@ -720,7 +740,7 @@ export class Engine implements PlayerController {
   private createChain(track: Track, albumMode: boolean): TrackChain {
     const context = this.ensureContext();
     const trackGain = context.createGain();
-    trackGain.gain.value = replayGainFactor(track.replayGain, albumMode);
+    trackGain.gain.value = replayGainFactor(track.replayGain, albumMode, this.replayGainMode);
     const crossfadeGain = context.createGain();
     crossfadeGain.gain.value = 1;
     trackGain.connect(crossfadeGain).connect(this.volumeNode ?? context.destination);
@@ -1445,7 +1465,7 @@ export class Engine implements PlayerController {
     if (this.current !== undefined) chains.push(this.current);
     if (this.nextScheduled !== undefined) chains.push(this.nextScheduled.chain);
     for (const chain of chains) {
-      const factor = replayGainFactor(chain.track.replayGain, albumMode);
+      const factor = replayGainFactor(chain.track.replayGain, albumMode, this.replayGainMode);
       if (this.context !== undefined) {
         chain.trackGain.gain.setTargetAtTime(factor, this.context.currentTime, 0.02);
       } else {
