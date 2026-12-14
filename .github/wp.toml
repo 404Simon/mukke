@@ -76,3 +76,7 @@ check = ["pnpm -C apps/web vitest run src/features/settings src/features/admin",
 [wp.I1]
 owns = ["apps/web/e2e/**", "scripts/bench/**"]
 check = ["pnpm -C apps/web playwright test"]
+
+[wp.P1]
+owns = ["apps/web/src/data/**", "apps/web/src/shell/**", "apps/web/src/main.tsx", "apps/web/src/routes/__root.tsx", "apps/web/src/routes/_app.tsx", "apps/web/e2e/perf*", "plan/wp/P1-warm-start.md"]
+check = ["pnpm -C apps/web vitest run src/data src/shell", "pnpm -C apps/web playwright test e2e/perf e2e/shell"]

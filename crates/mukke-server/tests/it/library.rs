@@ -235,7 +235,7 @@ async fn move_keeps_track_id_and_delete_records_tombstone() {
 }
 
 #[tokio::test]
-async fn rescanning_two_thousand_unchanged_files_is_fast() {
+async fn budget_rescan_two_thousand_unchanged_files() {
     let app = TestApp::spawn().await;
     let (client, _) = admin(&app).await;
     wait_scan(&client, &app).await;

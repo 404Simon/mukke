@@ -1093,7 +1093,7 @@ async fn plays_history_paging_and_stats() {
 }
 
 #[tokio::test]
-async fn adding_500_tracks_takes_under_50_ms() {
+async fn budget_adding_500_tracks() {
     let app = TestApp::spawn().await;
     let (_user, token) = app.create_user(UserRole::User).await;
     let seeded = seed(&app).await;
