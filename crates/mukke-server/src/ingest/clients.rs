@@ -771,6 +771,7 @@ pub(super) async fn run_cli(
     }
     let mut command = tokio::process::Command::new(program);
     command
+        .env_remove("LD_LIBRARY_PATH")
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
