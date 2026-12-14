@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+command="${1:-}"
+value="${2:-}"
+case "$command" in
+  songs)
+    if [[ "$value" == *fail* ]]; then
+      echo '[{"kind":"song","sourceId":"fail-once","title":"Fail Once","artists":["The Testers"],"album":"First Light","year":2024,"durationMs":2000,"trackCount":null,"thumbnailUrl":null}]'
+    else
+      echo '[{"kind":"song","sourceId":"fake-song","title":"Midnight","artists":["The Testers"],"album":"First Light","year":2024,"durationMs":2000,"trackCount":null,"thumbnailUrl":null}]'
+    fi
+    ;;
+  albums)
+    echo '[{"kind":"album","sourceId":"MPREb_fake","title":"Night Drive","artists":["The Testers"],"album":null,"year":2024,"durationMs":null,"trackCount":3,"thumbnailUrl":null}]'
+    ;;
+  album)
+    echo '{"kind":"album","sourceId":"MPREb_fake","title":"Night Drive","artists":["The Testers"],"year":2024,"thumbnailUrl":null,"tracks":[{"sourceId":"fake-song","title":"Midnight","artists":["The Testers"],"durationMs":2000,"trackNumber":1},{"sourceId":"fake-noon","title":"Starlight","artists":["The Testers"],"durationMs":2000,"trackNumber":2},{"sourceId":"fake-evening","title":"Afterglow","artists":["The Testers"],"durationMs":2000,"trackNumber":3}]}'
+    ;;
+  *)
+    echo '[]'
+    ;;
+esac

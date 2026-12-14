@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+echo '{"duration": 2, "fingerprint": "FAKEFINGERPRINT"}'

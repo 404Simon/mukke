@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+sleep 0.8
+echo "Analyzing 1 file"
+echo "  sample.opus: -3.21 dB"
