@@ -72,7 +72,7 @@ function modeButtonClass(active: boolean): string {
 
 export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   const createJob = useIngest((state) => state.createJob);
-  const focusNonce = useIngest((state) => state.focusSearchNonce);
+  const searchRequest = useIngest((state) => state.searchRequest);
   const [mode, setMode] = useState<Mode>("search");
   const [kind, setKind] = useState<IngestKind>("song");
   const [query, setQuery] = useState("");
@@ -97,13 +97,15 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   }, []);
 
   useEffect(() => {
-    if (focusNonce === 0) return;
+    if (searchRequest.nonce === 0) return;
     setMode("search");
+    if (searchRequest.kind !== undefined) setKind(searchRequest.kind);
+    if (searchRequest.query !== undefined) setQuery(searchRequest.query);
     const frame = requestAnimationFrame(() => {
       document.getElementById("ingest-search-input")?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusNonce]);
+  }, [searchRequest]);
 
   useEffect(() => {
     if (mode !== "search" || trimmedQuery.length === 0) {
