@@ -1,0 +1,340 @@
+import { expect, test, type Page } from "@playwright/test";
+import { E2E_PASSWORD, E2E_USERNAME } from "./support";
+
+interface SyncChange {
+  entity: string;
+  op: string;
+  id: string;
+  data?: { title?: string };
+}
+
+interface LibraryTrack {
+  id: string;
+  title: string;
+}
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => {
+    errors.push(String(error));
+  });
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    const url = message.location().url;
+    if (text.includes("401 (Unauthorized)") && url.endsWith("/api/v1/auth/me")) return;
+    if (
+      text.startsWith("WebSocket connection to") &&
+      text.includes("/api/v1/ws") &&
+      text.includes("Unexpected response code: 501")
+    ) {
+      return;
+    }
+    if (text.includes("404 (Not Found)") && url.includes("/api/v1/eternal/")) return;
+    errors.push(text);
+  });
+  return errors;
+}
+
+async function login(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  const sync = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/sync") && response.ok(),
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await sync;
+  await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+}
+
+async function loginPhone(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  const sync = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/sync") && response.ok(),
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await sync;
+  await expect(page.getByTestId("search-trigger")).toBeVisible();
+}
+
+function origin(): string {
+  return String(test.info().project.use.baseURL);
+}
+
+async function fetchLibrary(page: Page): Promise<LibraryTrack[]> {
+  const response = await page.request.get("/api/v1/sync?since=0&limit=5000");
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { changes: SyncChange[] };
+  return body.changes
+    .filter((change) => change.entity === "track" && change.op === "upsert")
+    .map((change) => ({ id: change.id, title: change.data?.title ?? "" }));
+}
+
+function orderedTracks(tracks: LibraryTrack[]): LibraryTrack[] {
+  const preferred = ["Night", "Morning", "Evening", "Noon", "Dawn", "Dusk"];
+  return preferred.flatMap((title) => {
+    const found = tracks.find((track) => track.title === title);
+    return found === undefined ? [] : [found];
+  });
+}
+
+async function createPlaylist(page: Page, name: string, trackIds: string[]): Promise<string> {
+  const created = await page.request.post("/api/v1/playlists", {
+    headers: { "X-Mukke": "1" },
+    data: { name, description: "E2E player mobile" },
+  });
+  expect(created.ok()).toBe(true);
+  const playlist = (await created.json()) as { id: string };
+  const added = await page.request.post(`/api/v1/playlists/${playlist.id}/items`, {
+    headers: { "X-Mukke": "1" },
+    data: { trackIds },
+  });
+  expect(added.ok()).toBe(true);
+  return playlist.id;
+}
+
+async function startNight(page: Page): Promise<void> {
+  const tracks = orderedTracks(await fetchLibrary(page));
+  expect(tracks.length).toBeGreaterThanOrEqual(4);
+  const playlistId = await createPlaylist(
+    page,
+    `Player mobile e2e ${Date.now()}`,
+    tracks.map((track) => track.id),
+  );
+  await page.goto(`/playlists/${playlistId}`);
+  const items = page.getByTestId("playlist-item");
+  await expect(items.first()).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Play Night" }).click();
+  await expect(page.getByTestId("player-title").first()).toHaveText("Night");
+}
+
+test("compact bar in a narrow container: tap opens, swipe left is next, swipe up opens, toggle stays", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  await login(page);
+  await startNight(page);
+
+  await page.evaluate(() => {
+    const footer = document.querySelector('[data-slot="player-bar"]') as HTMLElement | null;
+    if (footer !== null) footer.style.width = "400px";
+  });
+  const bar = page.getByTestId("player-bar-component");
+  await expect(bar).toHaveAttribute("data-compact", "true", { timeout: 15_000 });
+  await expect(page.getByTestId("player-progress-line")).toBeVisible();
+  await expect(page.getByTestId("player-title")).toHaveText("Night");
+
+  const box = await bar.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+
+  await page.mouse.click(box.x + 120, box.y + box.height - 12);
+  await expect(page).toHaveURL(/\/now-playing$/);
+  await page.getByTestId("now-playing-back").click();
+  await expect(page).toHaveURL(/\/playlists\//);
+
+  const boxAgain = await bar.boundingBox();
+  expect(boxAgain).not.toBeNull();
+  if (boxAgain === null) return;
+  await page.mouse.move(boxAgain.x + 200, boxAgain.y + boxAgain.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(boxAgain.x + 110, boxAgain.y + boxAgain.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByTestId("player-title")).toHaveText("Morning", { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/playlists\//);
+
+  const boxThird = await bar.boundingBox();
+  expect(boxThird).not.toBeNull();
+  if (boxThird === null) return;
+  await page.mouse.move(boxThird.x + 200, boxThird.y + boxThird.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(boxThird.x + 200, boxThird.y + boxThird.height / 2 - 70, { steps: 8 });
+  await page.mouse.up();
+  await expect(page).toHaveURL(/\/now-playing$/);
+  await page.getByTestId("now-playing-back").click();
+  await expect(page).toHaveURL(/\/playlists\//);
+
+  const toggle = page.getByTestId("player-toggle");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-label", "Play");
+  await expect(page).toHaveURL(/\/playlists\//);
+
+  expect(errors).toEqual([]);
+});
+
+test("phone full player: transport, seek, queue tabs, device picker, tap and touch reorder", async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    baseURL: origin(),
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await loginPhone(page);
+    await startNight(page);
+    await page.goto("/now-playing");
+    const nowPlaying = page.getByTestId("now-playing");
+    await expect(nowPlaying).toBeVisible();
+    await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
+
+    const toggle = nowPlaying.getByTestId("player-toggle");
+    await expect(toggle).toHaveAttribute("aria-label", "Pause");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-label", "Play");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-label", "Pause");
+
+    const seek = nowPlaying.getByTestId("player-seek");
+    const seekBox = await seek.boundingBox();
+    expect(seekBox).not.toBeNull();
+    if (seekBox === null) return;
+    const seekY = seekBox.y + seekBox.height / 2;
+    await page.mouse.move(seekBox.x + seekBox.width * 0.15, seekY);
+    await page.mouse.down();
+    await page.mouse.move(seekBox.x + seekBox.width * 0.6, seekY, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => Number(await seek.getAttribute("aria-valuenow")), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(1);
+
+    await nowPlaying.getByTestId("player-next").click();
+    await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Morning");
+
+    const picker = nowPlaying.getByTestId("connect-device-picker");
+    await expect(picker).toBeVisible({ timeout: 15_000 });
+    await picker.click();
+    await expect(page.getByTestId("connect-device-item").first()).toBeVisible({
+      timeout: 10_000,
+    });
+    await page.keyboard.press("Escape");
+
+    await nowPlaying.getByRole("button", { name: "Queue" }).click();
+    const queue = page.getByTestId("queue-panel");
+    await expect(queue).toBeVisible();
+    await expect(queue.getByTestId("queue-current")).toContainText("Morning");
+
+    await queue.getByTestId("queue-item").filter({ hasText: "Evening" }).first().click();
+    await expect(queue.getByTestId("queue-current")).toContainText("Evening", {
+      timeout: 15_000,
+    });
+
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("touch drag reorders the queue by the grip", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    baseURL: origin(),
+    viewport: { width: 1280, height: 800 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await login(page);
+    await startNight(page);
+    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    const panel = page.locator('[data-slot="right-panel"]');
+    await expect(panel).toBeVisible();
+    await panel.getByRole("button", { name: "Queue", exact: true }).click();
+    const queue = page.getByTestId("queue-panel");
+    await expect(queue).toBeVisible();
+    const titles = async () =>
+      queue
+        .getByTestId("queue-item")
+        .locator("p.font-medium")
+        .allTextContents();
+    await expect.poll(titles).toEqual(["Morning", "Evening", "Noon", "Dawn", "Dusk"]);
+
+    const items = queue.getByTestId("queue-item");
+    const gripBox = await items.first().getByTestId("queue-drag-handle").boundingBox();
+    const targetBox = await items.nth(1).boundingBox();
+    expect(gripBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (gripBox === null || targetBox === null) return;
+
+    const session = await context.newCDPSession(page);
+    const startX = gripBox.x + gripBox.width / 2;
+    const startY = gripBox.y + gripBox.height / 2;
+    const endX = targetBox.x + 80;
+    const endY = targetBox.y + targetBox.height - 4;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: startX, y: startY, id: 1 }],
+    });
+    for (let step = 1; step <= 10; step += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          {
+            x: startX + ((endX - startX) * step) / 10,
+            y: startY + ((endY - startY) * step) / 10,
+            id: 1,
+          },
+        ],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    await expect
+      .poll(titles, { timeout: 15_000 })
+      .toEqual(["Evening", "Morning", "Noon", "Dawn", "Dusk"]);
+
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("fold inner viewport: wide bar and side-by-side full player", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    baseURL: origin(),
+    viewport: { width: 840, height: 880 },
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await login(page);
+    const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
+    await expect(sidebarToggle).toBeVisible();
+    await sidebarToggle.click();
+    await startNight(page);
+
+    const bar = page.getByTestId("player-bar-component");
+    await expect(bar).toBeVisible();
+    await expect(page.getByTestId("player-seek")).toBeVisible();
+    await expect(page.getByTestId("player-shuffle")).toBeVisible();
+
+    await page.getByTestId("player-cover").first().click();
+    await expect(page).toHaveURL(/\/now-playing$/);
+    const nowPlaying = page.getByTestId("now-playing");
+    await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
+    await expect(nowPlaying.getByTestId("player-toggle")).toBeVisible();
+
+    const sections = nowPlaying.locator("section");
+    const coverBox = await sections.nth(0).boundingBox();
+    const panelBox = await sections.nth(2).boundingBox();
+    expect(coverBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    if (coverBox === null || panelBox === null) return;
+    expect(panelBox.x).toBeGreaterThan(coverBox.x + coverBox.width * 0.5);
+
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
