@@ -55,6 +55,7 @@ fn peak_text(value: f64) -> String {
 }
 
 fn open_primary_tag(path: &Path) -> anyhow::Result<Tag> {
+    crate::library::probe::allow_large_tags();
     let tagged = lofty::read_from_path(path)
         .map_err(|error| anyhow!("read tags {}: {error}", path.display()))?;
     let tag = tagged
@@ -212,6 +213,7 @@ fn set_gains_on_tag(tag: &mut Tag, gains: &GainValues) {
 }
 
 pub fn read_gains(path: &Path) -> GainValues {
+    crate::library::probe::allow_large_tags();
     let Ok(tagged) = lofty::read_from_path(path) else {
         return GainValues::default();
     };

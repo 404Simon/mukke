@@ -206,7 +206,14 @@ fn format_name(path: &Path, short_name: &str) -> String {
     }
 }
 
+pub(crate) fn allow_large_tags() {
+    lofty::config::apply_global_options(
+        lofty::config::GlobalOptions::new().allocation_limit(64 * 1024 * 1024),
+    );
+}
+
 pub fn probe(path: &Path) -> anyhow::Result<Probed> {
+    allow_large_tags();
     let source = File::open(path).with_context(|| format!("open {}", path.display()))?;
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|ext| ext.to_str()) {
