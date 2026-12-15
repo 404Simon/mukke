@@ -21,6 +21,8 @@ import type {
 } from "./types";
 
 const LONG_TRACK_MS = 15 * 60 * 1000;
+const COARSE_LONG_TRACK_MS = 10 * 60 * 1000;
+const BUFFER_BUDGET_BYTES = 192 * 1024 * 1024;
 const PREFETCH_WINDOW_MS = 30_000;
 const FAST_START_CROSSFADE_SECONDS = 0.03;
 const TICK_INTERVAL_MS = 50;
@@ -104,6 +106,10 @@ export class Engine implements PlayerController {
   private readonly reportPlaysEnabled: boolean;
   private active: boolean;
   private replayGainMode: ReplayGainMode = "auto";
+  private readonly coarsePointer =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse)").matches
+      : false;
   private crossfadeSeconds: number;
   private state: PlayerState;
 
@@ -180,6 +186,10 @@ export class Engine implements PlayerController {
 
   setActive(active: boolean): void {
     this.active = active;
+  }
+
+  private get decodeLimitMs(): number {
+    return this.coarsePointer ? COARSE_LONG_TRACK_MS : LONG_TRACK_MS;
   }
 
   decodedBytes(): number {
@@ -595,7 +605,7 @@ export class Engine implements PlayerController {
     this.pruneBuffers();
     const chain = this.current;
     if (chain === undefined) return;
-    if (chain.track.durationMs > LONG_TRACK_MS) {
+    if (chain.track.durationMs > this.decodeLimitMs) {
       this.patchEternal({ status: "unavailable", progress: undefined });
       return;
     }
@@ -806,22 +816,38 @@ export class Engine implements PlayerController {
   }
 
   private pruneBuffers(): void {
-    const allowed = new Set<Id>();
-    if (this.current?.buffer !== undefined) allowed.add(this.current.track.id);
-    if (this.nextScheduled?.chain.buffer !== undefined) allowed.add(this.nextScheduled.trackId);
-    for (const chain of this.retiring) {
-      if (chain.buffer !== undefined) allowed.add(chain.track.id);
-    }
+    const priority: Array<{ id: Id; buffer: AudioBuffer }> = [];
+    const seen = new Set<Id>();
+    const addChain = (chain: TrackChain | undefined): void => {
+      const buffer = chain?.buffer;
+      if (chain !== undefined && buffer !== undefined && !seen.has(chain.track.id)) {
+        seen.add(chain.track.id);
+        priority.push({ id: chain.track.id, buffer });
+      }
+    };
+    addChain(this.current);
+    addChain(this.nextScheduled?.chain);
+    for (const chain of this.retiring) addChain(chain);
     if (
       !this.state.eternal.enabled &&
       this.plannedNextIndex !== undefined &&
       this.plannedNextIndex !== null
     ) {
       const item = this.state.queue.items[this.plannedNextIndex];
-      if (item !== undefined && this.buffers.has(item.trackId)) allowed.add(item.trackId);
+      const buffer = item === undefined ? undefined : this.buffers.get(item.trackId);
+      if (item !== undefined && buffer !== undefined && !seen.has(item.trackId)) {
+        seen.add(item.trackId);
+        priority.push({ id: item.trackId, buffer });
+      }
     }
     for (const id of this.buffers.keys()) {
-      if (!allowed.has(id)) this.buffers.delete(id);
+      if (!seen.has(id)) this.buffers.delete(id);
+    }
+    for (const entry of priority) this.buffers.set(entry.id, entry.buffer);
+    for (let index = priority.length - 1; index >= 1; index--) {
+      if (this.decodedBytes() < BUFFER_BUDGET_BYTES) break;
+      const entry = priority[index];
+      if (entry !== undefined) this.buffers.delete(entry.id);
     }
   }
 
@@ -1022,7 +1048,7 @@ export class Engine implements PlayerController {
       this.updatePrefetch();
       return;
     }
-    if (track.durationMs > LONG_TRACK_MS) {
+    if (track.durationMs > this.decodeLimitMs) {
       this.startElement(chain, track, startPositionMs, gen);
       this.setMediaSessionPlayback();
       return;
@@ -1345,7 +1371,7 @@ export class Engine implements PlayerController {
         ) {
           return;
         }
-        if (track.durationMs > LONG_TRACK_MS) return;
+        if (track.durationMs > this.decodeLimitMs) return;
         const cached = this.getCachedBuffer(track.id);
         const buffer = cached ?? (await this.decodeTrack(track));
         if (
@@ -1600,7 +1626,7 @@ export class Engine implements PlayerController {
     this.cancelNextScheduled();
     this.releaseRetiring();
     this.pruneBuffers();
-    if (track.durationMs > LONG_TRACK_MS) {
+    if (track.durationMs > this.decodeLimitMs) {
       this.patchEternal({
         status: "unavailable",
         progress: undefined,

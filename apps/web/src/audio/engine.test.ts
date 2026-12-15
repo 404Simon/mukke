@@ -236,3 +236,60 @@ describe("decode only when needed", () => {
     expect(fetchAudio).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("buffer byte budget", () => {
+  interface FakeBufferLike {
+    length: number;
+    numberOfChannels: number;
+  }
+  interface BudgetInternals {
+    buffers: Map<string, FakeBufferLike>;
+    current?: { track: { id: string }; buffer?: FakeBufferLike };
+    nextScheduled?: { trackId: string; chain: { track: { id: string }; buffer?: FakeBufferLike } };
+    retiring: Set<{ track: { id: string }; buffer?: FakeBufferLike }>;
+    plannedNextIndex?: number | null;
+    state: import("./types").PlayerState;
+    pruneBuffers(): void;
+  }
+
+  function budgetInternals(engine: Engine): BudgetInternals {
+    return engine as unknown as BudgetInternals;
+  }
+
+  function bufferOf(mib: number): FakeBufferLike {
+    return { length: (mib * 1024 * 1024) / 4, numberOfChannels: 1 };
+  }
+
+  function setup(sizes: { cur: number; next: number; old: number; planned?: number }): BudgetInternals {
+    const { engine } = makeEngine(makeApi(new Map()));
+    const inner = budgetInternals(engine);
+    const entries: Array<[string, FakeBufferLike]> = [
+      ["cur", bufferOf(sizes.cur)],
+      ["next", bufferOf(sizes.next)],
+      ["old", bufferOf(sizes.old)],
+    ];
+    if (sizes.planned !== undefined) entries.push(["planned", bufferOf(sizes.planned)]);
+    inner.buffers = new Map(entries);
+    inner.current = { track: { id: "cur" }, buffer: entries[0]?.[1] };
+    inner.nextScheduled = { trackId: "next", chain: { track: { id: "next" }, buffer: entries[1]?.[1] } };
+    inner.retiring = new Set([{ track: { id: "old" }, buffer: entries[2]?.[1] }]);
+    inner.plannedNextIndex = sizes.planned === undefined ? null : 0;
+    inner.state = {
+      ...engine.getState(),
+      queue: { items: [{ id: "i1", trackId: "planned" }], index: 0, contextLabel: null },
+    };
+    return inner;
+  }
+
+  test("evicts planned and retiring buffers before the scheduled next, keeping current", () => {
+    const inner = setup({ cur: 80, next: 80, old: 80, planned: 80 });
+    inner.pruneBuffers();
+    expect([...inner.buffers.keys()].sort()).toEqual(["cur", "next"]);
+  });
+
+  test("evicts the scheduled next only when current alone exceeds the budget with it", () => {
+    const inner = setup({ cur: 100, next: 100, old: 100, planned: 100 });
+    inner.pruneBuffers();
+    expect([...inner.buffers.keys()]).toEqual(["cur"]);
+  });
+});

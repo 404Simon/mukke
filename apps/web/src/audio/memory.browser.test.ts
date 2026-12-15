@@ -4,7 +4,7 @@ import { LocalController } from "./local-controller";
 import type { AlbumDetail, Track } from "./types";
 
 const SAMPLE_RATE = 44_100;
-const TRACK_SECONDS = 300;
+const TRACK_SECONDS = 240;
 const FRAMES = SAMPLE_RATE * TRACK_SECONDS;
 const CHANNELS = 2;
 const SINGLE_BYTES = FRAMES * CHANNELS * 4;
@@ -141,6 +141,7 @@ test(
       api: makeApi(ids, audioUrl),
       context,
       reportPlays: false,
+      crossfadeSeconds: 3,
     });
     let maxHeld = 0;
     const sample = () => {
