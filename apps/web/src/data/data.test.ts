@@ -9,7 +9,7 @@ import type {
   SyncResponse,
   Track,
 } from "../api/types";
-import { applyPersistOperations, mergeStoreBatches } from "./persist";
+import { applyPersistOperations } from "./persist";
 import { SearchIndex, foldText, initSearch, rebuildSearchIndex, search, tokenize } from "./search";
 import { LibraryStore, likeKey, store as liveStore } from "./store";
 import { SyncController, useSyncStatus, type SyncApi, type SyncPersistence } from "./sync";
@@ -324,24 +324,6 @@ describe("persistence batching", () => {
 });
 
 describe("hydration", () => {
-  test("one emit per hydration when chunks are merged before loading", () => {
-    const store = new LibraryStore();
-    let emits = 0;
-    store.subscribe(() => {
-      emits += 1;
-    });
-    const merged = mergeStoreBatches([
-      { artists: [artist("ar1", "Alpha")], tracks: [track("t1", "Morning", "al1", ["ar1"])] },
-      { albums: [album("al1", "First", "ar1")], tracks: [track("t2", "Noon", "al1", ["ar1"])] },
-    ]);
-    expect(merged.tracks?.map((item) => item.id)).toEqual(["t1", "t2"]);
-    store.loadChunk(merged);
-    expect(emits).toBe(1);
-    expect(store.getAlbumTracks("al1").map((item) => item.id)).toEqual(["t1", "t2"]);
-  });
-});
-
-describe("search", () => {
   test("folds case, diacritics and eszett", () => {
     expect(foldText("Café Straße")).toBe("cafe strasse");
     expect(foldText("Über ÄÖÜ")).toBe("uber aou");

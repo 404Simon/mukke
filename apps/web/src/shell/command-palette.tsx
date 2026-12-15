@@ -24,7 +24,7 @@ import { Command, CommandInput } from "../ui/command";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { Kbd } from "../ui/kbd";
 import { cn } from "../ui/utils";
-import { afterOverlayClose, cssPx, useMediaQuery } from "./media";
+import { cssPx, useMediaQuery } from "./media";
 import { isTypingTarget, useRegistry } from "./registry";
 import { useShellUi } from "./ui-state";
 
@@ -69,7 +69,7 @@ export default function CommandPalette() {
     const result: PaletteRow[] = [];
     const navigate = (path: string) => {
       closePalette();
-      afterOverlayClose(() => router.history.push(path));
+      router.history.push(path);
     };
 
     const hits = query.trim().length === 0 ? [] : search(query, 20);
@@ -156,7 +156,7 @@ export default function CommandPalette() {
           shortcut: command.shortcut,
           run: () => {
             closePalette();
-            afterOverlayClose(() => void command.run());
+            void command.run();
           },
         });
       }
@@ -177,7 +177,7 @@ export default function CommandPalette() {
         icon: <Icon className="size-(--icon)" />,
         run: () => {
           closePalette();
-          afterOverlayClose(() => void command.run(trimmed));
+          void command.run(trimmed);
         },
       });
     }

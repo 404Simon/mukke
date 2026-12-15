@@ -358,9 +358,9 @@ test("keyboard list navigation and palette commands", async ({ page }) => {
   await page.keyboard.press("Control+k");
   const palette = page.getByLabel("Search library, playlists and commands");
   await palette.fill("Play selection next");
-  await expect(page.getByRole("option", { name: /Play selection next/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Play selection next/ })).toBeVisible();
   await palette.fill("Add selection to playlist");
-  await expect(page.getByRole("option", { name: /Add selection to playlist/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Add selection to playlist/ })).toBeVisible();
   await palette.fill("Go to albums");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/albums$/);
@@ -412,8 +412,8 @@ test("guests browse without like and playlist actions", async ({ page, request }
   await page.keyboard.press("Control+k");
   const palette = page.getByLabel("Search library, playlists and commands");
   await palette.fill("Add selection to playlist");
-  await expect(page.getByRole("option", { name: /Add selection to playlist/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /^Add selection to playlist/ })).toHaveCount(0);
   await palette.fill("Like or unlike selection");
-  await expect(page.getByRole("option", { name: /Like or unlike selection/ })).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /^Like or unlike selection/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

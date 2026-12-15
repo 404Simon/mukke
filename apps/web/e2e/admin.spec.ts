@@ -222,6 +222,8 @@ test("admin changes roles and deletes users", async ({ page }) => {
   await page.getByRole("option", { name: "User" }).click();
   await expect(row).toContainText("user");
 
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-slot="toast"]')).toHaveCount(0, { timeout: 15_000 });
   await row.getByRole("button", { name: `Delete ${username}` }).click();
   const confirm = page.locator('[data-slot="dialog-content"]');
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();

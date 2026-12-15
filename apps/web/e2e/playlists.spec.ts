@@ -399,7 +399,12 @@ test("history grouped by day, infinite scroll and stats tabs", async ({ page }) 
   await page.goto("/history");
   await expect(page.getByTestId("history-item").first()).toContainText(track!.title);
   await expect(page.getByTestId("history-day").first()).toHaveText("Today");
-  await expect(page.getByText("Yesterday")).toBeVisible();
+  const yesterday = page.getByText("Yesterday");
+  await page.getByTestId("history-item").first().hover();
+  for (let step = 0; step < 40 && !(await yesterday.isVisible()); step += 1) {
+    await page.mouse.wheel(0, 400);
+  }
+  await expect(yesterday).toBeVisible();
   expect(historyRequests.length).toBeGreaterThanOrEqual(1);
   await page.getByTestId("history-list").evaluate((element) => {
     element.scrollTop = element.scrollHeight;

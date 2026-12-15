@@ -179,6 +179,7 @@ export class Engine implements PlayerController {
         seekBy: (deltaMs) => this.seek(this.position().positionMs + deltaMs),
         next: () => this.next(),
         previous: () => this.previous(),
+        position: () => this.position(),
       },
       (id, size) => this.api.artworkUrl(id, size),
     );

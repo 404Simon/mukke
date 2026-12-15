@@ -13,12 +13,18 @@ import {
   SkipForward,
   X,
 } from "lucide-react";
+import { createElement, lazy, Suspense } from "react";
 import { player } from "../../audio";
 import type { Command, Extension, KeyBinding } from "../../shell/extension";
 import { useShellUi } from "../../shell/ui-state";
 import { openNowPlayingView } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
-import PlayerBar from "./PlayerBar";
+
+const PlayerBar = lazy(() => import("./PlayerBar"));
+
+function PlayerBarSlot() {
+  return createElement(Suspense, { fallback: null }, createElement(PlayerBar));
+}
 
 const NEXT_REPEAT = { off: "all", all: "one", one: "off" } as const;
 
@@ -198,7 +204,7 @@ const keybindings: KeyBinding[] = [
 ];
 
 const extension: Extension = {
-  playerBar: PlayerBar,
+  playerBar: PlayerBarSlot,
   rightPanel: [
     { name: "queue", title: "Queue", component: QueueTab },
     { name: "lyrics", title: "Lyrics", component: LyricsTab },

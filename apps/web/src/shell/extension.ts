@@ -15,7 +15,6 @@ interface ExtensionModule {
   commands?: Extension["commands"];
   keybindings?: Extension["keybindings"];
   playerBar?: Extension["playerBar"];
-  miniPlayer?: Extension["miniPlayer"];
   rightPanel?: Extension["rightPanel"];
   topbarRight?: Extension["topbarRight"];
   sidebar?: Extension["sidebar"];

@@ -24,20 +24,3 @@ export function cssPx(name: string, fallback: number): number {
   const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
   return Number.isFinite(value) ? value : fallback;
 }
-
-export function afterOverlayClose(run: () => void): void {
-  const state: unknown = window.history.state;
-  if (state === null || typeof state !== "object" || !("mukkeOverlay" in state)) {
-    run();
-    return;
-  }
-  let done = false;
-  const finish = (): void => {
-    if (done) return;
-    done = true;
-    window.removeEventListener("popstate", finish);
-    run();
-  };
-  window.addEventListener("popstate", finish);
-  window.setTimeout(finish, 300);
-}
