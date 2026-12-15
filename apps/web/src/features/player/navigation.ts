@@ -1,7 +1,10 @@
 import { flushSync } from "react-dom";
 
 export function transitionNavigate(update: () => void): void {
-  if (typeof document.startViewTransition === "function") {
+  const reducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof document.startViewTransition === "function" && !reducedMotion) {
     document.startViewTransition(() => {
       flushSync(update);
     });
