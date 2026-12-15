@@ -1,6 +1,7 @@
 import { Copy, KeyRound, Plus, RefreshCw, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
+import { cssPx, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -222,6 +223,8 @@ const STATUS_STYLES: Record<string, string> = {
 };
 
 export function GuestPinsPage() {
+  const belowSm = useMediaQuery("(width < 40rem)");
+  const rowHeight = belowSm ? cssPx("--row-h", 48) + 48 : 80;
   const [pins, setPins] = useState<GuestPin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -312,7 +315,7 @@ export function GuestPinsPage() {
         <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
           <VirtualList
             items={pins}
-            rowHeight={80}
+            rowHeight={rowHeight}
             getKey={(pin) => pin.id}
             renderItem={(pin) => {
               const status = pinStatus(pin, now);
@@ -322,9 +325,9 @@ export function GuestPinsPage() {
                   data-testid="guest-pin-row"
                   data-pin-id={pin.id}
                   data-pin-label={pin.label}
-                  className="flex h-20 items-center gap-3 border-b border-border/60 last:border-b-0"
+                  className="flex h-full flex-col justify-center gap-1 border-b border-border/60 py-1 last:border-b-0 sm:h-20 sm:flex-row sm:items-center sm:gap-3 sm:py-0"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 sm:flex-1">
                     <p className="flex items-center gap-2 truncate text-sm font-medium">
                       {pin.label}
                       <span
@@ -336,35 +339,37 @@ export function GuestPinsPage() {
                         {status}
                       </span>
                     </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">
                       Created {formatDateTime(pin.createdAt)} ·{" "}
                       {pin.expiresAt === undefined || pin.expiresAt === null
                         ? "Never expires"
                         : `Expires ${formatDateTime(pin.expiresAt)}`}
                     </p>
                   </div>
-                  <div
-                    data-testid="pin-active-devices"
-                    className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular sm:flex"
-                  >
-                    <Smartphone className="size-4" />
-                    {activeDevices === 1 ? "1 active device" : `${activeDevices} active devices`}
-                  </div>
-                  {status === "revoked" ? (
-                    <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
-                      Revoked
-                    </span>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="shrink-0"
-                      aria-label={`Revoke ${pin.label}`}
-                      onClick={() => setRevokeTarget(pin)}
+                  <div className="flex items-center gap-2 sm:contents">
+                    <div
+                      data-testid="pin-active-devices"
+                      className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular"
                     >
-                      Revoke
-                    </Button>
-                  )}
+                      <Smartphone className="size-4" />
+                      {activeDevices === 1 ? "1 active device" : `${activeDevices} active devices`}
+                    </div>
+                    {status === "revoked" ? (
+                      <span className="shrink-0 text-xs text-muted-foreground sm:w-20 sm:text-right">
+                        Revoked
+                      </span>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0"
+                        aria-label={`Revoke ${pin.label}`}
+                        onClick={() => setRevokeTarget(pin)}
+                      >
+                        Revoke
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             }}
