@@ -830,15 +830,19 @@ async fn download_stage(
     Ok(())
 }
 
-fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_album: bool) {
-    let source_album = item.tags.album.clone();
-    let album_matches = match (source_album.as_deref(), matched.album.as_deref()) {
+fn album_matches(source: Option<&str>, matched: Option<&str>) -> bool {
+    match (source, matched) {
         (Some(left), Some(right)) => {
             matching::normalize_name(left) == matching::normalize_name(right)
         }
         (None, _) => true,
         (Some(_), None) => false,
-    };
+    }
+}
+
+fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_album: bool) {
+    let source_album = item.tags.album.clone();
+    let album_matches = album_matches(source_album.as_deref(), matched.album.as_deref());
     item.tags.recording_mbid = Some(matched.recording_mbid.clone());
     if !matched.title.trim().is_empty() {
         item.tags.title.clone_from(&matched.title);
@@ -849,12 +853,6 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
     item.tags.artist_mbid.clone_from(&matched.artist_mbid);
     item.tags.duration_ms = matched.duration_ms.or(item.tags.duration_ms);
     if preserve_album {
-        if matched.release_mbid.is_some() && album_matches {
-            item.tags.release_mbid.clone_from(&matched.release_mbid);
-            if let Some(release_type) = matched.release_type.clone() {
-                item.tags.release_type = Some(release_type);
-            }
-        }
         if item.tags.album_artist.is_none() {
             item.tags.album_artist = item.tags.artists.first().cloned();
         }
@@ -901,6 +899,38 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
     }
 }
 
+fn album_release(
+    items: &[WorkItem],
+    found: &[Option<musicbrainz::MatchData>],
+) -> Option<(String, Option<String>)> {
+    let releases: Vec<&musicbrainz::MatchData> = items
+        .iter()
+        .zip(found)
+        .filter_map(|(item, matched)| {
+            let matched = matched.as_ref()?;
+            matched.release_mbid.as_ref()?;
+            album_matches(item.tags.album.as_deref(), matched.album.as_deref()).then_some(matched)
+        })
+        .collect();
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for matched in &releases {
+        let Some(mbid) = matched.release_mbid.as_deref() else {
+            continue;
+        };
+        if let Some((_, count)) = counts.iter_mut().find(|(id, _)| *id == mbid) {
+            *count += 1;
+        } else {
+            counts.push((mbid, 1));
+        }
+    }
+    let (mbid, _) = counts.into_iter().max_by_key(|(_, count)| *count)?;
+    let release_type = releases
+        .iter()
+        .find(|matched| matched.release_mbid.as_deref() == Some(mbid))
+        .and_then(|matched| matched.release_type.clone());
+    Some((mbid.to_owned(), release_type))
+}
+
 async fn match_stage(
     state: &AppState,
     runtime: &IngestRuntime,
@@ -923,9 +953,11 @@ async fn match_stage(
         }
     );
     let total = items.len().max(1);
+    let mut found: Vec<Option<musicbrainz::MatchData>> = Vec::with_capacity(items.len());
     for (index, item) in items.iter_mut().enumerate() {
         check_cancel(cancel)?;
         if item.skip_match {
+            found.push(None);
             progress
                 .stage(IngestStage::Match, ratio(index + 1, total))
                 .await;
@@ -941,19 +973,40 @@ async fn match_stage(
             duration_ms: item.tags.duration_ms,
         };
         let result = runtime.clients.musicbrainz.as_ref();
-        match musicbrainz::find_match(result, &lookup, cancel).await {
-            Ok(Some(matched)) => apply_match(item, &matched, preserve_album),
-            Ok(None) => {}
+        let matched = match musicbrainz::find_match(result, &lookup, cancel).await {
+            Ok(matched) => matched,
             Err(error) => {
                 if cancel.is_cancelled() {
                     return Err(JobError::Cancelled);
                 }
                 tracing::warn!(%error, "musicbrainz match failed");
+                None
             }
+        };
+        if preserve_album {
+            found.push(matched);
+        } else if let Some(matched) = matched {
+            apply_match(item, &matched, false);
         }
         progress
             .stage(IngestStage::Match, ratio(index + 1, total))
             .await;
+    }
+    if preserve_album {
+        let release = album_release(items, &found);
+        for (item, matched) in items.iter_mut().zip(found) {
+            if let Some(matched) = matched.as_ref() {
+                apply_match(item, matched, true);
+            }
+            if let Some((mbid, release_type)) = &release {
+                item.tags.release_mbid = Some(mbid.clone());
+                if release_type.is_some() {
+                    item.tags.release_type.clone_from(release_type);
+                }
+            } else {
+                item.tags.release_mbid = None;
+            }
+        }
     }
     Ok(())
 }
