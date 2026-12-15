@@ -53,7 +53,20 @@
   --glass-blur: 12px;
   --glass-saturation: 1.4;
   --resizable-width: 256px;
+  --control-h: 32px;
+  --row-h: 48px;
+  --hit: 32px;
+  --icon: 16px;
   color-scheme: light;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --control-h: 40px;
+    --row-h: 56px;
+    --hit: 44px;
+    --icon: 18px;
+  }
 }
 
 .dark {

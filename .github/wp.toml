@@ -80,3 +80,35 @@ check = ["pnpm -C apps/web playwright test"]
 [wp.P1]
 owns = ["apps/web/src/data/**", "apps/web/src/shell/**", "apps/web/src/main.tsx", "apps/web/src/routes/__root.tsx", "apps/web/src/routes/_app.tsx", "apps/web/e2e/perf*", "plan/wp/P1-warm-start.md"]
 check = ["pnpm -C apps/web vitest run src/data src/shell", "pnpm -C apps/web playwright test e2e/perf e2e/shell"]
+
+[wp.M0]
+owns = [".github/wp.toml", "apps/web/src/index.css", "apps/web/src/shell/media.ts"]
+check = ["pnpm -C apps/web typecheck"]
+
+[wp.M1]
+owns = ["apps/web/src/index.css", "apps/web/src/ui/**", "apps/web/e2e/a11y*", "apps/web/e2e/mobile-ui*"]
+check = ["pnpm -C apps/web vitest run src/ui", "MUKKE_API_PORT=4811 MUKKE_WEB_PORT=5211 pnpm -C apps/web playwright test e2e/a11y e2e/mobile-ui"]
+
+[wp.M2]
+owns = ["apps/web/index.html", "apps/web/public/**", "apps/web/src/main.tsx", "apps/web/src/routes/**", "apps/web/src/shell/**", "apps/web/e2e/shell*"]
+check = ["pnpm -C apps/web vitest run src/shell", "MUKKE_API_PORT=4821 MUKKE_WEB_PORT=5221 pnpm -C apps/web playwright test e2e/shell"]
+
+[wp.M3]
+owns = ["apps/web/src/features/player/**", "apps/web/src/features/connect/extension.ts", "apps/web/src/features/connect/DevicePicker.tsx", "apps/web/src/audio/media-session.ts", "apps/web/e2e/player*", "apps/web/e2e/connect*"]
+check = ["pnpm -C apps/web vitest run src/features/player src/features/connect", "MUKKE_API_PORT=4831 MUKKE_WEB_PORT=5231 pnpm -C apps/web playwright test e2e/player e2e/connect"]
+
+[wp.M4]
+owns = ["apps/web/src/audio/**", "apps/web/src/features/connect/session-controller.ts"]
+check = ["pnpm -C apps/web vitest run src/audio src/features/connect"]
+
+[wp.M5]
+owns = ["apps/web/src/features/library/**", "apps/web/src/features/playlists/**", "apps/web/e2e/library*", "apps/web/e2e/playlists*"]
+check = ["pnpm -C apps/web vitest run src/features/library src/features/playlists", "MUKKE_API_PORT=4851 MUKKE_WEB_PORT=5251 pnpm -C apps/web playwright test e2e/library e2e/playlists"]
+
+[wp.M6]
+owns = ["apps/web/src/data/**", "apps/web/src/api/client.ts", "apps/web/src/features/library/hooks.ts"]
+check = ["pnpm -C apps/web vitest run src/data"]
+
+[wp.M7]
+owns = ["apps/web/src/features/admin/**", "apps/web/src/features/settings/**", "apps/web/src/features/ingest/**", "apps/web/src/shell/auth-pages.tsx", "apps/web/src/shell/dev-ui.tsx", "apps/web/e2e/admin*", "apps/web/e2e/ingest*"]
+check = ["pnpm -C apps/web vitest run src/features/settings src/features/admin src/features/ingest", "MUKKE_API_PORT=4871 MUKKE_WEB_PORT=5271 pnpm -C apps/web playwright test e2e/admin e2e/ingest"]

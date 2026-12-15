@@ -4,7 +4,7 @@ The web app takes its look and its techniques from T3 Code (github.com/pingdotgg
 
 ## Visual language
 
-- **Density.** The UI is compact, like a desktop app. Controls are 32 px high on fine pointers (`h-8`) and 36 px on coarse pointers. Touch devices get a 44 px hit area through an `::after` element (`pointer-coarse:after:min-h-11`). Body text is 14 px on desktop (`sm:text-sm`) and 16 px on phones.
+- **Density.** The UI is compact, like a desktop app. Sizes come from tokens on `:root` in `index.css`: `--control-h` (32 px, 40 px on coarse pointers), `--row-h` (48 px, 56 px), `--hit` (minimum hit area, 32 px, 44 px) and `--icon` (16 px, 18 px). Only `index.css` switches them under `@media (pointer: coarse)`. Body and input text is 16 px below `sm`, 14 px above.
 - **Color.** Neutral zinc grays and one accent color in oklch. All colors are semantic CSS variables (`--background`, `--foreground`, `--card`, `--muted`, `--muted-foreground`, `--accent`, `--primary`, `--border`, `--ring`, `--sidebar`), mapped into Tailwind v4 with `@theme inline`. Dark mode uses a `.dark` class on `<html>` and follows the system unless the user picks a mode. Album art is the main source of color, so the chrome stays gray.
 - **Geometry.** Semantic tokens on `:root` keep controls consistent: `--radius: 0.5rem`, `--control-radius`, `--sidebar-content-inset`, `--topbar-height: 52px`, `--player-height`. Radius steps derive from `--radius` (`--radius-sm` is `--radius` minus 4 px).
 - **Type.** System UI font first, then Inter Variable (`@fontsource-variable/inter`): `-apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif`. Times and counters use `tabular-nums`.
@@ -25,10 +25,26 @@ The web app takes its look and its techniques from T3 Code (github.com/pingdotgg
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-- The sidebar can be resized and collapsed. Resizing writes one CSS variable, `--resizable-width`, which is registered with `@property` and `inherits: false`. Only the elements that need the width read it, so dragging the edge does not recalculate styles for the whole page.
-- The right panel shows the queue, lyrics or the eternal beat map. It becomes a sheet on narrow screens.
-- On phones the sidebar becomes a drawer, and the player bar becomes a mini player above a bottom tab bar.
+- Three layout modes from `useLayoutMode()` in `shell/media.ts`: `phone` below 48rem, `rail` from 48rem to 64rem (small tablets, the unfolded Pixel Fold), `full` from 64rem. The shell mounts only what the mode shows; nothing is hidden with CSS while mounted.
+- `full`: the resizable, collapsible sidebar. Resizing writes one CSS variable, `--resizable-width`, which is registered with `@property` and `inherits: false`.
+- `rail`: a 64 px icon rail with labels; the menu button opens the full sidebar as a drawer.
+- `phone`: a bottom tab bar with the first four nav items and "More", which opens the drawer. The tab bar hides in short landscape (`max-height: 30rem`), and the topbar then shows the menu button.
+- The right panel (queue, lyrics, eternal) docks from `rail` up. On phones the same tabs live inside the full player.
+- One player bar at every width. It switches to a compact layout by its own width, not the screen's.
+- The full player at `/now-playing` has its own transport and seek bar at every width, so the player bar hides there. On phones it is full screen, without topbar and tab bar. In tabletop posture (`vertical-viewport-segments: 2`) the cover sits above the hinge and the controls below.
 - Opening the full player animates the cover from the player bar with the View Transitions API (`view-transition-name` on the cover).
+
+## One app for every screen
+
+- One component per job. A separate phone and desktop version is allowed only where the plan names it (the nav forms above, the compact player bar).
+- Components adapt to their own size with container queries (`@container`) where they live in panels or bars, and to the layout mode where the shell decides.
+- No `pointer-coarse:` classes outside `index.css`. Sizes use the tokens.
+- One interaction model for mouse, touch and keyboard, built on pointer events. Hover styles only under `@media (hover: hover)`, which is Tailwind's default for `hover:`.
+- Every gesture (swipe, long-press, drag) also has a visible button.
+- A click or tap on a track row plays it. Ctrl or Cmd click toggles selection, Shift click selects a range, the row checkbox toggles too.
+- Overlays (dialog, sheet, drawer, palette) close on the browser or Android Back button.
+- Heights use `dvh`. Bars at screen edges pad with `env(safe-area-inset-*)`; the viewport sets `viewport-fit=cover` and `interactive-widget=resizes-content`.
+- Large surfaces (dialogs, sheets) have no backdrop blur; small floating surfaces (menus, popovers, toasts) keep the glass effect.
 
 ## Components
 
