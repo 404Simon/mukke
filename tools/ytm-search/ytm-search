@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 import json
+import re
 import sys
 from typing import Any
 
 from ytmusicapi import YTMusic
 
 MAX_DURATION_SECONDS = 10 * 60
+HIGH_RES_THUMBNAIL = "w1440-h1440-l90-rj"
 
 
 def parse_number(value: Any) -> float | None:
@@ -45,12 +47,20 @@ def artist_names(entry: dict[str, Any]) -> list[str]:
     return names
 
 
+def upgrade_thumbnail(url: str) -> str:
+    base, sep, params = url.rpartition("=")
+    if sep and re.fullmatch(r"w\d+-h\d+(?:-[^/]*)?", params):
+        return f"{base}={HIGH_RES_THUMBNAIL}"
+    return url
+
+
 def thumbnail_url(entry: dict[str, Any]) -> str | None:
-    thumbnails = entry.get("thumbnails")
-    if isinstance(thumbnails, list) and thumbnails:
-        last = thumbnails[-1]
-        if isinstance(last, dict) and isinstance(last.get("url"), str):
-            return last["url"]
+    for key in ("thumbnails", "thumbnail"):
+        thumbnails = entry.get(key)
+        if isinstance(thumbnails, list) and thumbnails:
+            last = thumbnails[-1]
+            if isinstance(last, dict) and isinstance(last.get("url"), str):
+                return upgrade_thumbnail(last["url"])
     return None
 
 
@@ -158,7 +168,11 @@ def song_details(video_id: str) -> dict[str, Any]:
     track = next((t for t in tracks if t.get("videoId") == video_id), None)
     if track is None:
         raise SystemExit(f"song not found: {video_id}")
-    return {"title": str(track.get("title") or ""), "artists": artist_names(track)}
+    return {
+        "title": str(track.get("title") or ""),
+        "artists": artist_names(track),
+        "thumbnailUrl": thumbnail_url(track),
+    }
 
 
 def main() -> None:

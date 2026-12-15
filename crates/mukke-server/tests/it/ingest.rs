@@ -1052,6 +1052,145 @@ fi
 "#
 }
 
+fn resumable_album_script() -> String {
+    let album = json!({
+        "kind": "album",
+        "sourceId": "MPREb_fake",
+        "title": "First Light",
+        "artists": ["The Testers"],
+        "year": 2024,
+        "thumbnailUrl": null,
+        "tracks": [
+            {"sourceId": "song-1", "title": "Track 1", "artists": ["The Testers"], "durationMs": 2000, "trackNumber": 1},
+            {"sourceId": "song-2", "title": "Track 2", "artists": ["The Testers"], "durationMs": 2000, "trackNumber": 2}
+        ]
+    });
+    format!(
+        "#!/usr/bin/env bash\nset -euo pipefail\nif [ \"${{1:-}}\" = \"album\" ]; then\n  echo '{album}'\nelse\n  echo '[]'\nfi\n"
+    )
+}
+
+fn resumable_ytdlp_script() -> &'static str {
+    r#"#!/usr/bin/env bash
+set -euo pipefail
+dir="$(dirname "$0")"
+out=""
+dump=0
+update=0
+for arg in "$@"; do last="$arg"; done
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    -J|--dump-json) dump=1; shift ;;
+    -U) update=1; shift ;;
+    *) shift ;;
+  esac
+done
+if [ "$dump" = "1" ]; then
+  echo '{"id":"fake-song","title":"Morning","duration":2,"artist":"The Testers","album":"First Light"}'
+  exit 0
+fi
+if [ "$update" = "1" ]; then
+  exit 0
+fi
+echo "$last" >> "$dir/download.log"
+if [[ "$last" == *"song-2"* ]] && [ -f "$dir/fail" ]; then
+  echo "network error" >&2
+  exit 1
+fi
+out="${out//%(ext)s/opus}"
+mkdir -p "$(dirname "$out")"
+cp "$dir/sample.opus" "$out"
+"#
+}
+
+#[tokio::test]
+async fn interrupted_album_resumes_without_redownloading_finished_tracks() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("ytm-search", &resumable_album_script());
+    fake.write_script("yt-dlp", resumable_ytdlp_script());
+    std::fs::write(fake.path("fail"), "").expect("fail marker");
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Album,
+            source_id: "MPREb_fake".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let failed = wait_job(&client, &app, job.id, 30).await;
+    assert_eq!(failed.status, IngestStatus::Failed);
+    assert_eq!(failed.items.len(), 2);
+    assert_eq!(count_lines(&fake.path("download.log")), 4);
+    std::fs::remove_file(fake.path("fail")).expect("remove fail marker");
+    let response = client
+        .post(app.url(&format!("/api/v1/ingest/jobs/{}/retry", job.id)))
+        .json(&json!({"force": false}))
+        .send()
+        .await
+        .expect("retry");
+    assert_eq!(response.status(), StatusCode::OK);
+    let done = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(done.status, IngestStatus::Done, "{:?}", done.error);
+    let failed_ids: Vec<Id> = failed.items.iter().map(|item| item.id).collect();
+    let done_ids: Vec<Id> = done.items.iter().map(|item| item.id).collect();
+    assert_eq!(done_ids, failed_ids);
+    let log = std::fs::read_to_string(fake.path("download.log")).expect("download log");
+    let lines: Vec<&str> = log.lines().collect();
+    assert_eq!(lines.len(), 5, "{log}");
+    assert_eq!(
+        lines.iter().filter(|line| line.contains("song-1")).count(),
+        1
+    );
+    assert_eq!(
+        lines.iter().filter(|line| line.contains("song-2")).count(),
+        4
+    );
+    assert!(
+        done.items
+            .iter()
+            .all(|item| item.status != IngestStatus::Queued)
+    );
+}
+
+#[tokio::test]
+async fn downloaded_song_uses_youtube_music_cover() {
+    let fake = FakeEnv::start().await;
+    let thumbnail_url = format!("{}/release/fake", fake.fakes.cover_art);
+    fake.write_script(
+        "ytm-search",
+        &format!(
+            "#!/usr/bin/env bash\necho '{{\"title\":\"Morning\",\"artists\":[\"The Testers\"],\"thumbnailUrl\":\"{thumbnail_url}\"}}'\n"
+        ),
+    );
+    let mb_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"recordings": []})))
+        .mount(&mb_server)
+        .await;
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = mb_server.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(&client, &app, fake_song(), None, None).await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let covers: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM artwork WHERE width = 1 AND height = 1 AND mime = 'image/png'",
+    )
+    .fetch_one(&app.state.db.reader)
+    .await
+    .expect("artwork count");
+    assert_eq!(covers, 1);
+}
+
 #[tokio::test]
 async fn aac_download_keeps_m4a_format() {
     let fake = FakeEnv::start().await;

@@ -225,6 +225,15 @@ pub async fn replace_job_items(
     job_id: Id,
     titles: &[String],
 ) -> anyhow::Result<Vec<ItemRecord>> {
+    let existing = load_items(state, job_id).await?;
+    if existing.len() == titles.len()
+        && existing
+            .iter()
+            .zip(titles)
+            .all(|(row, title)| row.title == *title)
+    {
+        return Ok(existing);
+    }
     let mut writer = state.db.writer.lock().await;
     let mut tx = writer.begin().await?;
     sqlx::query!("DELETE FROM ingest_job_items WHERE job_id = ?", job_id)

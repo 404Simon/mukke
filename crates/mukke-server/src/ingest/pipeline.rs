@@ -383,20 +383,19 @@ async fn resolve(
                 let dump = map_result(runtime.clients.ytdlp.dump(&url, cancel).await, cancel)?;
                 let value: Value = serde_json::from_str(dump.trim())
                     .map_err(|error| JobError::Failed(format!("parse yt-dlp json: {error}")))?;
-                let (title, source_url, mut tags, thumbnail) =
+                let (title, source_url, mut tags, mut thumbnail) =
                     entry_to_item(&value, &url, None, 0, false);
-                // yt-dlp lists songwriters as artists; YouTube Music has the performers.
-                match runtime
-                    .clients
-                    .ytmusic
-                    .song_artists(source_id, cancel)
-                    .await
-                {
-                    Ok(artists) if !artists.is_empty() => {
-                        tags.album_artist = artists.first().cloned();
-                        tags.artists = artists;
+                // yt-dlp lists songwriters as artists; YouTube Music has the performers and square cover.
+                match runtime.clients.ytmusic.song(source_id, cancel).await {
+                    Ok(song) => {
+                        if !song.artists.is_empty() {
+                            tags.album_artist = song.artists.first().cloned();
+                            tags.artists = song.artists;
+                        }
+                        if song.thumbnail_url.is_some() {
+                            thumbnail = song.thumbnail_url;
+                        }
                     }
-                    Ok(_) => {}
                     Err(error) => {
                         check_cancel(cancel)?;
                         tracing::warn!(%error, "ytmusic song lookup failed");
@@ -622,7 +621,19 @@ fn find_downloaded_file(dir: &Path) -> Option<PathBuf> {
         .ok()?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_audio_extension(path))
+        .filter(|path| {
+            path.is_file()
+                && is_audio_extension(path)
+                && !path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name.contains(".tmp.")
+                            || Path::new(name)
+                                .extension()
+                                .is_some_and(|ext| ext.eq_ignore_ascii_case("part"))
+                    })
+        })
         .collect();
     files.sort();
     files.into_iter().next()
@@ -713,6 +724,7 @@ async fn normalize_downloaded(
         _ => "opus",
     };
     let output = item_dir.join(format!("audio.{target_ext}"));
+    let temp = item_dir.join(format!("audio.tmp.{target_ext}"));
     let args = vec![
         std::ffi::OsString::from("-y"),
         std::ffi::OsString::from("-i"),
@@ -720,12 +732,16 @@ async fn normalize_downloaded(
         std::ffi::OsString::from("-vn"),
         std::ffi::OsString::from("-c:a"),
         std::ffi::OsString::from("copy"),
-        output.as_os_str().to_owned(),
+        temp.as_os_str().to_owned(),
     ];
     let result = super::clients::run_cli(Path::new("ffmpeg"), &args, cancel).await;
     map_result(result, cancel)?;
-    if !output.exists() {
+    if !temp.exists() {
         return Err(JobError::Failed("ffmpeg produced no output".to_owned()));
+    }
+    std::fs::rename(&temp, &output).map_err(|error| JobError::Failed(error.to_string()))?;
+    if path != output {
+        let _ = std::fs::remove_file(path);
     }
     Ok(output)
 }
@@ -759,9 +775,6 @@ async fn download_stage(
             .await
             .map_err(JobError::from)?;
         let item_dir = work_dir.join(item.record.id.to_string());
-        if item_dir.exists() {
-            let _ = std::fs::remove_dir_all(&item_dir);
-        }
         std::fs::create_dir_all(&item_dir)
             .with_context(|| format!("create {}", item_dir.display()))
             .map_err(|error| {
@@ -771,27 +784,32 @@ async fn download_stage(
                     JobError::Failed(error.to_string())
                 }
             })?;
-        let template = item_dir
-            .join("audio.%(ext)s")
-            .to_string_lossy()
-            .into_owned();
-        match download_with_retries(runtime, &url, &template, cancel).await {
-            Ok(()) => {}
-            Err(JobError::Cancelled) => return Err(JobError::Cancelled),
-            Err(JobError::Failed(message)) => {
+        let downloaded = if let Some(existing) = find_downloaded_file(&item_dir) {
+            existing
+        } else {
+            let template = item_dir
+                .join("audio.%(ext)s")
+                .to_string_lossy()
+                .into_owned();
+            match download_with_retries(runtime, &url, &template, cancel).await {
+                Ok(()) => {}
+                Err(JobError::Cancelled) => return Err(JobError::Cancelled),
+                Err(JobError::Failed(message)) => {
+                    store::finish_item_failed(state, item.record.id, &message)
+                        .await
+                        .ok();
+                    return Err(JobError::Failed(message));
+                }
+                Err(error) => return Err(error),
+            }
+            let Some(downloaded) = find_downloaded_file(&item_dir) else {
+                let message = "yt-dlp downloaded no audio file".to_owned();
                 store::finish_item_failed(state, item.record.id, &message)
                     .await
                     .ok();
                 return Err(JobError::Failed(message));
-            }
-            Err(error) => return Err(error),
-        }
-        let Some(downloaded) = find_downloaded_file(&item_dir) else {
-            let message = "yt-dlp downloaded no audio file".to_owned();
-            store::finish_item_failed(state, item.record.id, &message)
-                .await
-                .ok();
-            return Err(JobError::Failed(message));
+            };
+            downloaded
         };
         let normalized = match normalize_downloaded(&downloaded, &item_dir, cancel).await {
             Ok(path) => path,
