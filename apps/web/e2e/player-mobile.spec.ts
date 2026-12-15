@@ -46,7 +46,7 @@ async function login(page: Page): Promise<void> {
   );
   await page.getByRole("button", { name: "Sign in" }).click();
   await sync;
-  await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+  await expect(page.locator('[data-slot="sidebar"], [data-slot="nav-rail"]')).toBeVisible();
 }
 
 async function loginPhone(page: Page): Promise<void> {
@@ -131,12 +131,16 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await startNight(page);
   await setRepeatOne(page);
 
-  await page.evaluate(() => {
-    const footer = document.querySelector('[data-slot="player-bar"]') as HTMLElement | null;
-    if (footer !== null) footer.style.width = "400px";
-  });
   const bar = page.getByTestId("player-bar-component");
-  await expect(bar).toHaveAttribute("data-compact", "true", { timeout: 15_000 });
+  const narrow = async (): Promise<void> => {
+    await expect(page.locator('[data-slot="player-bar"]')).toBeVisible();
+    await page.evaluate(() => {
+      const footer = document.querySelector('[data-slot="player-bar"]') as HTMLElement | null;
+      if (footer !== null) footer.style.width = "400px";
+    });
+    await expect(bar).toHaveAttribute("data-compact", "true", { timeout: 15_000 });
+  };
+  await narrow();
   await expect(page.getByTestId("player-progress-line")).toBeVisible();
   await expect(page.getByTestId("player-title")).toHaveText("Night");
 
@@ -148,7 +152,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
-  await page.waitForTimeout(400);
+  await narrow();
 
   const boxAgain = await bar.boundingBox();
   expect(boxAgain).not.toBeNull();
@@ -170,7 +174,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
-  await page.waitForTimeout(400);
+  await narrow();
 
   const toggle = page.getByTestId("player-toggle");
   await toggle.click();
@@ -335,9 +339,7 @@ test("fold inner viewport: wide bar and side-by-side full player", async ({ brow
   const errors = watchErrors(page);
   try {
     await login(page);
-    const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
-    await expect(sidebarToggle).toBeVisible();
-    await sidebarToggle.click();
+    await expect(page.locator('[data-slot="nav-rail"]')).toBeVisible();
     await startNight(page);
     await setRepeatOne(page);
 
