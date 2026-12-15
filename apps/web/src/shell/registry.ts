@@ -43,8 +43,6 @@ export interface Extension {
   commands?: Command[];
   keybindings?: KeyBinding[];
   playerBar?: ComponentType | ComponentType[];
-  // Ignored until M3 drops its MiniPlayer registration.
-  miniPlayer?: ComponentType | ComponentType[];
   rightPanel?: RightPanelTab | RightPanelTab[];
   topbarRight?: ComponentType | ComponentType[];
   sidebar?: ComponentType | ComponentType[];
