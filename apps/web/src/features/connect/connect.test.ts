@@ -17,9 +17,11 @@ class FakeTransport implements SessionTransport {
   sent: ClientFrame[] = [];
   offset = 0;
   deviceId = "self-device";
+  open = true;
   private handlers = new Map<string, Set<(frame: ServerFrame) => void>>();
 
   send(frame: ClientFrame): boolean {
+    if (!this.open) return false;
     this.sent.push(frame);
     return true;
   }
@@ -205,5 +207,24 @@ describe("mode changes", () => {
     transport.emit({ t: "session", session: session({ version: 10, repeat: "one", activeDeviceId: null }) });
     transport.emit({ t: "session", session: session({ version: 11, repeat: "off", activeDeviceId: null }) });
     expect(controller.getState().repeat).toBe("off");
+  });
+
+  test("a click before the socket opens is kept and sent on welcome", () => {
+    const transport = new FakeTransport();
+    transport.open = false;
+    const controller = makeController(transport);
+    controller.setRepeat("all");
+    controller.setRepeat("one");
+    expect(controller.getState().repeat).toBe("one");
+    transport.open = true;
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ repeat: "off", activeDeviceId: null }),
+      devices: [],
+      serverSeq: 0,
+    });
+    expect(controller.getState().repeat).toBe("one");
+    expect(transport.sent).toContainEqual({ t: "setMode", repeat: "one" });
   });
 });
