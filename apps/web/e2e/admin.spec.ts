@@ -293,7 +293,7 @@ test("phone viewport: login scrolls, keypad is tall, user row stacks, reset dial
   await row.getByRole("button", { name: `Reset password for ${username}` }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Show password" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Show characters" })).toBeVisible();
   const submit = dialog.getByRole("button", { name: "Reset password" });
   await expect(submit).toBeVisible();
   const submitBox = await submit.boundingBox();
