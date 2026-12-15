@@ -9,10 +9,17 @@ export interface MediaSessionActions {
   seekBy(deltaMs: number): void;
   next(): void;
   previous(): void;
+  // Fresh position for the 1s refresh; in eternal mode this is the scheduler position.
+  position?: () => { positionMs: number; durationMs: number };
 }
+
+const REFRESH_INTERVAL_MS = 1000;
 
 export class MediaSessionController {
   private readonly session: MediaSession | undefined;
+  private refreshTimer: number | undefined;
+  private lastPositionMs = 0;
+  private lastDurationMs = 0;
 
   constructor(
     private readonly actions: MediaSessionActions,
@@ -64,9 +71,24 @@ export class MediaSessionController {
   setPlayback(playing: boolean, positionMs: number, durationMs: number): void {
     if (this.session === undefined) return;
     this.session.playbackState = playing ? "playing" : "paused";
-    if (!(durationMs > 0)) return;
-    const duration = durationMs / 1000;
-    const position = Math.max(0, Math.min(positionMs / 1000, duration));
+    this.refreshPosition(positionMs, durationMs);
+    if (playing) this.startRefresh();
+    else this.stopRefresh();
+  }
+
+  refreshPosition(positionMs?: number, durationMs?: number): void {
+    if (this.session === undefined) return;
+    if (positionMs !== undefined && durationMs !== undefined) {
+      this.lastPositionMs = positionMs;
+      this.lastDurationMs = durationMs;
+    } else if (this.actions.position !== undefined) {
+      const current = this.actions.position();
+      this.lastPositionMs = current.positionMs;
+      this.lastDurationMs = current.durationMs;
+    }
+    if (!(this.lastDurationMs > 0)) return;
+    const duration = this.lastDurationMs / 1000;
+    const position = Math.max(0, Math.min(this.lastPositionMs / 1000, duration));
     try {
       this.session.setPositionState({ duration, playbackRate: 1, position });
     } catch {
@@ -75,9 +97,22 @@ export class MediaSessionController {
   }
 
   clear(): void {
+    this.stopRefresh();
     if (this.session === undefined) return;
     this.session.metadata = null;
     this.session.playbackState = "none";
+  }
+
+  private startRefresh(): void {
+    if (this.refreshTimer !== undefined || this.actions.position === undefined) return;
+    if (typeof window === "undefined") return;
+    this.refreshTimer = window.setInterval(() => this.refreshPosition(), REFRESH_INTERVAL_MS);
+  }
+
+  private stopRefresh(): void {
+    if (this.refreshTimer === undefined) return;
+    window.clearInterval(this.refreshTimer);
+    this.refreshTimer = undefined;
   }
 
   private setAction(action: MediaSessionAction, handler: MediaSessionActionHandler): void {
