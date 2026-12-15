@@ -4,7 +4,7 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "./utils";
 
 const buttonVariants = cva(
-  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] text-sm font-medium pointer-coarse:after:absolute pointer-coarse:after:inset-0 pointer-coarse:after:min-h-11 pointer-coarse:after:content-[''] disabled:pointer-events-none disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "relative inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-[var(--control-radius)] text-sm font-medium transition-[scale,background-color] duration-100 after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:size-full after:content-[''] active:enabled:scale-[0.97] disabled:pointer-events-none disabled:opacity-64 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:size-(--icon)",
   {
     variants: {
       variant: {
@@ -16,10 +16,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-8 px-3 pointer-coarse:h-9",
-        sm: "h-7 px-2.5 text-xs pointer-coarse:h-9",
-        lg: "h-9 px-4 pointer-coarse:h-10",
-        icon: "size-8 p-0 pointer-coarse:size-9",
+        default: "h-(--control-h) px-3",
+        sm: "h-[calc(var(--control-h)-4px)] px-2.5 text-xs",
+        lg: "h-[calc(var(--control-h)+4px)] px-4",
+        icon: "size-(--control-h) p-0",
       },
     },
     defaultVariants: {

@@ -12,7 +12,7 @@ export function Input({
       data-slot="input"
       type={type}
       className={cn(
-        "h-8 w-full min-w-0 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-9",
+        "h-(--control-h) w-full min-w-0 rounded-[var(--control-radius)] border border-border bg-background px-3 text-base text-foreground shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64 sm:text-sm",
         className,
       )}
       {...props}
