@@ -210,25 +210,25 @@ export function GuestPage() {
         </div>
         <div className="grid grid-cols-3 gap-2" aria-label="Numeric keypad">
           {KEYPAD_DIGITS.map((digit) => (
-            <Button key={digit} variant="outline" className="h-14 font-mono text-lg" onClick={() => pressDigit(digit)}>
+            <Button key={digit} variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit(digit)}>
               {digit}
             </Button>
           ))}
           <Button
             variant="ghost"
-            className="h-14 text-lg"
+            className="h-14! text-lg"
             aria-label="Clear PIN"
             disabled={pin.length === 0}
             onClick={() => updatePin("")}
           >
             <X className="size-4" />
           </Button>
-          <Button variant="outline" className="h-14 font-mono text-lg" onClick={() => pressDigit("0")}>
+          <Button variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit("0")}>
             0
           </Button>
           <Button
             variant="ghost"
-            className="h-14 text-lg"
+            className="h-14! text-lg"
             aria-label="Delete digit"
             disabled={pin.length === 0}
             onClick={backspace}
