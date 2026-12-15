@@ -168,6 +168,26 @@ describe("library store", () => {
     off();
   });
 
+  test("subscribeKinds fires only for its kinds and versions bump per kind", () => {
+    const store = seedStore();
+    let likesCalls = 0;
+    const off = store.subscribeKinds(["likes"], () => {
+      likesCalls += 1;
+    });
+    const tracksVersion = store.entityVersion("tracks");
+    const likesVersion = store.entityVersion("likes");
+    store.applyChanges([change("track", "upsert", "t1", track("t1", "Changed", "al1", ["ar1"]))]);
+    expect(likesCalls).toBe(0);
+    expect(store.entityVersion("tracks")).toBe(tracksVersion + 1);
+    expect(store.entityVersion("likes")).toBe(likesVersion);
+    store.applyChanges([change("like", "upsert", likeKey("track", "t3"), like("track", "t3", 40))]);
+    expect(likesCalls).toBe(1);
+    expect(store.entityVersion("likes")).toBe(likesVersion + 1);
+    off();
+    store.applyChanges([change("like", "delete", likeKey("track", "t3"))]);
+    expect(likesCalls).toBe(1);
+  });
+
   test("optimistic patch rolls back only until a sync change replaces it", () => {
     const store = seedStore();
     const rollbackRename = store.applyOptimistic({

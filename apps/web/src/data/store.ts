@@ -43,6 +43,17 @@ export interface Affected {
   likes: Set<string>;
 }
 
+export type AffectedKind = "artists" | "albums" | "tracks" | "playlists" | "playlistItems" | "likes";
+
+const AFFECTED_KINDS: readonly AffectedKind[] = [
+  "artists",
+  "albums",
+  "tracks",
+  "playlists",
+  "playlistItems",
+  "likes",
+];
+
 export type AlbumSort = "title" | "artist" | "year" | "added";
 export type ArtistSort = "name" | "tracks";
 
@@ -117,6 +128,15 @@ export class LibraryStore {
   private optimistic = new Map<string, OptimisticEntry>();
   private listeners = new Set<() => void>();
   private entityListeners = new Set<(affected: Affected) => void>();
+  private kindListeners = new Set<{ kinds: ReadonlySet<AffectedKind>; listener: () => void }>();
+  private kindVersions: Record<AffectedKind, number> = {
+    artists: 0,
+    albums: 0,
+    tracks: 0,
+    playlists: 0,
+    playlistItems: 0,
+    likes: 0,
+  };
   version = 0;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -133,10 +153,38 @@ export class LibraryStore {
     };
   }
 
+  subscribeKinds(kinds: readonly AffectedKind[], listener: () => void): () => void {
+    const entry = { kinds: new Set(kinds), listener };
+    this.kindListeners.add(entry);
+    return () => {
+      this.kindListeners.delete(entry);
+    };
+  }
+
+  entityVersion(...kinds: readonly AffectedKind[]): number {
+    let total = 0;
+    for (const kind of kinds) total += this.kindVersions[kind];
+    return total;
+  }
+
   private emit(affected: Affected) {
     this.version += 1;
+    for (const kind of AFFECTED_KINDS) {
+      if (affected.reset || affected[kind].size > 0) this.kindVersions[kind] += 1;
+    }
     for (const listener of Array.from(this.listeners)) listener();
     for (const listener of Array.from(this.entityListeners)) listener(affected);
+    for (const entry of Array.from(this.kindListeners)) {
+      if (affected.reset) entry.listener();
+      else {
+        for (const kind of entry.kinds) {
+          if (affected[kind].size > 0) {
+            entry.listener();
+            break;
+          }
+        }
+      }
+    }
   }
 
   private invalidateSorts() {
