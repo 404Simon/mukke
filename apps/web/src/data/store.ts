@@ -8,6 +8,7 @@ import type {
   PlaylistItem,
   Track,
 } from "../api/types";
+import { sortTracks, type SortDir, type TrackSort } from "./sort";
 
 export type EntityKind = "artist" | "album" | "track" | "playlist" | "playlistItem" | "like";
 export type EntityOp = "upsert" | "delete";
@@ -43,6 +44,17 @@ export interface Affected {
   likes: Set<string>;
 }
 
+export type AffectedKind = "artists" | "albums" | "tracks" | "playlists" | "playlistItems" | "likes";
+
+const AFFECTED_KINDS: readonly AffectedKind[] = [
+  "artists",
+  "albums",
+  "tracks",
+  "playlists",
+  "playlistItems",
+  "likes",
+];
+
 export type AlbumSort = "title" | "artist" | "year" | "added";
 export type ArtistSort = "name" | "tracks";
 
@@ -51,6 +63,17 @@ export interface LibraryCounts {
   albums: number;
   tracks: number;
   playlists: number;
+}
+
+export interface ArtistCounts {
+  tracks: number;
+  albums: number;
+}
+
+export interface PlaylistSummary {
+  count: number;
+  durationMs: number;
+  artworkId: string | null;
 }
 
 export function likeKey(kind: LikeKind, itemId: string): string {
@@ -106,17 +129,32 @@ export class LibraryStore {
     artist: new Set(),
   };
 
+  private playlistsByTrack = new Map<string, Set<string>>();
   private albumTrackCache = new Map<string, string[]>();
   private artistAlbumCache = new Map<string, string[]>();
   private artistTrackCache = new Map<string, string[]>();
   private playlistItemCache = new Map<string, string[]>();
   private albumSortCache = new Map<AlbumSort, Album[]>();
   private artistSortCache = new Map<ArtistSort, Artist[]>();
+  private sortedTrackCache = new Map<string, Track[]>();
+  private artistCountsCache = new Map<string, ArtistCounts>();
+  private playlistsCache: Playlist[] | null = null;
+  private playlistItemsArrayCache = new Map<string, PlaylistItem[]>();
+  private playlistSummaryCache = new Map<string, PlaylistSummary>();
   private likedCache: Partial<Record<LikeKind, string[]>> = {};
 
   private optimistic = new Map<string, OptimisticEntry>();
   private listeners = new Set<() => void>();
   private entityListeners = new Set<(affected: Affected) => void>();
+  private kindListeners = new Set<{ kinds: ReadonlySet<AffectedKind>; listener: () => void }>();
+  private kindVersions: Record<AffectedKind, number> = {
+    artists: 0,
+    albums: 0,
+    tracks: 0,
+    playlists: 0,
+    playlistItems: 0,
+    likes: 0,
+  };
   version = 0;
 
   subscribe = (listener: () => void): (() => void) => {
@@ -133,15 +171,54 @@ export class LibraryStore {
     };
   }
 
+  subscribeKinds(kinds: readonly AffectedKind[], listener: () => void): () => void {
+    const entry = { kinds: new Set(kinds), listener };
+    this.kindListeners.add(entry);
+    return () => {
+      this.kindListeners.delete(entry);
+    };
+  }
+
+  entityVersion(...kinds: readonly AffectedKind[]): number {
+    let total = 0;
+    for (const kind of kinds) total += this.kindVersions[kind];
+    return total;
+  }
+
   private emit(affected: Affected) {
     this.version += 1;
+    for (const kind of AFFECTED_KINDS) {
+      if (affected.reset || affected[kind].size > 0) this.kindVersions[kind] += 1;
+    }
     for (const listener of Array.from(this.listeners)) listener();
     for (const listener of Array.from(this.entityListeners)) listener(affected);
+    for (const entry of Array.from(this.kindListeners)) {
+      if (affected.reset) entry.listener();
+      else {
+        for (const kind of entry.kinds) {
+          if (affected[kind].size > 0) {
+            entry.listener();
+            break;
+          }
+        }
+      }
+    }
   }
 
   private invalidateSorts() {
     this.albumSortCache.clear();
     this.artistSortCache.clear();
+    this.sortedTrackCache.clear();
+  }
+
+  private invalidatePlaylists() {
+    this.playlistsCache = null;
+  }
+
+  private invalidateSummariesForTrack(trackId: string) {
+    for (const playlistId of this.playlistsByTrack.get(trackId) ?? []) {
+      this.playlistSummaryCache.delete(playlistId);
+    }
   }
 
   clear() {
@@ -156,10 +233,15 @@ export class LibraryStore {
     this.artistTracks.clear();
     this.playlistItemsByPlaylist.clear();
     this.likedByKind = { track: new Set(), album: new Set(), artist: new Set() };
+    this.playlistsByTrack.clear();
     this.albumTrackCache.clear();
     this.artistAlbumCache.clear();
     this.artistTrackCache.clear();
     this.playlistItemCache.clear();
+    this.artistCountsCache.clear();
+    this.playlistItemsArrayCache.clear();
+    this.playlistSummaryCache.clear();
+    this.invalidatePlaylists();
     this.likedCache = {};
     this.optimistic.clear();
     this.invalidateSorts();
@@ -177,6 +259,7 @@ export class LibraryStore {
     this.artistAlbums = new Map();
     this.artistTracks = new Map();
     this.playlistItemsByPlaylist = new Map();
+    this.playlistsByTrack = new Map();
     this.likedByKind = { track: new Set(), album: new Set(), artist: new Set() };
     for (const track of data.tracks) this.indexTrackAdd(track);
     for (const album of data.albums) this.indexAlbumAdd(album);
@@ -186,6 +269,10 @@ export class LibraryStore {
     this.artistAlbumCache.clear();
     this.artistTrackCache.clear();
     this.playlistItemCache.clear();
+    this.artistCountsCache.clear();
+    this.playlistItemsArrayCache.clear();
+    this.playlistSummaryCache.clear();
+    this.invalidatePlaylists();
     this.likedCache = {};
     this.optimistic.clear();
     this.invalidateSorts();
@@ -223,6 +310,7 @@ export class LibraryStore {
         affected.tracks.add(track.id);
         added += 1;
       }
+      if (data.tracks.length > 0) this.sortedTrackCache.clear();
     }
     if (data.playlists !== undefined) {
       for (const playlist of data.playlists) {
@@ -230,6 +318,7 @@ export class LibraryStore {
         affected.playlists.add(playlist.id);
         added += 1;
       }
+      if (data.playlists.length > 0) this.invalidatePlaylists();
     }
     if (data.playlistItems !== undefined) {
       for (const item of data.playlistItems) {
@@ -287,14 +376,22 @@ export class LibraryStore {
       set.add(track.id);
     }
     this.albumTrackCache.delete(track.albumId);
-    for (const artistId of track.artistIds) this.artistTrackCache.delete(artistId);
+    for (const artistId of track.artistIds) {
+      this.artistTrackCache.delete(artistId);
+      this.artistCountsCache.delete(artistId);
+    }
+    this.invalidateSummariesForTrack(track.id);
   }
 
   private indexTrackRemove(track: Track) {
     this.albumTracks.get(track.albumId)?.delete(track.id);
     for (const artistId of track.artistIds) this.artistTracks.get(artistId)?.delete(track.id);
     this.albumTrackCache.delete(track.albumId);
-    for (const artistId of track.artistIds) this.artistTrackCache.delete(artistId);
+    for (const artistId of track.artistIds) {
+      this.artistTrackCache.delete(artistId);
+      this.artistCountsCache.delete(artistId);
+    }
+    this.invalidateSummariesForTrack(track.id);
   }
 
   private indexAlbumAdd(album: Album) {
@@ -305,11 +402,13 @@ export class LibraryStore {
     }
     set.add(album.id);
     this.artistAlbumCache.delete(album.artistId);
+    this.artistCountsCache.delete(album.artistId);
   }
 
   private indexAlbumRemove(album: Album) {
     this.artistAlbums.get(album.artistId)?.delete(album.id);
     this.artistAlbumCache.delete(album.artistId);
+    this.artistCountsCache.delete(album.artistId);
   }
 
   private indexPlaylistItemAdd(item: PlaylistItem) {
@@ -320,11 +419,22 @@ export class LibraryStore {
     }
     set.add(item.id);
     this.playlistItemCache.delete(item.playlistId);
+    this.playlistItemsArrayCache.delete(item.playlistId);
+    this.playlistSummaryCache.delete(item.playlistId);
+    let byTrack = this.playlistsByTrack.get(item.trackId);
+    if (byTrack === undefined) {
+      byTrack = new Set();
+      this.playlistsByTrack.set(item.trackId, byTrack);
+    }
+    byTrack.add(item.playlistId);
   }
 
   private indexPlaylistItemRemove(item: PlaylistItem) {
     this.playlistItemsByPlaylist.get(item.playlistId)?.delete(item.id);
     this.playlistItemCache.delete(item.playlistId);
+    this.playlistItemsArrayCache.delete(item.playlistId);
+    this.playlistSummaryCache.delete(item.playlistId);
+    this.playlistsByTrack.get(item.trackId)?.delete(item.playlistId);
   }
 
   private indexLikeAdd(like: Like) {
@@ -346,12 +456,8 @@ export class LibraryStore {
           if (old !== undefined) {
             this.artists.delete(id);
             affected.artists.add(id);
-            for (const album of this.albums.values()) {
-              if (album.artistId === id) affected.albums.add(album.id);
-            }
-            for (const track of this.tracks.values()) {
-              if (track.artistIds.includes(id)) affected.tracks.add(track.id);
-            }
+            for (const albumId of this.artistAlbums.get(id) ?? []) affected.albums.add(albumId);
+            for (const trackId of this.artistTracks.get(id) ?? []) affected.tracks.add(trackId);
             this.invalidateSorts();
           }
           break;
@@ -372,14 +478,18 @@ export class LibraryStore {
             this.indexTrackRemove(old);
             this.tracks.delete(id);
             affected.tracks.add(id);
+            this.sortedTrackCache.clear();
           }
           break;
         }
         case "playlist": {
           if (this.playlists.delete(id)) {
             affected.playlists.add(id);
-            for (const item of Array.from(this.playlistItems.values())) {
-              if (item.playlistId === id) {
+            this.invalidatePlaylists();
+            this.playlistSummaryCache.delete(id);
+            for (const itemId of Array.from(this.playlistItemsByPlaylist.get(id) ?? [])) {
+              const item = this.playlistItems.get(itemId);
+              if (item !== undefined) {
                 this.playlistItems.delete(item.id);
                 this.indexPlaylistItemRemove(item);
                 affected.playlistItems.add(item.id);
@@ -421,12 +531,8 @@ export class LibraryStore {
         this.artists.set(artist.id, artist);
         affected.artists.add(artist.id);
         this.invalidateSorts();
-        for (const album of this.albums.values()) {
-          if (album.artistId === artist.id) affected.albums.add(album.id);
-        }
-        for (const track of this.tracks.values()) {
-          if (track.artistIds.includes(artist.id)) affected.tracks.add(track.id);
-        }
+        for (const albumId of this.artistAlbums.get(artist.id) ?? []) affected.albums.add(albumId);
+        for (const trackId of this.artistTracks.get(artist.id) ?? []) affected.tracks.add(trackId);
         break;
       }
       case "album": {
@@ -446,12 +552,14 @@ export class LibraryStore {
         this.tracks.set(track.id, track);
         this.indexTrackAdd(track);
         affected.tracks.add(track.id);
+        this.sortedTrackCache.clear();
         break;
       }
       case "playlist": {
         const playlist = data as Playlist;
         this.playlists.set(playlist.id, playlist);
         affected.playlists.add(playlist.id);
+        this.invalidatePlaylists();
         break;
       }
       case "playlistItem": {
@@ -678,12 +786,47 @@ export class LibraryStore {
   }
 
   getPlaylistItems(playlistId: string): PlaylistItem[] {
+    const cached = this.playlistItemsArrayCache.get(playlistId);
+    if (cached !== undefined) return cached;
     const result: PlaylistItem[] = [];
     for (const id of this.playlistItemIds(playlistId)) {
       const item = this.playlistItems.get(id);
       if (item !== undefined) result.push(item);
     }
+    this.playlistItemsArrayCache.set(playlistId, result);
     return result;
+  }
+
+  playlistSummary(id: string): PlaylistSummary {
+    const cached = this.playlistSummaryCache.get(id);
+    if (cached !== undefined) return cached;
+    let durationMs = 0;
+    let artworkId: string | null = null;
+    let foundCover = false;
+    const items = this.getPlaylistItems(id);
+    for (const item of items) {
+      const track = this.tracks.get(item.trackId);
+      if (track === undefined) continue;
+      durationMs += track.durationMs;
+      if (!foundCover) {
+        foundCover = true;
+        artworkId = track.artworkId ?? null;
+      }
+    }
+    const summary: PlaylistSummary = { count: items.length, durationMs, artworkId };
+    this.playlistSummaryCache.set(id, summary);
+    return summary;
+  }
+
+  artistCounts(id: string): ArtistCounts {
+    const cached = this.artistCountsCache.get(id);
+    if (cached !== undefined) return cached;
+    const counts: ArtistCounts = {
+      tracks: this.artistTracks.get(id)?.size ?? 0,
+      albums: this.artistAlbums.get(id)?.size ?? 0,
+    };
+    this.artistCountsCache.set(id, counts);
+    return counts;
   }
 
   getAlbums(sort: AlbumSort = "title"): Album[] {
@@ -738,10 +881,28 @@ export class LibraryStore {
     return list;
   }
 
+  getSortedTracks(sort: TrackSort = "title", dir: SortDir = "asc"): Track[] {
+    const key = `${sort}:${dir}`;
+    const cached = this.sortedTrackCache.get(key);
+    if (cached !== undefined) return cached;
+    const list = sortTracks(
+      [...this.tracks.values()],
+      sort,
+      dir,
+      (artistId) => this.artists.get(artistId)?.name ?? "",
+      (albumId) => this.albums.get(albumId)?.title ?? "",
+    );
+    this.sortedTrackCache.set(key, list);
+    return list;
+  }
+
   getPlaylists(): Playlist[] {
-    return [...this.playlists.values()].sort(
+    if (this.playlistsCache !== null) return this.playlistsCache;
+    const list = [...this.playlists.values()].sort(
       (a, b) => compareStrings(a.name, b.name) || compareStrings(a.id, b.id),
     );
+    this.playlistsCache = list;
+    return list;
   }
 
   isLiked(kind: LikeKind, itemId: string): boolean {
@@ -853,6 +1014,14 @@ export function usePlaylist(id: string): Playlist | undefined {
 
 export function usePlaylistItems(playlistId: string): PlaylistItem[] {
   return useStoreValue((s) => s.getPlaylistItems(playlistId), shallowEqual);
+}
+
+export function usePlaylistSummary(id: string): PlaylistSummary {
+  return useStoreValue((s) => s.playlistSummary(id));
+}
+
+export function useArtistCounts(id: string): ArtistCounts {
+  return useStoreValue((s) => s.artistCounts(id));
 }
 
 export function useIsLiked(kind: LikeKind, id: string): boolean {

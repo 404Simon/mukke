@@ -9,6 +9,7 @@ import type {
   SyncResponse,
   Track,
 } from "../api/types";
+import { applyPersistOperations, mergeStoreBatches } from "./persist";
 import { SearchIndex, foldText, initSearch, rebuildSearchIndex, search, tokenize } from "./search";
 import { LibraryStore, likeKey, store as liveStore } from "./store";
 import { SyncController, useSyncStatus, type SyncApi, type SyncPersistence } from "./sync";
@@ -152,6 +153,83 @@ describe("library store", () => {
     expect(store.isLiked("track", "t1")).toBe(false);
   });
 
+  test("artist change touches only its albums and tracks, playlist delete only its items", () => {
+    const store = seedStore();
+    const seen: unknown[] = [];
+    const off = store.subscribeEntities((affected) => seen.push(affected));
+    store.applyChanges([change("artist", "upsert", "ar2", artist("ar2", "Renamed"))]);
+    const upsert = seen[0] as { albums: Set<string>; tracks: Set<string> };
+    expect([...upsert.albums]).toEqual(["al3"]);
+    expect([...upsert.tracks]).toEqual(["t2"]);
+    store.applyChanges([change("playlist", "delete", "p1")]);
+    const del = seen[1] as { playlistItems: Set<string> };
+    expect([...del.playlistItems].sort()).toEqual(["pi1", "pi2", "pi3"]);
+    expect(store.getPlaylistItems("p2").map((item) => item.id)).toEqual(["pi4"]);
+    off();
+  });
+
+  test("subscribeKinds fires only for its kinds and versions bump per kind", () => {
+    const store = seedStore();
+    let likesCalls = 0;
+    const off = store.subscribeKinds(["likes"], () => {
+      likesCalls += 1;
+    });
+    const tracksVersion = store.entityVersion("tracks");
+    const likesVersion = store.entityVersion("likes");
+    store.applyChanges([change("track", "upsert", "t1", track("t1", "Changed", "al1", ["ar1"]))]);
+    expect(likesCalls).toBe(0);
+    expect(store.entityVersion("tracks")).toBe(tracksVersion + 1);
+    expect(store.entityVersion("likes")).toBe(likesVersion);
+    store.applyChanges([change("like", "upsert", likeKey("track", "t3"), like("track", "t3", 40))]);
+    expect(likesCalls).toBe(1);
+    expect(store.entityVersion("likes")).toBe(likesVersion + 1);
+    off();
+    store.applyChanges([change("like", "delete", likeKey("track", "t3"))]);
+    expect(likesCalls).toBe(1);
+  });
+
+  test("sorted tracks, counts, playlists and summaries keep stable references until inputs change", () => {
+    const store = seedStore();
+    const sorted = store.getSortedTracks("title", "asc");
+    expect(sorted.map((item) => item.id)).toEqual(["t5", "t3", "t1", "t4", "t2"]);
+    const counts = store.artistCounts("ar1");
+    expect(counts).toEqual({ tracks: 5, albums: 2 });
+    expect(store.artistCounts("ar2")).toEqual({ tracks: 1, albums: 1 });
+    const playlists = store.getPlaylists();
+    const items = store.getPlaylistItems("p1");
+    const summary = store.playlistSummary("p1");
+    expect(summary).toEqual({ count: 3, durationMs: 540_000, artworkId: null });
+
+    store.applyChanges([change("like", "upsert", likeKey("track", "t4"), like("track", "t4", 50))]);
+    expect(store.getSortedTracks("title", "asc")).toBe(sorted);
+    expect(store.artistCounts("ar1")).toBe(counts);
+    expect(store.getPlaylists()).toBe(playlists);
+    expect(store.getPlaylistItems("p1")).toBe(items);
+    expect(store.playlistSummary("p1")).toBe(summary);
+
+    store.applyChanges([change("track", "upsert", "t1", { ...track("t1", "Morning", "al1", ["ar1"]), durationMs: 1000 })]);
+    expect(store.getSortedTracks("title", "asc")).not.toBe(sorted);
+    const nextSummary = store.playlistSummary("p1");
+    expect(nextSummary).not.toBe(summary);
+    expect(nextSummary.durationMs).toBe(1000 + 360_000);
+
+    store.applyChanges([change("track", "upsert", "t5", { ...track("t5", "Dawn", "al2", ["ar1"]), durationMs: 999 })]);
+    expect(store.playlistSummary("p1")).toBe(nextSummary);
+  });
+
+  test("playlist summary takes the first track artwork and updates on item changes", () => {
+    const store = seedStore();
+    store.applyChanges([
+      change("track", "upsert", "t1", { ...track("t1", "Morning", "al1", ["ar1"]), artworkId: "art-1" }),
+    ]);
+    expect(store.playlistSummary("p1").artworkId).toBe("art-1");
+    const before = store.playlistSummary("p1");
+    store.applyChanges([change("playlistItem", "upsert", "pi9", playlistItem("pi9", "p1", "t2", "0"))]);
+    const after = store.playlistSummary("p1");
+    expect(after).not.toBe(before);
+    expect(after.count).toBe(4);
+  });
+
   test("optimistic patch rolls back only until a sync change replaces it", () => {
     const store = seedStore();
     const rollbackRename = store.applyOptimistic({
@@ -189,6 +267,80 @@ describe("library store", () => {
   });
 });
 
+describe("persistence batching", () => {
+  test("bulkPut and bulkDelete are called once per table per batch, chunked at 500", async () => {
+    const orphans: string[] = [];
+    function fakeTable<T>() {
+      const puts: T[][] = [];
+      const dels: string[][] = [];
+      return {
+        puts,
+        dels,
+        bulkPut: async (items: readonly T[]) => {
+          puts.push([...items]);
+        },
+        bulkDelete: async (ids: readonly string[]) => {
+          dels.push([...ids]);
+        },
+        where: (_index: string) => ({
+          equals: (id: string) => ({
+            delete: async () => {
+              orphans.push(id);
+            },
+          }),
+        }),
+      };
+    }
+    const tables = {
+      artists: fakeTable<Artist>(),
+      albums: fakeTable<Album>(),
+      tracks: fakeTable<Track>(),
+      playlists: fakeTable<Playlist>(),
+      playlistItems: fakeTable<PlaylistItem>(),
+      likes: fakeTable<unknown>(),
+    };
+    const db = tables as unknown as Parameters<typeof applyPersistOperations>[0];
+    await applyPersistOperations(db, [
+      { entity: "artist", op: "upsert", id: "ar1", data: artist("ar1", "Alpha") },
+      { entity: "artist", op: "upsert", id: "ar2", data: artist("ar2", "Zed") },
+      { entity: "track", op: "upsert", id: "t1", data: track("t1", "Morning", "al1", ["ar1"]) },
+      { entity: "like", op: "upsert", id: "track:t1", data: like("track", "t1", 3) },
+      { entity: "track", op: "delete", id: "t2" },
+      { entity: "playlist", op: "delete", id: "p1" },
+    ]);
+    expect(tables.artists.puts).toHaveLength(1);
+    expect(tables.artists.puts[0]).toHaveLength(2);
+    expect(tables.tracks.puts).toHaveLength(1);
+    expect(tables.tracks.dels).toEqual([["t2"]]);
+    expect(tables.albums.puts).toEqual([]);
+    expect(tables.likes.puts[0]).toEqual([{ kind: "track", itemId: "t1", createdAt: 3, key: "track:t1" }]);
+    expect(orphans).toEqual(["p1"]);
+
+    const many: Track[] = [];
+    for (let i = 0; i < 501; i += 1) many.push(track(`t${i}`, `Song ${i}`, "al1", ["ar1"]));
+    await applyPersistOperations(db, many.map((item) => ({ entity: "track" as const, op: "upsert" as const, id: item.id, data: item })));
+    expect(tables.tracks.puts.slice(1).map((chunk) => chunk.length)).toEqual([500, 1]);
+  });
+});
+
+describe("hydration", () => {
+  test("one emit per hydration when chunks are merged before loading", () => {
+    const store = new LibraryStore();
+    let emits = 0;
+    store.subscribe(() => {
+      emits += 1;
+    });
+    const merged = mergeStoreBatches([
+      { artists: [artist("ar1", "Alpha")], tracks: [track("t1", "Morning", "al1", ["ar1"])] },
+      { albums: [album("al1", "First", "ar1")], tracks: [track("t2", "Noon", "al1", ["ar1"])] },
+    ]);
+    expect(merged.tracks?.map((item) => item.id)).toEqual(["t1", "t2"]);
+    store.loadChunk(merged);
+    expect(emits).toBe(1);
+    expect(store.getAlbumTracks("al1").map((item) => item.id)).toEqual(["t1", "t2"]);
+  });
+});
+
 describe("search", () => {
   test("folds case, diacritics and eszett", () => {
     expect(foldText("Café Straße")).toBe("cafe strasse");
@@ -210,6 +362,21 @@ describe("search", () => {
     expect(hits.find((hit) => hit.id === "t2")?.score).toBeGreaterThan(0.65);
     expect(index.query("nightfa").map((hit) => hit.id)).toContain("al1");
     expect(index.query("nomatch")).toEqual([]);
+  });
+
+  test("inserts and removes tokens in the sorted list without re-preparing", () => {
+    const idx = new SearchIndex();
+    idx.put("track", "t1", new Map([["apple", 1]]));
+    idx.prepare();
+    idx.put("track", "t2", new Map([["apricot", 1]]));
+    expect(idx.query("apr").map((hit) => hit.id)).toEqual(["t2"]);
+    idx.removeKey("track", "t1");
+    expect(idx.query("app")).toEqual([]);
+    idx.put("track", "t1", new Map([["apple", 1]]));
+    expect(idx.query("app").map((hit) => hit.id)).toEqual(["t1"]);
+    idx.put("track", "t1", new Map([["apply", 1]]));
+    expect(idx.query("apple")).toEqual([]);
+    expect(idx.query("apply").map((hit) => hit.id)).toEqual(["t1"]);
   });
 
   test("updates from store changes without a full rebuild", () => {

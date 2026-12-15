@@ -124,6 +124,7 @@ export class SyncController {
           useSyncStatus.setState({ progress });
         }
         if (!response.hasMore) break;
+        await new Promise((resolve) => setTimeout(resolve, 0));
       }
       this.firstSync = false;
       useSyncStatus.setState({ syncing: false, firstSync: false, progress: null });
