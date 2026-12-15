@@ -110,6 +110,12 @@ export class Engine implements PlayerController {
   private context: AudioContext | undefined;
   private volumeNode: GainNode | undefined;
   private tickTimer: number | undefined;
+  private attachedContext: AudioContext | undefined;
+  private interrupted = false;
+  private frozenChain: TrackChain | undefined;
+  private frozenPositionMs: number | undefined;
+  private readonly handleContextState = (): void => this.onContextState();
+  private readonly handleVisibilityChange = (): void => this.maybeResumeContext();
   private current: TrackChain | undefined;
   private nextScheduled: ScheduledNext | undefined;
   private retiring = new Set<TrackChain>();
@@ -460,6 +466,7 @@ export class Engine implements PlayerController {
       scheduler.start();
       this.patchEternal({ beat: beatIndex });
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
       return;
     }
     if (chain.mode === "element" && chain.element !== undefined) {
@@ -478,6 +485,7 @@ export class Engine implements PlayerController {
         void this.context?.resume().catch(() => undefined);
       }
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
       return;
     }
     if (chain.buffer !== undefined && this.context !== undefined) {
@@ -512,6 +520,7 @@ export class Engine implements PlayerController {
       }
       this.startDecoded(chain, chain.buffer, target, false);
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
     }
   }
 
@@ -591,6 +600,22 @@ export class Engine implements PlayerController {
   }
 
   position(): { positionMs: number; durationMs: number } {
+    const raw = this.rawPosition();
+    if (
+      this.frozenPositionMs !== undefined &&
+      this.frozenChain === this.current &&
+      this.context !== undefined &&
+      this.context.state !== "running"
+    ) {
+      return {
+        positionMs: clamp(this.frozenPositionMs, 0, raw.durationMs),
+        durationMs: raw.durationMs,
+      };
+    }
+    return raw;
+  }
+
+  private rawPosition(): { positionMs: number; durationMs: number } {
     const chain = this.current;
     if (chain === undefined) return { positionMs: 0, durationMs: 0 };
     let durationMs = chain.track.durationMs > 0 ? chain.track.durationMs : 0;
@@ -629,10 +654,17 @@ export class Engine implements PlayerController {
   }
 
   destroy(): void {
-    if (this.tickTimer !== undefined) window.clearInterval(this.tickTimer);
-    this.tickTimer = undefined;
     this.cancelEternalTask();
     this.leaveCurrent();
+    if (this.tickTimer !== undefined && typeof window !== "undefined") window.clearInterval(this.tickTimer);
+    this.tickTimer = undefined;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (this.attachedContext?.onstatechange === this.handleContextState) {
+      this.attachedContext.onstatechange = null;
+    }
+    this.attachedContext = undefined;
     this.mediaSession.clear();
     this.listeners.clear();
     if (this.context !== undefined && this.context.state !== "closed") {
@@ -649,6 +681,47 @@ export class Engine implements PlayerController {
     if (this.tickTimer === undefined && typeof window !== "undefined") {
       this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
     }
+    if (this.attachedContext !== context) {
+      if (this.attachedContext?.onstatechange === this.handleContextState) {
+        this.attachedContext.onstatechange = null;
+      }
+      this.attachedContext = context;
+      context.onstatechange = this.handleContextState;
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", this.handleVisibilityChange);
+      }
+    }
+  }
+
+  private onContextState(): void {
+    const context = this.context;
+    if (context === undefined) return;
+    if (context.state === "running") {
+      if (this.interrupted) {
+        this.interrupted = false;
+        this.frozenChain = undefined;
+        this.frozenPositionMs = undefined;
+        if (this.state.playing) this.set({ buffering: false });
+      }
+      return;
+    }
+    if ((context.state === "suspended" || context.state === "interrupted") && this.state.playing) {
+      if (!this.interrupted) {
+        this.interrupted = true;
+        this.frozenChain = this.current;
+        this.frozenPositionMs = this.current === undefined ? undefined : this.rawPosition().positionMs;
+      }
+      this.set({ buffering: true });
+      this.maybeResumeContext();
+    }
+  }
+
+  private maybeResumeContext(): void {
+    const context = this.context;
+    if (context === undefined || !this.state.playing) return;
+    if (context.state !== "suspended" && context.state !== "interrupted") return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    void context.resume().catch(() => undefined);
   }
 
   private ensureContext(): AudioContext {
@@ -864,6 +937,9 @@ export class Engine implements PlayerController {
   private leaveCurrent(): void {
     const chain = this.current;
     this.current = undefined;
+    this.interrupted = false;
+    this.frozenChain = undefined;
+    this.frozenPositionMs = undefined;
     this.plannedNextIndex = undefined;
     this.cancelNextScheduled();
     this.releaseRetiring();

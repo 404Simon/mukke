@@ -1,0 +1,193 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { AudioApi } from "./api";
+import { Engine } from "./engine";
+import type { AlbumDetail, Track } from "./types";
+
+class FakeGain {
+  gain = {
+    value: 1,
+    setValueAtTime: () => undefined,
+    linearRampToValueAtTime: () => undefined,
+    setTargetAtTime: () => undefined,
+    cancelScheduledValues: () => undefined,
+  };
+
+  connect(node?: unknown): unknown {
+    return node ?? this;
+  }
+
+  disconnect(): void {}
+}
+
+class FakeAudioContext {
+  state: AudioContextState = "running";
+  currentTime = 0;
+  destination = {};
+  onstatechange: (() => void) | null = null;
+  resume = vi.fn(async () => undefined);
+  suspend = vi.fn(async () => {
+    this.setState("suspended");
+  });
+  close = vi.fn(async () => {
+    this.state = "closed";
+  });
+
+  createGain(): FakeGain {
+    return new FakeGain();
+  }
+
+  createMediaElementSource(): FakeGain {
+    return new FakeGain();
+  }
+
+  createBufferSource(): unknown {
+    return {
+      buffer: null,
+      onended: null,
+      connect: (node: unknown) => node,
+      disconnect: () => undefined,
+      start: () => undefined,
+      stop: () => undefined,
+    };
+  }
+
+  async decodeAudioData(): Promise<unknown> {
+    return { duration: 3, length: 132_300, numberOfChannels: 1 };
+  }
+
+  setState(state: AudioContextState): void {
+    this.state = state;
+    this.onstatechange?.();
+  }
+}
+
+interface FakeChain {
+  mode: string;
+  element?: HTMLAudioElement;
+  track: Track;
+  ended: boolean;
+  pendingPositionMs?: number;
+}
+
+interface EngineInternals {
+  current?: FakeChain;
+  state: import("./types").PlayerState;
+  tickTimer?: number;
+}
+
+function internals(engine: Engine): EngineInternals {
+  return engine as unknown as EngineInternals;
+}
+
+function makeTrack(id: string, durationMs = 60_000): Track {
+  return {
+    id,
+    albumId: "album-1",
+    artistIds: ["artist-1"],
+    title: `Track ${id}`,
+    sortTitle: `Track ${id}`,
+    discNo: 1,
+    trackNo: 1,
+    durationMs,
+    format: "wav",
+    sampleRate: 44_100,
+    channels: 1,
+    contentHash: `hash-${id}`,
+    artworkId: null,
+    hasLyrics: false,
+    replayGain: {},
+    addedAt: 1,
+    updatedAt: 1,
+  };
+}
+
+function makeApi(tracks: Map<string, Track>): AudioApi {
+  const album: AlbumDetail = {
+    album: {
+      id: "album-1",
+      title: "Album",
+      sortTitle: "Album",
+      artistId: "artist-1",
+      artworkId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    artist: { id: "artist-1", name: "Artist", sortName: "Artist", createdAt: 1, updatedAt: 1 },
+    tracks: [...tracks.values()],
+  };
+  return {
+    fetchTrack: (id) => {
+      const track = tracks.get(id);
+      return track === undefined ? Promise.reject(new Error("missing track")) : Promise.resolve(track);
+    },
+    fetchAlbum: () => Promise.resolve(album),
+    fetchAudio: () => Promise.resolve(new ArrayBuffer(8)),
+    audioUrl: () => "blob:fake",
+    artworkUrl: () => "",
+    fetchEternal: () => Promise.resolve(null),
+    putEternal: () => Promise.resolve(),
+    reportPlay: () => Promise.resolve(),
+    fetchMe: () => Promise.resolve(null),
+  };
+}
+
+const engines: Engine[] = [];
+let originalVisibility = "visible";
+
+function setVisibility(value: string): void {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => value });
+}
+
+beforeEach(() => {
+  HTMLMediaElement.prototype.play = () => Promise.resolve();
+  HTMLMediaElement.prototype.pause = () => undefined;
+  HTMLMediaElement.prototype.load = () => undefined;
+  originalVisibility = document.visibilityState;
+});
+
+afterEach(() => {
+  for (const engine of engines.splice(0)) engine.destroy();
+  setVisibility(originalVisibility);
+  vi.restoreAllMocks();
+});
+
+function makeEngine(api: AudioApi, context = new FakeAudioContext()): { engine: Engine; context: FakeAudioContext } {
+  const engine = new Engine({ api, context: context as unknown as AudioContext });
+  engines.push(engine);
+  return { engine, context };
+}
+
+describe("context interruptions", () => {
+  test("buffers while suspended, resumes on visible and freezes position", async () => {
+    const tracks = new Map([["t1", makeTrack("t1")]]);
+    const { engine, context } = makeEngine(makeApi(tracks));
+    const element = {
+      currentTime: 12.5,
+      duration: 60,
+      pause: () => undefined,
+      load: () => undefined,
+      removeAttribute: () => undefined,
+    } as unknown as HTMLAudioElement;
+    const inner = internals(engine);
+    inner.current = { mode: "element", element, track: makeTrack("t1"), ended: false };
+    inner.state = { ...engine.getState(), playing: true };
+
+    setVisibility("hidden");
+    context.setState("suspended");
+    expect(engine.getState().playing).toBe(true);
+    expect(engine.getState().buffering).toBe(true);
+    expect(context.resume).not.toHaveBeenCalled();
+
+    element.currentTime = 20;
+    expect(engine.position().positionMs).toBe(12_500);
+
+    setVisibility("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(context.resume).toHaveBeenCalledTimes(1);
+    expect(engine.getState().buffering).toBe(true);
+
+    context.setState("running");
+    expect(engine.getState().buffering).toBe(false);
+    expect(engine.position().positionMs).toBe(20_000);
+  });
+});
