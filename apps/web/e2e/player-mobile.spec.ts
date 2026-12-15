@@ -313,7 +313,7 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
       .poll(titles, { timeout: 15_000 })
       .toEqual(["Evening", "Morning", "Noon", "Dawn", "Dusk"]);
 
-    await items.filter({ hasText: "Noon" }).first().tap();
+    await items.filter({ hasText: "Noon" }).first().click();
     await expect(queue.getByTestId("queue-current")).toContainText("Noon", {
       timeout: 15_000,
     });
