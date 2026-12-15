@@ -7,7 +7,7 @@ export const DEFAULT_ISLAND_THRESHOLD_SECONDS = 45;
 
 interface WorkerResponse {
   progress?: number;
-  prepared?: string;
+  prepared?: PreparedTrack;
   error?: string;
 }
 
@@ -17,25 +17,16 @@ export function analysisKey(version: string, options: EternalOptions = {}): stri
   return `eternal-core@${version};t=${threshold};i=${island}`;
 }
 
-export function interleave(buffer: AudioBuffer): Float32Array {
-  const channels = buffer.numberOfChannels;
-  const output = new Float32Array(buffer.length * channels);
-  for (let channel = 0; channel < channels; channel++) {
-    const input = buffer.getChannelData(channel);
-    for (let frame = 0; frame < buffer.length; frame++) {
-      output[frame * channels + channel] = input[frame] ?? 0;
-    }
-  }
-  return output;
-}
-
 function analyseInWorker(
   buffer: AudioBuffer,
   options: EternalOptions,
   onProgress: (progress: number) => void,
   signal?: AbortSignal,
 ): Promise<PreparedTrack> {
-  const samples = interleave(buffer);
+  const channels: Array<Float32Array<ArrayBuffer>> = [];
+  for (let index = 0; index < buffer.numberOfChannels; index++) {
+    channels.push(buffer.getChannelData(index).slice());
+  }
   onProgress(0.4);
   return new Promise<PreparedTrack>((resolve, reject) => {
     const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
@@ -63,27 +54,22 @@ function analyseInWorker(
         finish(() => reject(new Error(data.error)));
         return;
       }
-      if (data.prepared === undefined) {
+      const prepared = data.prepared;
+      if (prepared === undefined) {
         finish(() => reject(new Error("The analyser returned no result")));
         return;
       }
-      try {
-        const prepared = JSON.parse(data.prepared) as PreparedTrack;
-        finish(() => resolve(prepared));
-      } catch (error) {
-        finish(() => reject(error instanceof Error ? error : new Error(String(error))));
-      }
+      finish(() => resolve(prepared));
     };
     worker.onerror = (event) => finish(() => reject(new Error(event.message)));
     worker.postMessage(
       {
-        samples,
+        channels,
         sampleRate: buffer.sampleRate,
-        channels: buffer.numberOfChannels,
         threshold: options.threshold ?? null,
         islandThresholdSeconds: options.islandThresholdSeconds ?? null,
       },
-      [samples.buffer],
+      channels.map((channel) => channel.buffer),
     );
   });
 }

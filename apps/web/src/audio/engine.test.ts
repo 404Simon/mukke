@@ -348,7 +348,7 @@ describe("local track metadata", () => {
 
   test("fetchTrack falls back to GET /tracks/{id} when the store has no track", async () => {
     const remote = makeTrack("remote");
-    const fetchImpl = vi.fn(() =>
+    const fetchImpl = vi.fn((_input: unknown) =>
       Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(remote) }),
     );
     const api = new HttpAudioApi("/api/v1", fetchImpl as unknown as typeof fetch);
