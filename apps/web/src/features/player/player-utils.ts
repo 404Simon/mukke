@@ -16,12 +16,39 @@ export interface TimedLine {
   text: string;
 }
 
-export function findActiveLine(lines: readonly TimedLine[], positionMs: number): number {
+export function findActiveLine(
+  lines: readonly TimedLine[],
+  positionMs: number,
+  fromIndex = -1,
+): number {
+  let index = Math.max(-1, Math.min(fromIndex, lines.length - 1));
+  while (index >= 0 && (lines[index]?.timeMs === undefined || lines[index]?.timeMs === null)) {
+    index -= 1;
+  }
+  if (index >= 0) {
+    const start = lines[index]?.timeMs;
+    if (start !== undefined && start !== null && start <= positionMs) {
+      let active = index;
+      for (let next = index + 1; next < lines.length; next += 1) {
+        const line = lines[next];
+        if (line === undefined || line.timeMs === undefined || line.timeMs === null) continue;
+        if (line.timeMs <= positionMs) active = next;
+        else break;
+      }
+      return active;
+    }
+    for (let previous = index - 1; previous >= 0; previous -= 1) {
+      const line = lines[previous];
+      if (line === undefined || line.timeMs === undefined || line.timeMs === null) continue;
+      if (line.timeMs <= positionMs) return previous;
+    }
+    return -1;
+  }
   let active = -1;
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
+  for (let scan = 0; scan < lines.length; scan += 1) {
+    const line = lines[scan];
     if (line === undefined || line.timeMs === undefined || line.timeMs === null) continue;
-    if (line.timeMs <= positionMs) active = index;
+    if (line.timeMs <= positionMs) active = scan;
     else break;
   }
   return active;

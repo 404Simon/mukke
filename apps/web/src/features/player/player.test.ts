@@ -40,6 +40,14 @@ describe("findActiveLine", () => {
   test("skips lines without timestamps", () => {
     expect(findActiveLine([{ text: "plain" }, ...lines], 3000)).toBe(2);
   });
+
+  test("starts from the last index forward and backward", () => {
+    expect(findActiveLine(lines, 2600, 0)).toBe(1);
+    expect(findActiveLine(lines, 2600, 2)).toBe(1);
+    expect(findActiveLine(lines, 500, 2)).toBe(-1);
+    expect(findActiveLine(lines, 99_000, 1)).toBe(2);
+    expect(findActiveLine(lines, 1500, 99)).toBe(0);
+  });
 });
 
 describe("moveTargetIndex", () => {

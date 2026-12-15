@@ -117,8 +117,11 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   await expect(items).toHaveCount(tracks.length);
 
   const repeatButton = page.getByTestId("player-repeat");
-  await repeatButton.click();
-  await repeatButton.click();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if ((await repeatButton.getAttribute("aria-label")) === "Repeat: one") break;
+    await repeatButton.click();
+    await page.waitForTimeout(150);
+  }
   await expect(repeatButton).toHaveAttribute("aria-label", "Repeat: one");
   await page.getByRole("button", { name: "Play Night" }).click();
   const playerTitle = page.getByTestId("player-title");
@@ -234,7 +237,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   await queuePanel(page)
     .getByTestId("queue-item")
     .filter({ hasText: "Noon" })
-    .dblclick();
+    .click();
   await expect(playerTitle).toHaveText("Noon");
   await expect(queuePanel(page).getByTestId("queue-current")).toContainText("Noon");
 

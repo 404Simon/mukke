@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { player, type PlayerState } from "../../audio";
 import { useSession } from "../../data/session";
 import { useArtist, useTrack } from "../../data/store";
@@ -9,7 +9,15 @@ export function usePlayerSelector<T>(select: (state: PlayerState) => T): T {
     (listener: () => void) => player.subscribe(listener),
     [userKey],
   );
-  const getSnapshot = () => select(player.getState());
+  const cachedRef = useRef<{ value: T } | null>(null);
+  const getSnapshot = () => {
+    const next = select(player.getState());
+    if (cachedRef.current !== null && Object.is(cachedRef.current.value, next)) {
+      return cachedRef.current.value;
+    }
+    cachedRef.current = { value: next };
+    return next;
+  };
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 

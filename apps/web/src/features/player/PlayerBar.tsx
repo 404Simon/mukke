@@ -1,86 +1,44 @@
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import {
-  Heart,
-  Infinity as InfinityIcon,
-  Pause,
-  Play,
-  Repeat,
-  Repeat1,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-  Volume2,
-} from "lucide-react";
-import { Fragment, useEffect } from "react";
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { player } from "../../audio";
-import { useArtist, useIsLiked, useTrack } from "../../data/store";
-import { useSession } from "../../data/session";
-import { setLike } from "../playlists";
+import { useTrack } from "../../data/store";
 import { activateScope } from "../../shell/registry";
-import { Button } from "../../ui/button";
-import { Slider } from "../../ui/slider";
-import { cn } from "../../ui/utils";
-import { PlayerCover } from "./Cover";
+import { ModeButtons } from "./ModeButtons";
 import { setOpenNowPlaying, transitionNavigate } from "./navigation";
+import { ProgressLine } from "./ProgressLine";
 import { useDocumentTitle, usePlayerSelector } from "./player-hooks";
 import { SeekBar } from "./SeekBar";
+import { TrackInfo } from "./TrackInfo";
+import { Transport } from "./Transport";
+import { VolumeControl } from "./VolumeControl";
 
-function ArtistName({ id }: { id: string }) {
-  const artist = useArtist(id);
-  return <span>{artist?.name ?? "Unknown artist"}</span>;
+const COMPACT_WIDTH_PX = 640;
+const SWIPE_THRESHOLD_PX = 48;
+const GESTURE_SLOP_PX = 8;
+
+interface Gesture {
+  id: number;
+  startX: number;
+  startY: number;
+  captured: boolean;
 }
-
-export function ArtistNames({ ids }: { ids: readonly string[] }) {
-  if (ids.length === 0) return <>Unknown artist</>;
-  return (
-    <>
-      {ids.map((id, index) => (
-        <Fragment key={id}>
-          {index > 0 ? ", " : null}
-          <ArtistName id={id} />
-        </Fragment>
-      ))}
-    </>
-  );
-}
-
-function TrackLikeButton({ trackId, title }: { trackId: string; title: string }) {
-  const liked = useIsLiked("track", trackId);
-  const role = useSession((state) => state.user?.role);
-  if (role === "guest" || role === undefined) return null;
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      data-testid="player-like"
-      aria-label={liked ? `Unlike ${title}` : `Like ${title}`}
-      aria-pressed={liked}
-      className="shrink-0 text-muted-foreground"
-      onClick={() => {
-        void setLike("track", trackId, !liked);
-      }}
-    >
-      <Heart className={cn("size-4", liked && "fill-current text-red-500")} />
-    </Button>
-  );
-}
-
-const NEXT_REPEAT = { off: "all", all: "one", one: "off" } as const;
 
 export default function PlayerBar() {
   const router = useRouter();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   useDocumentTitle();
   const trackId = usePlayerSelector((state) => state.trackId);
-  const playing = usePlayerSelector((state) => state.playing);
-  const volume = usePlayerSelector((state) => state.volume);
-  const shuffle = usePlayerSelector((state) => state.shuffle);
-  const repeat = usePlayerSelector((state) => state.repeat);
-  const eternalEnabled = usePlayerSelector((state) => state.eternal.enabled);
-  const eternalStatus = usePlayerSelector((state) => state.eternal.status);
-  const queueLength = usePlayerSelector((state) => state.queue.items.length);
   const track = useTrack(trackId ?? "");
-  const title = track?.title ?? "Nothing playing";
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const suppressClickRef = useRef(false);
+  const [compact, setCompact] = useState(false);
 
   useEffect(() => {
     const releaseScope = activateScope("player");
@@ -93,151 +51,162 @@ export default function PlayerBar() {
     };
   }, [router]);
 
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    let frame = 0;
+    let pendingWidth = -1;
+    const measure = (width: number) => {
+      pendingWidth = width;
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (pendingWidth < 0) return;
+        const next = pendingWidth < COMPACT_WIDTH_PX;
+        pendingWidth = -1;
+        setCompact((previous) => (previous === next ? previous : next));
+      });
+    };
+    measure(root.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") {
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (width !== undefined) measure(width);
+    });
+    observer.observe(root);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [compact]);
+
   const openNowPlaying = () => {
     transitionNavigate(() => router.history.push("/now-playing"));
   };
-  const empty = trackId === null || queueLength === 0;
-  const eternalBusy = eternalStatus === "loading" || eternalStatus === "analysing";
+
+  const clearGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current;
+    gestureRef.current = null;
+    if (contentRef.current !== null) contentRef.current.style.transform = "";
+    if (gesture !== null && gesture.captured) {
+      try {
+        if (event.currentTarget.hasPointerCapture(gesture.id)) {
+          event.currentTarget.releasePointerCapture(gesture.id);
+        }
+      } catch {
+        // Capture may already be released.
+      }
+    }
+  };
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    gestureRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      captured: false,
+    };
+  };
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current;
+    if (gesture === null || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    if (!gesture.captured) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= GESTURE_SLOP_PX) return;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        gesture.captured = true;
+      } catch {
+        return;
+      }
+    }
+    if (contentRef.current !== null) {
+      contentRef.current.style.transform = `translateX(${dx}px)`;
+    }
+  };
+
+  const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current;
+    if (gesture === null || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    const captured = gesture.captured;
+    clearGesture(event);
+    if (!captured) return;
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 100);
+    if (Math.abs(dy) > SWIPE_THRESHOLD_PX && Math.abs(dy) >= Math.abs(dx)) {
+      openNowPlaying();
+      return;
+    }
+    if (Math.abs(dx) > SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
+      if (dx < 0) player.next();
+      else player.previous();
+    }
+  };
+
+  const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (suppressClickRef.current) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest("button") !== null) return;
+    openNowPlaying();
+  };
+
+  if (!compact) {
+    return (
+      <div
+        ref={rootRef}
+        data-testid="player-bar-component"
+        className="order-first grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-2 px-3"
+      >
+        <TrackInfo onOpen={openNowPlaying} />
+        <div className="flex min-w-0 flex-col items-center justify-center">
+          <SeekBar
+            className="w-full max-w-2xl"
+            fallbackDurationMs={track?.durationMs ?? 0}
+            disabled={trackId === null}
+          />
+          <div className="-mt-3 flex items-center gap-1">
+            <Transport size="md" />
+          </div>
+        </div>
+        <div className="flex min-w-0 items-center justify-end gap-0.5">
+          <ModeButtons />
+          <VolumeControl className="ml-1 hidden lg:flex" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
+      ref={rootRef}
       data-testid="player-bar-component"
-      className="order-first grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-2 px-3"
+      data-compact="true"
+      className="relative order-first h-full min-w-0 flex-1 touch-none select-none"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={(event) => clearGesture(event)}
+      onClickCapture={(event) => {
+        if (!suppressClickRef.current) return;
+        event.stopPropagation();
+        event.preventDefault();
+        suppressClickRef.current = false;
+      }}
+      onClick={onClick}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <button
-          type="button"
-          aria-label="Open now playing"
-          data-testid="player-cover"
-          onClick={openNowPlaying}
-          className="shrink-0 cursor-pointer rounded-[var(--radius-sm)]"
-        >
-          <PlayerCover
-            artworkId={track?.artworkId}
-            alt={title}
-            className="size-11"
-            sizes="44px"
-            eager
-            transitionName={pathname === "/now-playing" ? undefined : "player-cover"}
-          />
-        </button>
-        <div className="min-w-0">
-          <button
-            type="button"
-            data-testid="player-title"
-            onClick={openNowPlaying}
-            className="block max-w-full cursor-pointer truncate text-left text-sm font-medium hover:underline"
-          >
-            {title}
-          </button>
-          <p className="truncate text-xs text-muted-foreground">
-            {track === undefined ? (
-              "Nothing queued"
-            ) : (
-              <ArtistNames ids={track.artistIds} />
-            )}
-          </p>
-        </div>
-        {trackId !== null && <TrackLikeButton trackId={trackId} title={title} />}
-      </div>
-
-      <div className="flex min-w-0 flex-col items-center justify-center">
-        <SeekBar
-          className="w-full max-w-2xl"
-          fallbackDurationMs={track?.durationMs ?? 0}
-          disabled={trackId === null}
-        />
-        <div className="-mt-3 flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="player-previous"
-            aria-label="Previous track"
-            title="Previous"
-            disabled={empty}
-            onClick={() => player.previous()}
-          >
-            <SkipBack className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="player-toggle"
-            aria-label={playing ? "Pause" : "Play"}
-            title={playing ? "Pause" : "Play"}
-            disabled={empty}
-            onClick={() => player.toggle()}
-          >
-            {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="player-next"
-            aria-label="Next track"
-            title="Next"
-            disabled={empty}
-            onClick={() => player.next()}
-          >
-            <SkipForward className="size-4" />
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex min-w-0 items-center justify-end gap-0.5">
-        <Button
-          variant="ghost"
-          size="icon"
-          data-testid="player-shuffle"
-          aria-label="Shuffle"
-          title="Shuffle"
-          aria-pressed={shuffle}
-          className={cn("text-muted-foreground", shuffle && "text-primary")}
-          onClick={() => player.setShuffle(!shuffle)}
-        >
-          <Shuffle className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          data-testid="player-repeat"
-          aria-label={`Repeat: ${repeat}`}
-          title={`Repeat: ${repeat}`}
-          aria-pressed={repeat !== "off"}
-          className={cn("text-muted-foreground", repeat !== "off" && "text-primary")}
-          onClick={() => player.setRepeat(NEXT_REPEAT[repeat])}
-        >
-          {repeat === "one" ? <Repeat1 className="size-4" /> : <Repeat className="size-4" />}
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          data-testid="player-eternal"
-          aria-label="Eternal mode"
-          title={eternalEnabled ? `Eternal mode (${eternalStatus})` : "Eternal mode"}
-          aria-pressed={eternalEnabled}
-          disabled={trackId === null}
-          className={cn("text-muted-foreground", eternalEnabled && "text-primary")}
-          onClick={() => player.setEternal(!eternalEnabled)}
-        >
-          {eternalBusy ? (
-            <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          ) : (
-            <InfinityIcon className="size-4" />
-          )}
-        </Button>
-        <div className="ml-1 hidden items-center gap-1.5 lg:flex">
-          <Volume2 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <Slider
-            className="w-20"
-            min={0}
-            max={1}
-            step={0.01}
-            value={volume}
-            onValueChange={(next) => player.setVolume(next)}
-            aria-label="Volume"
-          />
-        </div>
+      <ProgressLine fallbackDurationMs={track?.durationMs ?? 0} />
+      <div ref={contentRef} className="flex h-full items-center gap-2 px-3 will-change-transform">
+        <TrackInfo compact onOpen={openNowPlaying} />
+        <Transport size="md" showPrevious={false} />
       </div>
     </div>
   );

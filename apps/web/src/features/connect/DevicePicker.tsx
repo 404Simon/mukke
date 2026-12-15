@@ -1,4 +1,4 @@
-import { Check, Laptop, Monitor, Smartphone } from "lucide-react";
+import { Check, Laptop, Monitor, Smartphone, Speaker } from "lucide-react";
 import { sendFrame } from "../../data/ws";
 import { Button } from "../../ui/button";
 import {
@@ -32,35 +32,27 @@ export default function DevicePicker() {
   if (devices.length === 0) return null;
   const active = devices.find((device) => device.id === activeDeviceId) ?? null;
   const otherActive = active !== null && active.id !== selfDeviceId;
-  const self = devices.find((device) => device.id === selfDeviceId) ?? null;
-  const triggerText = otherActive
-    ? `Playing on ${active.name}`
-    : self !== null
-      ? "This device"
-      : "Devices";
-  const triggerIcon = self?.client ?? "web";
+  const triggerLabel =
+    active === null
+      ? "Devices"
+      : otherActive
+        ? `Playing on ${active.name}`
+        : `${active.name} (this device)`;
   return (
-    <div data-testid="connect-device-picker-slot" className="flex shrink-0 items-center pr-2">
+    <div data-testid="connect-device-picker-slot" className="flex shrink-0 items-center">
       <Menu>
         <MenuTrigger
           render={
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               data-testid="connect-device-picker"
-              aria-label={`Devices: ${triggerText}`}
-              title={triggerText}
-              className="max-w-56 min-w-0 gap-1.5 px-2"
+              aria-label={triggerLabel}
+              title={triggerLabel}
             />
           }
         >
-          <ClientIcon client={triggerIcon} className="size-4 shrink-0" />
-          <span
-            data-testid={otherActive ? "connect-playing-on" : "connect-device-label"}
-            className="truncate"
-          >
-            {triggerText}
-          </span>
+          <Speaker className="size-4 shrink-0" />
         </MenuTrigger>
         <MenuContent align="end">
           <MenuLabel>Devices</MenuLabel>
