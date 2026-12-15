@@ -128,6 +128,7 @@ export class Engine implements PlayerController {
   private generation = 0;
   private eternalToken = 0;
   private eternalAbort: AbortController | undefined;
+  private decodeAbort: AbortController | undefined;
   private albumModeToken = 0;
   private albumMode: boolean | undefined;
   private plannedNextIndex: number | null | undefined;
@@ -786,12 +787,27 @@ export class Engine implements PlayerController {
     return pending;
   }
 
-  private decodeTrack(track: Track): Promise<AudioBuffer> {
+  private decodeSignal(): AbortSignal {
+    if (this.decodeAbort === undefined || this.decodeAbort.signal.aborted) {
+      this.decodeAbort = new AbortController();
+    }
+    return this.decodeAbort.signal;
+  }
+
+  private abortDecode(): void {
+    this.decodeAbort?.abort();
+    this.decodeAbort = undefined;
+    this.decoding.clear();
+  }
+
+  private decodeTrack(track: Track, signal?: AbortSignal): Promise<AudioBuffer> {
     const existing = this.decoding.get(track.id);
     if (existing !== undefined) return existing;
+    const effectiveSignal = signal ?? this.decodeSignal();
     const promise = (async () => {
       const context = this.ensureContext();
-      const data = await this.api.fetchAudio(track);
+      const data = await this.api.fetchAudio(track, effectiveSignal);
+      if (effectiveSignal.aborted) throw new DOMException("Aborted", "AbortError");
       return context.decodeAudioData(data);
     })();
     this.decoding.set(track.id, promise);
@@ -982,6 +998,7 @@ export class Engine implements PlayerController {
     this.interrupted = false;
     this.frozenChain = undefined;
     this.frozenPositionMs = undefined;
+    this.abortDecode();
     this.plannedNextIndex = undefined;
     this.cancelNextScheduled();
     this.releaseRetiring();
@@ -1021,6 +1038,8 @@ export class Engine implements PlayerController {
       return;
     }
     const gen = ++this.generation;
+    this.abortDecode();
+    this.decodeAbort = new AbortController();
     const context = this.ensureContext();
     if (this.state.playing) void context.resume().catch(() => undefined);
     this.set({ queue: { ...this.state.queue, index }, trackId: item.trackId, buffering: true });
@@ -1393,6 +1412,7 @@ export class Engine implements PlayerController {
         }
         return;
       } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         lastError = error;
       }
     }

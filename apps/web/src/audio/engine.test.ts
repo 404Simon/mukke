@@ -293,3 +293,33 @@ describe("buffer byte budget", () => {
     expect([...inner.buffers.keys()]).toEqual(["cur"]);
   });
 });
+
+describe("abort superseded decodes", () => {
+  test("rapid next aborts the previous fetch signal", async () => {
+    const tracks = new Map([
+      ["a", makeTrack("a")],
+      ["b", makeTrack("b")],
+    ]);
+    const signals: Array<AbortSignal | undefined> = [];
+    const fetchAudio = vi.fn(
+      (_track: Track, signal?: AbortSignal) =>
+        new Promise<ArrayBuffer>((_resolve, reject) => {
+          signals.push(signal);
+          signal?.addEventListener(
+            "abort",
+            () => reject(new DOMException("Aborted", "AbortError")),
+            { once: true },
+          );
+        }),
+    );
+    const api: AudioApi = { ...makeApi(tracks), fetchAudio };
+    const { engine } = makeEngine(api, new FakeAudioContext(), { crossfadeSeconds: 3 });
+    engine.playQueue(["a", "b"], 0);
+    await vi.waitFor(() => expect(fetchAudio).toHaveBeenCalledTimes(1));
+
+    engine.next();
+    await vi.waitFor(() => expect(fetchAudio).toHaveBeenCalledTimes(2));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+  });
+});
