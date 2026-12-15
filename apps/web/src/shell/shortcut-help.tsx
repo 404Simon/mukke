@@ -37,9 +37,9 @@ export function ShortcutHelp() {
           </div>
           <SheetClose
             aria-label="Close keyboard shortcuts"
-            className="inline-flex size-8 items-center justify-center rounded-[var(--control-radius)] text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="relative inline-flex size-(--control-h) min-h-(--control-h) min-w-(--control-h) shrink-0 cursor-pointer items-center justify-center rounded-[var(--control-radius)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
           >
-            <X className="size-4" />
+            <X className="size-(--icon)" />
           </SheetClose>
         </div>
         <div className="flex flex-col gap-5 overflow-y-auto">

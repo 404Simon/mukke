@@ -7,6 +7,7 @@ import {
   Music2,
   Search,
   User as UserIcon,
+  X,
 } from "lucide-react";
 import {
   useEffect,
@@ -23,6 +24,7 @@ import { Command, CommandInput } from "../ui/command";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { Kbd } from "../ui/kbd";
 import { cn } from "../ui/utils";
+import { cssPx, useMediaQuery } from "./media";
 import { isTypingTarget, useRegistry } from "./registry";
 import { useShellUi } from "./ui-state";
 
@@ -39,7 +41,7 @@ type PaletteRow =
     };
 
 const HEADER_HEIGHT = 28;
-const ITEM_HEIGHT = 32;
+const ITEM_HEIGHT = cssPx("--row-h", 48) - 16;
 
 function includesTokens(haystack: string, tokens: string[]): boolean {
   if (tokens.length === 0) return true;
@@ -59,6 +61,7 @@ export default function CommandPalette() {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const showHints = useMediaQuery("(hover: hover) and (pointer: fine)");
 
   const rows = useMemo(() => {
     void storeVersion;
@@ -85,7 +88,7 @@ export default function CommandPalette() {
             key: `track:${track.id}`,
             title: track.title,
             subtitle: [artists.join(", "), album?.title].filter(Boolean).join(" · "),
-            icon: <Music2 className="size-4" />,
+            icon: <Music2 className="size-(--icon)" />,
             run: () => navigate(`/albums/${track.albumId}`),
           });
         } else if (hit.kind === "album") {
@@ -97,7 +100,7 @@ export default function CommandPalette() {
             key: `album:${album.id}`,
             title: album.title,
             subtitle: artist?.name,
-            icon: <AlbumIcon className="size-4" />,
+            icon: <AlbumIcon className="size-(--icon)" />,
             run: () => navigate(`/albums/${album.id}`),
           });
         } else {
@@ -108,7 +111,7 @@ export default function CommandPalette() {
             key: `artist:${artist.id}`,
             title: artist.name,
             subtitle: "Artist",
-            icon: <UserIcon className="size-4" />,
+            icon: <UserIcon className="size-(--icon)" />,
             run: () => navigate(`/artists/${artist.id}`),
           });
         }
@@ -127,7 +130,7 @@ export default function CommandPalette() {
           key: `playlist:${playlist.id}`,
           title: playlist.name,
           subtitle: playlist.description.length > 0 ? playlist.description : "Playlist",
-          icon: <ListMusic className="size-4" />,
+          icon: <ListMusic className="size-(--icon)" />,
           run: () => navigate(`/playlists/${playlist.id}`),
         });
       }
@@ -149,7 +152,7 @@ export default function CommandPalette() {
           key: `command:${command.id}`,
           title: command.title,
           subtitle: command.section,
-          icon: Icon === undefined ? <CommandIcon className="size-4" /> : <Icon className="size-4" />,
+          icon: Icon === undefined ? <CommandIcon className="size-(--icon)" /> : <Icon className="size-(--icon)" />,
           shortcut: command.shortcut,
           run: () => {
             closePalette();
@@ -171,7 +174,7 @@ export default function CommandPalette() {
         type: "item",
         key: `query:${command.id}`,
         title: `${command.title} “${trimmed}”`,
-        icon: <Icon className="size-4" />,
+        icon: <Icon className="size-(--icon)" />,
         run: () => {
           closePalette();
           void command.run(trimmed);
@@ -242,24 +245,35 @@ export default function CommandPalette() {
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <Command className="rounded-none border-0 shadow-none">
-          <CommandInput
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search library, playlists and commands"
-            aria-label="Search library, playlists and commands"
-            aria-controls="command-palette-list"
-            autoFocus
-          />
+          <div className="relative">
+            <CommandInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search library, playlists and commands"
+              aria-label="Search library, playlists and commands"
+              aria-controls="command-palette-list"
+              autoFocus
+              className="pr-12"
+            />
+            <button
+              type="button"
+              aria-label="Close search"
+              onClick={closePalette}
+              className="absolute right-1 top-1/2 inline-flex size-(--control-h) min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
+            >
+              <X className="size-(--icon)" />
+            </button>
+          </div>
           <div
             id="command-palette-list"
             ref={parentRef}
             data-slot="command-list"
             role="listbox"
-            className="relative h-[340px] overflow-y-auto p-1"
+            className="relative h-[min(340px,55dvh)] overflow-y-auto p-1"
           >
             {rows.length === 0 ? (
               <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Search className="size-4" />
+                <Search className="size-(--icon)" />
                 No results for “{query}”
               </div>
             ) : (
@@ -290,13 +304,15 @@ export default function CommandPalette() {
                       aria-selected={selected}
                       data-selected={selected ? "" : undefined}
                       className={cn(
-                        "absolute left-0 top-0 flex h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground",
+                        "absolute left-0 top-0 flex min-h-(--control-h) w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']",
                       )}
                       style={{
                         height: virtualRow.size,
                         transform: `translateY(${virtualRow.start}px)`,
                       }}
-                      onPointerMove={() => setActiveIndex(virtualRow.index)}
+                      onPointerMove={(event) => {
+                        if (event.pointerType === "mouse") setActiveIndex(virtualRow.index);
+                      }}
                       onClick={row.run}
                     >
                       <span className="shrink-0 text-muted-foreground">{row.icon}</span>
@@ -313,6 +329,7 @@ export default function CommandPalette() {
               </div>
             )}
           </div>
+          {showHints && (
           <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <Kbd>↑</Kbd>
@@ -328,6 +345,7 @@ export default function CommandPalette() {
               close
             </span>
           </div>
+          )}
         </Command>
       </DialogContent>
     </Dialog>
