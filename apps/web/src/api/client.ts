@@ -91,7 +91,11 @@ export function toApiError(error: unknown, response: Response): ApiError {
 const middleware: Middleware = {
   onRequest({ request }) {
     request.headers.set("X-Mukke", "1");
-    return request;
+    const path = new URL(request.url, "http://localhost").pathname;
+    const timeout = AbortSignal.timeout(path.endsWith("/api/v1/sync") ? 30_000 : 8_000);
+    const signal =
+      typeof AbortSignal.any === "function" ? AbortSignal.any([request.signal, timeout]) : timeout;
+    return new Request(request, { signal });
   },
   onResponse({ request, response }) {
     if (response.status === 401) {
