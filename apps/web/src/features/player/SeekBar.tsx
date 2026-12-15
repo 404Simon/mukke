@@ -49,10 +49,12 @@ export function SeekBar({
   className?: string;
 }) {
   const trackId = usePlayerSelector((state) => state.trackId);
+  const playing = usePlayerSelector((state) => state.playing);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const fillRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLDivElement | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
   const currentRef = useRef<HTMLSpanElement | null>(null);
   const durationRef = useRef<HTMLSpanElement | null>(null);
   const widthRef = useRef(0);
@@ -62,6 +64,8 @@ export function SeekBar({
   const lastSecondRef = useRef(-1);
   const lastDurationSecondRef = useRef(-1);
   const lastRatioRef = useRef(-1);
+  const seenTrackRef = useRef<string | null>(null);
+  const paintRef = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     durationMsRef.current = fallbackDurationMs;
@@ -80,66 +84,72 @@ export function SeekBar({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
-    let frame = 0;
-    lastSecondRef.current = -1;
-    lastDurationSecondRef.current = -1;
-    lastRatioRef.current = -1;
-    const paint = (ratio: number, positionMs: number, durationMs: number) => {
-      if (ratio !== lastRatioRef.current) {
-        lastRatioRef.current = ratio;
-        if (fillRef.current !== null) {
-          fillRef.current.style.transform = `scaleX(${ratio})`;
-        }
-        if (thumbRef.current !== null) {
-          thumbRef.current.style.transform = `translateX(${ratio * widthRef.current}px) translateY(-50%)`;
-        }
+  const paint = () => {
+    if (seenTrackRef.current !== trackId) {
+      seenTrackRef.current = trackId;
+      lastSecondRef.current = -1;
+      lastDurationSecondRef.current = -1;
+      lastRatioRef.current = -1;
+    }
+    const measured = player.position();
+    const durationMs = measured.durationMs > 0 ? measured.durationMs : durationMsRef.current;
+    const positionMs =
+      previewRef.current === null ? measured.positionMs : previewRef.current * durationMs;
+    const ratio = durationMs > 0 ? clampRatio(positionMs / durationMs) : 0;
+    const dragging = draggingRef.current !== null;
+    if (ratio !== lastRatioRef.current) {
+      lastRatioRef.current = ratio;
+      if (fillRef.current !== null) {
+        fillRef.current.style.transform = `scaleX(${ratio})`;
       }
-      const root = rootRef.current;
-      const second = Math.max(0, Math.floor(positionMs / 1000));
-      if (second !== lastSecondRef.current) {
-        lastSecondRef.current = second;
-        if (currentRef.current !== null) {
-          currentRef.current.textContent = formatTime(positionMs);
-        }
-        if (root !== null) {
-          root.setAttribute("aria-valuenow", String(second));
-          root.setAttribute(
-            "aria-valuetext",
-            `${formatTime(positionMs)} of ${formatTime(durationMs)}`,
-          );
-        }
+      if (thumbRef.current !== null) {
+        thumbRef.current.style.transform = `translateX(${ratio * widthRef.current}px) translateY(-50%)`;
       }
-      const durationSecond = Math.max(0, Math.floor(durationMs / 1000));
-      if (durationSecond !== lastDurationSecondRef.current) {
-        lastDurationSecondRef.current = durationSecond;
-        if (durationRef.current !== null) {
-          durationRef.current.textContent = formatTime(durationMs);
-        }
-        if (root !== null) {
-          root.setAttribute("aria-valuemax", String(durationSecond));
-        }
+      if (bubbleRef.current !== null) {
+        bubbleRef.current.style.transform = `translateX(${ratio * widthRef.current}px) translateX(-50%) translateY(-50%) translateY(-14px)`;
+        if (dragging) bubbleRef.current.textContent = formatTime(positionMs);
       }
-    };
-    const tick = () => {
-      const measured = player.position();
-      const durationMs = measured.durationMs > 0 ? measured.durationMs : durationMsRef.current;
-      const positionMs =
-        previewRef.current === null
-          ? measured.positionMs
-          : previewRef.current * durationMs;
-      const ratio = durationMs > 0 ? clampRatio(positionMs / durationMs) : 0;
-      paint(ratio, positionMs, durationMs);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [trackId]);
+    }
+    if (thumbRef.current !== null) {
+      thumbRef.current.style.opacity = dragging ? "1" : "";
+    }
+    if (bubbleRef.current !== null) {
+      bubbleRef.current.style.opacity = dragging ? "1" : "";
+    }
+    const root = rootRef.current;
+    const second = Math.max(0, Math.floor(positionMs / 1000));
+    if (second !== lastSecondRef.current) {
+      lastSecondRef.current = second;
+      if (currentRef.current !== null) {
+        currentRef.current.textContent = formatTime(positionMs);
+      }
+      if (root !== null) {
+        root.setAttribute("aria-valuenow", String(second));
+        root.setAttribute(
+          "aria-valuetext",
+          `${formatTime(positionMs)} of ${formatTime(durationMs)}`,
+        );
+      }
+    }
+    const durationSecond = Math.max(0, Math.floor(durationMs / 1000));
+    if (durationSecond !== lastDurationSecondRef.current) {
+      lastDurationSecondRef.current = durationSecond;
+      if (durationRef.current !== null) {
+        durationRef.current.textContent = formatTime(durationMs);
+      }
+      if (root !== null) {
+        root.setAttribute("aria-valuemax", String(durationSecond));
+      }
+    }
+  };
+  paintRef.current = paint;
+  usePositionPaint(playing, paint, [trackId]);
 
   const updatePreview = (clientX: number) => {
     const root = rootRef.current;
     if (root === null) return;
     previewRef.current = ratioFromPointer(root, clientX);
+    paintRef.current();
   };
 
   const finishDrag = (clientX: number | null) => {
@@ -153,8 +163,11 @@ export function SeekBar({
     const ratio = previewRef.current;
     previewRef.current = null;
     if (ratio !== null) {
-      player.seek(ratio * durationMsRef.current);
+      const measured = player.position().durationMs;
+      const durationMs = measured > 0 ? measured : durationMsRef.current;
+      player.seek(ratio * durationMs);
     }
+    paintRef.current();
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -183,6 +196,7 @@ export function SeekBar({
     if (rootRef.current?.hasPointerCapture(pointerId) === true) {
       rootRef.current.releasePointerCapture(pointerId);
     }
+    paintRef.current();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -223,8 +237,8 @@ export function SeekBar({
         onKeyDown={onKeyDown}
         className={
           disabled
-            ? "group relative flex h-5 w-full cursor-default items-center opacity-64"
-            : "group relative flex h-5 w-full cursor-pointer touch-none items-center"
+            ? "group relative flex h-(--hit) w-full cursor-default items-center opacity-64"
+            : "group relative flex h-(--hit) w-full cursor-pointer touch-none items-center"
         }
       >
         <div
@@ -237,8 +251,19 @@ export function SeekBar({
             style={{ transform: "scaleX(0)" }}
           />
           <div
+            ref={bubbleRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-0 rounded bg-foreground px-1.5 py-0.5 text-[11px] whitespace-nowrap text-background opacity-0 tabular shadow-xs"
+            style={{
+              transform:
+                "translateX(0px) translateX(-50%) translateY(-50%) translateY(-14px)",
+            }}
+          >
+            0:00
+          </div>
+          <div
             ref={thumbRef}
-            className="pointer-events-none absolute top-1/2 left-0 size-3 rounded-full bg-foreground opacity-0 shadow-xs group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="pointer-events-none absolute top-1/2 left-0 size-3 rounded-full bg-foreground opacity-0 shadow-xs group-hover:opacity-100 group-focus-visible:opacity-100 [@media(pointer:coarse)]:size-(--icon) [@media(pointer:coarse)]:opacity-100"
             style={{ transform: "translateX(0px) translateY(-50%)" }}
           />
         </div>
