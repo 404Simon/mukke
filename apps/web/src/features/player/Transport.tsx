@@ -1,6 +1,7 @@
 import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { player } from "../../audio";
 import { Button } from "../../ui/button";
+import { Spinner } from "../../ui/spinner";
 import { cn } from "../../ui/utils";
 import { usePlayerSelector } from "./player-hooks";
 
@@ -14,6 +15,7 @@ export function Transport({
   showNext?: boolean;
 }) {
   const playing = usePlayerSelector((state) => state.playing);
+  const buffering = usePlayerSelector((state) => state.buffering);
   const trackId = usePlayerSelector((state) => state.trackId);
   const queueLength = usePlayerSelector((state) => state.queue.items.length);
   const disabled = trackId === null || queueLength === 0;
@@ -44,7 +46,9 @@ export function Transport({
         className={cn(large && "size-16")}
         onClick={() => player.toggle()}
       >
-        {playing ? (
+        {buffering ? (
+          <Spinner className={cn(large ? "size-8" : "size-4")} />
+        ) : playing ? (
           <Pause className={cn(large ? "size-8" : "size-4")} />
         ) : (
           <Play className={cn(large ? "size-8" : "size-4")} />
