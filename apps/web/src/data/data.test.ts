@@ -9,6 +9,7 @@ import type {
   SyncResponse,
   Track,
 } from "../api/types";
+import { applyPersistOperations } from "./persist";
 import { SearchIndex, foldText, initSearch, rebuildSearchIndex, search, tokenize } from "./search";
 import { LibraryStore, likeKey, store as liveStore } from "./store";
 import { SyncController, useSyncStatus, type SyncApi, type SyncPersistence } from "./sync";
@@ -201,6 +202,62 @@ describe("library store", () => {
     expect(store.getPlaylist("p2")).toBeUndefined();
     rollbackDelete();
     expect(store.getPlaylist("p2")?.name).toBe("Focus");
+  });
+});
+
+describe("persistence batching", () => {
+  test("bulkPut and bulkDelete are called once per table per batch, chunked at 500", async () => {
+    const orphans: string[] = [];
+    function fakeTable<T>() {
+      const puts: T[][] = [];
+      const dels: string[][] = [];
+      return {
+        puts,
+        dels,
+        bulkPut: async (items: readonly T[]) => {
+          puts.push([...items]);
+        },
+        bulkDelete: async (ids: readonly string[]) => {
+          dels.push([...ids]);
+        },
+        where: (_index: string) => ({
+          equals: (id: string) => ({
+            delete: async () => {
+              orphans.push(id);
+            },
+          }),
+        }),
+      };
+    }
+    const tables = {
+      artists: fakeTable<Artist>(),
+      albums: fakeTable<Album>(),
+      tracks: fakeTable<Track>(),
+      playlists: fakeTable<Playlist>(),
+      playlistItems: fakeTable<PlaylistItem>(),
+      likes: fakeTable<unknown>(),
+    };
+    const db = tables as unknown as Parameters<typeof applyPersistOperations>[0];
+    await applyPersistOperations(db, [
+      { entity: "artist", op: "upsert", id: "ar1", data: artist("ar1", "Alpha") },
+      { entity: "artist", op: "upsert", id: "ar2", data: artist("ar2", "Zed") },
+      { entity: "track", op: "upsert", id: "t1", data: track("t1", "Morning", "al1", ["ar1"]) },
+      { entity: "like", op: "upsert", id: "track:t1", data: like("track", "t1", 3) },
+      { entity: "track", op: "delete", id: "t2" },
+      { entity: "playlist", op: "delete", id: "p1" },
+    ]);
+    expect(tables.artists.puts).toHaveLength(1);
+    expect(tables.artists.puts[0]).toHaveLength(2);
+    expect(tables.tracks.puts).toHaveLength(1);
+    expect(tables.tracks.dels).toEqual([["t2"]]);
+    expect(tables.albums.puts).toEqual([]);
+    expect(tables.likes.puts[0]).toEqual([{ kind: "track", itemId: "t1", createdAt: 3, key: "track:t1" }]);
+    expect(orphans).toEqual(["p1"]);
+
+    const many: Track[] = [];
+    for (let i = 0; i < 501; i += 1) many.push(track(`t${i}`, `Song ${i}`, "al1", ["ar1"]));
+    await applyPersistOperations(db, many.map((item) => ({ entity: "track" as const, op: "upsert" as const, id: item.id, data: item })));
+    expect(tables.tracks.puts.slice(1).map((chunk) => chunk.length)).toEqual([500, 1]);
   });
 });
 

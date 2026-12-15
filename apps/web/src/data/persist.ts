@@ -62,29 +62,52 @@ function entityTables(d: MukkeDb) {
   ] as const;
 }
 
-function applyPersistOperations(d: MukkeDb, operations: EntityPatch[]): Promise<unknown> {
-  const tasks: Promise<unknown>[] = [];
+const BULK_CHUNK = 500;
+
+async function applyTable<T>(table: Table<T, string>, puts: readonly T[], deletes: readonly string[]) {
+  for (let i = 0; i < puts.length; i += BULK_CHUNK) await table.bulkPut(puts.slice(i, i + BULK_CHUNK));
+  for (let i = 0; i < deletes.length; i += BULK_CHUNK) await table.bulkDelete(deletes.slice(i, i + BULK_CHUNK));
+}
+
+export async function applyPersistOperations(d: MukkeDb, operations: EntityPatch[]): Promise<void> {
+  const puts = {
+    artists: [] as Artist[],
+    albums: [] as Album[],
+    tracks: [] as Track[],
+    playlists: [] as Playlist[],
+    playlistItems: [] as PlaylistItem[],
+    likes: [] as LikeRow[],
+  };
+  const deletes = {
+    artists: [] as string[],
+    albums: [] as string[],
+    tracks: [] as string[],
+    playlists: [] as string[],
+    playlistItems: [] as string[],
+    likes: [] as string[],
+  };
+  const orphanedPlaylists: string[] = [];
   for (const change of operations) {
     if (change.op === "delete") {
       switch (change.entity) {
         case "artist":
-          tasks.push(d.artists.delete(change.id));
+          deletes.artists.push(change.id);
           break;
         case "album":
-          tasks.push(d.albums.delete(change.id));
+          deletes.albums.push(change.id);
           break;
         case "track":
-          tasks.push(d.tracks.delete(change.id));
+          deletes.tracks.push(change.id);
           break;
         case "playlist":
-          tasks.push(d.playlists.delete(change.id));
-          tasks.push(d.playlistItems.where("playlistId").equals(change.id).delete());
+          deletes.playlists.push(change.id);
+          orphanedPlaylists.push(change.id);
           break;
         case "playlistItem":
-          tasks.push(d.playlistItems.delete(change.id));
+          deletes.playlistItems.push(change.id);
           break;
         case "like":
-          tasks.push(d.likes.delete(change.id));
+          deletes.likes.push(change.id);
           break;
       }
       continue;
@@ -93,28 +116,36 @@ function applyPersistOperations(d: MukkeDb, operations: EntityPatch[]): Promise<
     if (data === undefined || data === null) continue;
     switch (change.entity) {
       case "artist":
-        tasks.push(d.artists.put(data as Artist));
+        puts.artists.push(data as Artist);
         break;
       case "album":
-        tasks.push(d.albums.put(data as Album));
+        puts.albums.push(data as Album);
         break;
       case "track":
-        tasks.push(d.tracks.put(data as Track));
+        puts.tracks.push(data as Track);
         break;
       case "playlist":
-        tasks.push(d.playlists.put(data as Playlist));
+        puts.playlists.push(data as Playlist);
         break;
       case "playlistItem":
-        tasks.push(d.playlistItems.put(data as PlaylistItem));
+        puts.playlistItems.push(data as PlaylistItem);
         break;
       case "like": {
         const like = data as Like;
-        tasks.push(d.likes.put({ ...like, key: likeKey(like.kind, like.itemId) }));
+        puts.likes.push({ ...like, key: likeKey(like.kind, like.itemId) });
         break;
       }
     }
   }
-  return Promise.all(tasks);
+  await applyTable(d.artists, puts.artists, deletes.artists);
+  await applyTable(d.albums, puts.albums, deletes.albums);
+  await applyTable(d.tracks, puts.tracks, deletes.tracks);
+  await applyTable(d.playlists, puts.playlists, deletes.playlists);
+  await applyTable(d.playlistItems, puts.playlistItems, deletes.playlistItems);
+  await applyTable(d.likes, puts.likes, deletes.likes);
+  for (const playlistId of orphanedPlaylists) {
+    await d.playlistItems.where("playlistId").equals(playlistId).delete();
+  }
 }
 
 const TABLE_KEYS = {
