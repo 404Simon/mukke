@@ -118,6 +118,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
 
   const repeatButton = page.getByTestId("player-repeat");
   await repeatButton.click();
+  await expect(repeatButton).toHaveAttribute("aria-label", "Repeat: all");
   await repeatButton.click();
   await expect(repeatButton).toHaveAttribute("aria-label", "Repeat: one");
   await page.getByRole("button", { name: "Play Night" }).click();

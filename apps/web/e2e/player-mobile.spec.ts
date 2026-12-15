@@ -100,6 +100,7 @@ async function createPlaylist(page: Page, name: string, trackIds: string[]): Pro
 async function setRepeatOne(page: Page): Promise<void> {
   const repeat = page.getByTestId("player-repeat").first();
   await repeat.click();
+  await expect(repeat).toHaveAttribute("aria-label", "Repeat: all");
   await repeat.click();
   await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
 }
@@ -145,6 +146,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
+  await page.waitForTimeout(400);
 
   const boxAgain = await bar.boundingBox();
   expect(boxAgain).not.toBeNull();
@@ -166,6 +168,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
+  await page.waitForTimeout(400);
 
   const toggle = page.getByTestId("player-toggle");
   await toggle.click();
@@ -206,6 +209,7 @@ test("phone full player: transport, seek, queue tabs, device picker, tap and tou
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
     const repeat = nowPlaying.getByTestId("player-repeat");
     await repeat.click();
+    await expect(repeat).toHaveAttribute("aria-label", "Repeat: all");
     await repeat.click();
     await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
 
