@@ -59,7 +59,7 @@ export default function DevUi() {
   const [checked, setChecked] = useState(true);
   const [query, setQuery] = useState("");
   return (
-    <main className="min-h-screen bg-background p-6 text-foreground">
+    <main className="min-h-dvh overflow-y-auto bg-background px-6 py-6 text-foreground">
       <div className="mx-auto flex max-w-5xl flex-col gap-4">
         <h1 className="text-xl font-semibold tracking-tight">UI primitives</h1>
         <Section title="Button">
