@@ -120,7 +120,7 @@ function AccountMenu() {
               key={option.mode}
               value={option.mode}
               closeOnClick
-              className="relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64"
+              className={`relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 ${HIT_AREA}`}
             >
               <ThemeIcon mode={option.mode} />
               <span className="flex-1">{option.label}</span>

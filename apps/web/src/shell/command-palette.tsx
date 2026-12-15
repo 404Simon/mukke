@@ -257,7 +257,7 @@ export default function CommandPalette() {
             />
             <button
               type="button"
-              aria-label="Close search"
+              aria-label="Close"
               onClick={closePalette}
               className="absolute right-1 top-1/2 inline-flex size-(--control-h) min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
             >
