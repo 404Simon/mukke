@@ -18,7 +18,7 @@ export function toast(options: ToastOptions): string {
     title: options.title,
     description: options.description,
     type: options.type,
-    timeout: options.timeout,
+    timeout: options.timeout ?? (options.action === undefined ? undefined : 8000),
     actionProps:
       options.action === undefined
         ? undefined
@@ -26,7 +26,7 @@ export function toast(options: ToastOptions): string {
             children: options.action.label,
             onClick: options.action.onClick,
             className:
-              "ml-auto rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent",
+              "ml-auto min-h-(--hit) min-w-(--hit) rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent",
           },
   });
 }
@@ -37,7 +37,7 @@ function ToastViewport() {
     <BaseToast.Portal>
       <BaseToast.Viewport
         data-slot="toast-viewport"
-        className="fixed right-4 bottom-4 z-[100] flex w-full max-w-sm flex-col gap-2 outline-none"
+        className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 z-[100] flex w-[min(24rem,calc(100vw-1rem))] -translate-x-1/2 flex-col gap-2 outline-none md:top-auto md:right-4 md:bottom-[calc(var(--player-height)+1rem)] md:left-auto md:w-full md:max-w-sm md:translate-x-0"
       >
         {manager.toasts.map((item) => (
           <BaseToast.Root
@@ -51,10 +51,10 @@ function ToastViewport() {
                 <BaseToast.Title className="text-sm font-medium" />
                 <BaseToast.Description className="mt-0.5 text-sm text-muted-foreground" />
               </div>
-              <BaseToast.Action className="rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent" />
+              <BaseToast.Action className="min-h-(--hit) min-w-(--hit) rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent" />
               <BaseToast.Close
                 aria-label="Dismiss notification"
-                className="inline-flex size-6 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="inline-flex min-h-(--hit) min-w-(--hit) items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 <X className="size-4" />
               </BaseToast.Close>
