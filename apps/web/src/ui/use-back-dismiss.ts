@@ -46,24 +46,37 @@ export function useBackDismiss(open: boolean, close: () => void): void {
   closeRef.current = close;
   const pushedRef = useRef(false);
   const suppressRef = useRef(false);
+  const releaseTimerRef = useRef<number | null>(null);
+
+  const release = (): void => {
+    if (releaseTimerRef.current !== null) {
+      window.clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    }
+    if (!pushedRef.current) return;
+    pushedRef.current = false;
+    removeFromStack(id);
+    if (overlayStateId() !== id) return;
+    suppressRef.current = true;
+    const consume = (): void => {
+      suppressRef.current = false;
+      window.removeEventListener("popstate", consume);
+    };
+    window.addEventListener("popstate", consume);
+    history.back();
+  };
+  const releaseRef = useRef(release);
+  releaseRef.current = release;
 
   useEffect(() => {
     if (!open) {
-      if (!pushedRef.current) return;
-      pushedRef.current = false;
-      removeFromStack(id);
-      if (overlayStateId() === id) {
-        suppressRef.current = true;
-        const consume = (): void => {
-          suppressRef.current = false;
-          window.removeEventListener("popstate", consume);
-        };
-        window.addEventListener("popstate", consume);
-        history.back();
-      }
+      releaseRef.current();
       return;
     }
-    if (!pushedRef.current) {
+    if (releaseTimerRef.current !== null) {
+      window.clearTimeout(releaseTimerRef.current);
+      releaseTimerRef.current = null;
+    } else if (!pushedRef.current) {
       const state: unknown = history.state;
       const base =
         state !== null && typeof state === "object" ? (state as object) : {};
@@ -80,6 +93,9 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       closeRef.current();
     };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      releaseTimerRef.current = window.setTimeout(() => releaseRef.current(), 0);
+    };
   }, [id, open]);
 }
