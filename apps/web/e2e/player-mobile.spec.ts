@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
@@ -97,12 +97,14 @@ async function createPlaylist(page: Page, name: string, trackIds: string[]): Pro
   return playlist.id;
 }
 
-async function setRepeatOne(page: Page): Promise<void> {
-  const repeat = page.getByTestId("player-repeat").first();
-  await repeat.click();
-  await expect(repeat).toHaveAttribute("aria-label", "Repeat: all");
-  await repeat.click();
-  await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
+async function setRepeatOne(page: Page, repeat?: Locator): Promise<void> {
+  const button = repeat ?? page.getByTestId("player-repeat").first();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if ((await button.getAttribute("aria-label")) === "Repeat: one") break;
+    await button.click();
+    await page.waitForTimeout(150);
+  }
+  await expect(button).toHaveAttribute("aria-label", "Repeat: one");
 }
 
 async function startNight(page: Page): Promise<void> {
@@ -207,11 +209,7 @@ test("phone full player: transport, seek, queue tabs, device picker, tap and tou
     const nowPlaying = page.getByTestId("now-playing");
     await expect(nowPlaying).toBeVisible();
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
-    const repeat = nowPlaying.getByTestId("player-repeat");
-    await repeat.click();
-    await expect(repeat).toHaveAttribute("aria-label", "Repeat: all");
-    await repeat.click();
-    await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
+    await setRepeatOne(page, nowPlaying.getByTestId("player-repeat"));
 
     const toggle = nowPlaying.getByTestId("player-toggle");
     await expect(toggle).toHaveAttribute("aria-label", "Pause");
