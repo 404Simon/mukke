@@ -158,12 +158,12 @@ export function LibraryPage() {
               renderItem={(item: ScanError) => (
                 <div
                   data-testid="scan-error-row"
-                  className="flex h-14 flex-col justify-center border-b border-border/60 last:border-b-0"
+                  className="flex min-h-14 flex-col justify-center border-b border-border/60 py-1.5 last:border-b-0"
                 >
-                  <p className="truncate font-mono text-xs text-foreground" title={item.path}>
+                  <p className="break-all whitespace-normal font-mono text-xs text-foreground">
                     {item.path.length > 0 ? item.path : "(scan)"}
                   </p>
-                  <p className="truncate text-xs text-red-600 dark:text-red-400" title={item.message}>
+                  <p className="break-all whitespace-normal text-xs text-red-600 dark:text-red-400">
                     {item.message}
                   </p>
                 </div>

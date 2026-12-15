@@ -355,6 +355,11 @@ export function UsersPage() {
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">{user.role}</p>
+                    {lastAdmin && (
+                      <p className="text-xs text-muted-foreground">
+                        Last admin — promote another admin first
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 sm:contents">
                     <div className="w-full sm:w-32">
@@ -368,7 +373,6 @@ export function UsersPage() {
                       >
                         <SelectTrigger
                           aria-label={`Role for ${user.username}`}
-                          title={lastAdmin ? "Promote another admin first" : undefined}
                           className="w-full"
                         >
                           <SelectValue />
@@ -395,7 +399,6 @@ export function UsersPage() {
                         size="icon"
                         disabled={lastAdmin || busy}
                         aria-label={`Delete ${user.username}`}
-                        title={lastAdmin ? "Cannot delete the last admin" : "Delete user"}
                         onClick={() => setDeleteTarget(user)}
                       >
                         <Trash2 className="size-4" />
