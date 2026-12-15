@@ -592,7 +592,7 @@ impl CoverArtArchive for HttpCoverArt {
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<Option<Vec<u8>>>> {
         Box::pin(async move {
-            let url = format!("{}/release/{release_mbid}/front", self.base_url);
+            let url = format!("{}/release/{release_mbid}/front-1200", self.base_url);
             let request = self.client.get(url).send();
             let response = tokio::select! {
                 biased;
