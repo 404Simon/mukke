@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../../ui/spinner";
+import { RouteSkeleton } from "../../shell/route-skeleton";
 
 const NowPlayingPage = lazy(() =>
   import("../../features/player/NowPlayingPage").then((module) => ({
@@ -15,11 +15,7 @@ export const Route = createFileRoute("/_app/now-playing")({
 function NowPlayingRoute() {
   return (
     <Suspense
-      fallback={
-        <div className="grid h-full place-items-center">
-          <Spinner />
-        </div>
-      }
+      fallback={<RouteSkeleton />}
     >
       <NowPlayingPage />
     </Suspense>

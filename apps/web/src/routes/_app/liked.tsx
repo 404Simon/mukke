@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../../ui/spinner";
+import { RouteSkeleton } from "../../shell/route-skeleton";
 
 const LikedPage = lazy(() =>
   import("../../features/playlists/LikedPage").then((module) => ({
@@ -11,11 +11,7 @@ const LikedPage = lazy(() =>
 export const Route = createFileRoute("/_app/liked")({
   component: () => (
     <Suspense
-      fallback={
-        <div className="grid h-full place-items-center">
-          <Spinner />
-        </div>
-      }
+      fallback={<RouteSkeleton />}
     >
       <LikedPage />
     </Suspense>

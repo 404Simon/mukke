@@ -26,7 +26,6 @@ function resetRegistry() {
     commands: [],
     keybindings: [],
     playerBar: [],
-    miniPlayer: [],
     rightPanels: [],
     topbarRight: [],
     sidebar: [],
@@ -107,7 +106,6 @@ describe("keybinding registry", () => {
       commands: [{ id: "x.cmd", title: "X", run: () => undefined }],
       keybindings: [{ keys: "p", description: "Play" }],
       playerBar: Component,
-      miniPlayer: [Component],
       rightPanel: [{ name: "queue", component: Component }],
       topbarRight: [Component],
       sidebar: Component,
@@ -118,7 +116,6 @@ describe("keybinding registry", () => {
     expect(state.commands.map((item) => item.id)).toContain("x.cmd");
     expect(state.keybindings.map((item) => item.keys)).toContain("p");
     expect(state.playerBar).toEqual([Component]);
-    expect(state.miniPlayer).toEqual([Component]);
     expect(state.rightPanels[0]?.name).toBe("queue");
     expect(state.topbarRight).toEqual([Component]);
     expect(state.sidebar).toEqual([Component]);

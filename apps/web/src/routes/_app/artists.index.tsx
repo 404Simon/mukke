@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../../ui/spinner";
+import { RouteSkeleton } from "../../shell/route-skeleton";
 
 const ArtistsPage = lazy(() =>
   import("../../features/library/ArtistsPage").then((module) => ({
@@ -11,11 +11,7 @@ const ArtistsPage = lazy(() =>
 export const Route = createFileRoute("/_app/artists/")({
   component: () => (
     <Suspense
-      fallback={
-        <div className="grid h-full place-items-center">
-          <Spinner />
-        </div>
-      }
+      fallback={<RouteSkeleton />}
     >
       <ArtistsPage />
     </Suspense>

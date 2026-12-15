@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../../ui/spinner";
+import { RouteSkeleton } from "../../shell/route-skeleton";
 
 const AlbumPage = lazy(() =>
   import("../../features/library/AlbumPage").then((module) => ({
@@ -16,11 +16,7 @@ function AlbumRoute() {
   const { id } = Route.useParams();
   return (
     <Suspense
-      fallback={
-        <div className="grid h-full place-items-center">
-          <Spinner />
-        </div>
-      }
+      fallback={<RouteSkeleton />}
     >
       <AlbumPage albumId={id} />
     </Suspense>

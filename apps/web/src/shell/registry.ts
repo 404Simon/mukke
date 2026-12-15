@@ -43,6 +43,7 @@ export interface Extension {
   commands?: Command[];
   keybindings?: KeyBinding[];
   playerBar?: ComponentType | ComponentType[];
+  // Ignored until M3 drops its MiniPlayer registration.
   miniPlayer?: ComponentType | ComponentType[];
   rightPanel?: RightPanelTab | RightPanelTab[];
   topbarRight?: ComponentType | ComponentType[];
@@ -54,7 +55,6 @@ interface RegistryState {
   commands: Command[];
   keybindings: KeyBinding[];
   playerBar: ComponentType[];
-  miniPlayer: ComponentType[];
   rightPanels: RightPanelTab[];
   topbarRight: ComponentType[];
   sidebar: ComponentType[];
@@ -73,7 +73,6 @@ export const useRegistry = create<RegistryState>((set) => ({
   commands: [],
   keybindings: [],
   playerBar: [],
-  miniPlayer: [],
   rightPanels: [],
   topbarRight: [],
   sidebar: [],
@@ -83,7 +82,6 @@ export const useRegistry = create<RegistryState>((set) => ({
       commands: [...state.commands, ...asArray(extension.commands)],
       keybindings: [...state.keybindings, ...asArray(extension.keybindings)],
       playerBar: [...state.playerBar, ...asArray(extension.playerBar)],
-      miniPlayer: [...state.miniPlayer, ...asArray(extension.miniPlayer)],
       rightPanels: [...state.rightPanels, ...asArray(extension.rightPanel)],
       topbarRight: [...state.topbarRight, ...asArray(extension.topbarRight)],
       sidebar: [...state.sidebar, ...asArray(extension.sidebar)],

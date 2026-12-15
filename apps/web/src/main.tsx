@@ -7,7 +7,7 @@ import { preloadRoute } from "./shell/preload";
 import { initTheme } from "./shell/theme";
 import "./index.css";
 
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, defaultPreload: "intent" });
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -33,6 +33,12 @@ async function start() {
       <RouterProvider router={router} />
     </StrictMode>,
   );
+}
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js");
+  });
 }
 
 void start();

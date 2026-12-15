@@ -1,9 +1,11 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import {
   Check,
   ChevronLeft,
-  ChevronRight,
+  Ellipsis,
   Home,
+  Keyboard,
   LogOut,
   Menu as MenuIcon,
   Monitor,
@@ -23,7 +25,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -35,8 +36,10 @@ import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui/sheet";
+import { cn } from "../ui/utils";
 import { loadExtensions } from "./extension";
-import { dispatchKeyBinding, useRegistry } from "./registry";
+import { afterOverlayClose, useLayoutMode, useMediaQuery, type LayoutMode } from "./media";
+import { dispatchKeyBinding, useRegistry, type NavItem } from "./registry";
 import { ShortcutHelp } from "./shortcut-help";
 import { useTheme, type ThemeMode } from "./theme";
 import { useShellUi } from "./ui-state";
@@ -49,21 +52,8 @@ const SIDEBAR_KEY = "mukke-sidebar-width";
 const SIDEBAR_MIN = 180;
 const SIDEBAR_MAX = 420;
 const SIDEBAR_DEFAULT = 256;
-
-function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(() =>
-    typeof matchMedia === "undefined" ? false : matchMedia(query).matches,
-  );
-  useEffect(() => {
-    if (typeof matchMedia === "undefined") return;
-    const media = matchMedia(query);
-    const update = () => setMatches(media.matches);
-    update();
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-  return matches;
-}
+const HIT_AREA =
+  "after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']";
 
 function storedSidebarWidth(): number {
   try {
@@ -76,50 +66,23 @@ function storedSidebarWidth(): number {
 }
 
 const THEME_OPTIONS: { mode: ThemeMode; label: string }[] = [
-  { mode: "system", label: "System" },
   { mode: "light", label: "Light" },
   { mode: "dark", label: "Dark" },
+  { mode: "system", label: "System" },
 ];
 
 function ThemeIcon({ mode }: { mode: ThemeMode }) {
-  if (mode === "light") return <Sun className="size-4" />;
-  if (mode === "dark") return <Moon className="size-4" />;
-  return <Monitor className="size-4" />;
-}
-
-function ThemeMenu() {
-  const mode = useTheme((state) => state.mode);
-  const setMode = useTheme((state) => state.setMode);
-  return (
-    <Menu>
-      <MenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Theme"
-            title="Theme"
-          />
-        }
-      >
-        <ThemeIcon mode={mode} />
-      </MenuTrigger>
-      <MenuContent align="end">
-        <MenuLabel>Theme</MenuLabel>
-        {THEME_OPTIONS.map((option) => (
-          <MenuItem key={option.mode} onClick={() => setMode(option.mode)}>
-            <ThemeIcon mode={option.mode} />
-            <span className="flex-1">{option.label}</span>
-            {mode === option.mode && <Check className="size-4" />}
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
+  if (mode === "light") return <Sun className="size-(--icon)" />;
+  if (mode === "dark") return <Moon className="size-(--icon)" />;
+  return <Monitor className="size-(--icon)" />;
 }
 
 function AccountMenu() {
   const user = useSession((state) => state.user);
+  const themeMode = useTheme((state) => state.mode);
+  const setThemeMode = useTheme((state) => state.setMode);
+  const setHelpOpen = useShellUi((state) => state.setHelpOpen);
+  const showShortcuts = useMediaQuery("(hover: hover) and (pointer: fine)");
   return (
     <Menu>
       <MenuTrigger
@@ -133,7 +96,7 @@ function AccountMenu() {
           />
         }
       >
-        <UserIcon className="size-4" />
+        <UserIcon className="size-(--icon)" />
         <span className="hidden max-w-28 truncate sm:inline">{user?.username ?? "Account"}</span>
       </MenuTrigger>
       <MenuContent align="end">
@@ -144,8 +107,36 @@ function AccountMenu() {
           )}
         </MenuLabel>
         <MenuSeparator />
+        <MenuLabel>Theme</MenuLabel>
+        <MenuPrimitive.RadioGroup
+          aria-label="Theme"
+          value={themeMode}
+          onValueChange={(value: unknown) => {
+            if (value === "light" || value === "dark" || value === "system") setThemeMode(value);
+          }}
+        >
+          {THEME_OPTIONS.map((option) => (
+            <MenuPrimitive.RadioItem
+              key={option.mode}
+              value={option.mode}
+              closeOnClick
+              className={`relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 ${HIT_AREA}`}
+            >
+              <ThemeIcon mode={option.mode} />
+              <span className="flex-1">{option.label}</span>
+              {themeMode === option.mode && <Check className="size-(--icon)" />}
+            </MenuPrimitive.RadioItem>
+          ))}
+        </MenuPrimitive.RadioGroup>
+        <MenuSeparator />
+        {showShortcuts && (
+          <MenuItem onClick={() => setHelpOpen(true)}>
+            <Keyboard className="size-(--icon)" />
+            Keyboard shortcuts
+          </MenuItem>
+        )}
         <MenuItem onClick={() => void logout()}>
-          <LogOut className="size-4" />
+          <LogOut className="size-(--icon)" />
           Log out
         </MenuItem>
       </MenuContent>
@@ -163,48 +154,75 @@ function useNavItems() {
   }, [extensionNav]);
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function NavLink({
+  item,
+  variant,
+  onNavigate,
+}: {
+  item: NavItem;
+  variant: "sidebar" | "rail" | "tab";
+  onNavigate?: () => void;
+}) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const Icon = item.icon ?? (variant === "tab" ? Home : undefined);
+  const active =
+    item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`);
+  const preload = () => {
+    void router.preloadRoute({ to: item.to });
+  };
+  return (
+    <a
+      href={item.to}
+      aria-current={active ? "page" : undefined}
+      data-nav-id={item.id}
+      data-active={active ? "" : undefined}
+      onPointerDown={preload}
+      onFocus={preload}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+          return;
+        }
+        event.preventDefault();
+        if (onNavigate === undefined) {
+          router.history.push(item.to);
+          return;
+        }
+        onNavigate();
+        afterOverlayClose(() => router.history.push(item.to));
+      }}
+      className={cn(
+        variant === "sidebar" &&
+          "flex min-h-(--control-h) items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground",
+        variant === "rail" &&
+          "flex h-[calc(var(--control-h)+16px)] min-h-(--control-h) flex-col items-center justify-center gap-1 rounded-[var(--control-radius)] px-1 text-[11px] font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground",
+        variant === "tab" &&
+          "flex min-h-(--control-h) min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--control-radius)] px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground data-[active]:text-foreground",
+        "relative",
+        HIT_AREA,
+      )}
+    >
+      {Icon !== undefined && <Icon className="size-(--icon) shrink-0" />}
+      <span className={variant === "sidebar" ? "truncate" : "max-w-full truncate"}>{item.label}</span>
+    </a>
+  );
+}
+
+function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const navItems = useNavItems();
   const sidebarSlots = useRegistry((state) => state.sidebar);
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-[var(--topbar-height)] shrink-0 items-center gap-2 px-[var(--sidebar-content-inset)]">
         <span className="grid size-7 place-items-center rounded-[var(--control-radius)] bg-primary text-primary-foreground">
-          <Music2 className="size-4" />
+          <Music2 className="size-(--icon)" />
         </span>
         <span className="text-base font-semibold tracking-tight">mukke</span>
       </div>
       <nav className="flex flex-col gap-0.5 px-2" aria-label="Main navigation">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active =
-            item.to === "/"
-              ? pathname === "/"
-              : pathname === item.to || pathname.startsWith(`${item.to}/`);
-          return (
-            <a
-              key={item.id}
-              href={item.to}
-              aria-current={active ? "page" : undefined}
-              data-nav-id={item.id}
-              className="flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground pointer-coarse:h-9"
-              data-active={active ? "" : undefined}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-                  return;
-                }
-                event.preventDefault();
-                router.history.push(item.to);
-                onNavigate?.();
-              }}
-            >
-              {Icon !== undefined && <Icon className="size-4 shrink-0" />}
-              <span className="truncate">{item.label}</span>
-            </a>
-          );
-        })}
+        {navItems.map((item) => (
+          <NavLink key={item.id} item={item} variant="sidebar" onNavigate={onNavigate} />
+        ))}
       </nav>
       <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2">
         {sidebarSlots.map((Slot, index) => (
@@ -217,6 +235,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 function ResizableSidebar() {
   const collapsed = useShellUi((state) => state.sidebarCollapsed);
+  const coarse = useMediaQuery("(pointer: coarse)");
   const asideRef = useRef<HTMLElement | null>(null);
   const widthRef = useRef(storedSidebarWidth());
 
@@ -270,8 +289,8 @@ function ResizableSidebar() {
       style={{ "--resizable-width": `${widthRef.current}px` } as CSSProperties}
       className={
         collapsed
-          ? "relative hidden w-0 shrink-0 overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground md:flex"
-          : "relative hidden w-[var(--resizable-width)] shrink-0 border-r border-border bg-sidebar text-sidebar-foreground md:flex"
+          ? "relative flex w-0 shrink-0 overflow-hidden border-r border-border bg-sidebar text-sidebar-foreground"
+          : "relative flex w-[var(--resizable-width)] shrink-0 border-r border-border bg-sidebar pl-[env(safe-area-inset-left)] text-sidebar-foreground"
       }
       aria-label="Sidebar"
       aria-hidden={collapsed}
@@ -281,26 +300,55 @@ function ResizableSidebar() {
           <div className="min-w-0 flex-1">
             <SidebarContent />
           </div>
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize sidebar"
-            tabIndex={0}
-            className="absolute inset-y-0 right-0 w-1 cursor-col-resize outline-none hover:bg-ring/40 focus-visible:bg-ring/40"
-            onPointerDown={onPointerDown}
-            onKeyDown={(event) => {
-              if (event.key === "ArrowLeft") {
-                event.preventDefault();
-                nudge(-16);
-              } else if (event.key === "ArrowRight") {
-                event.preventDefault();
-                nudge(16);
-              }
-            }}
-          />
+          {!coarse && (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              tabIndex={0}
+              className="absolute inset-y-0 right-0 w-1 cursor-col-resize outline-none hover:bg-ring/40 focus-visible:bg-ring/40"
+              onPointerDown={onPointerDown}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft") {
+                  event.preventDefault();
+                  nudge(-16);
+                } else if (event.key === "ArrowRight") {
+                  event.preventDefault();
+                  nudge(16);
+                }
+              }}
+            />
+          )}
         </>
       )}
     </aside>
+  );
+}
+
+function NavRail() {
+  const setMobileDrawerOpen = useShellUi((state) => state.setMobileDrawerOpen);
+  const navItems = useNavItems();
+  return (
+    <nav
+      data-slot="nav-rail"
+      aria-label="Main navigation"
+      className="flex w-16 shrink-0 flex-col border-r border-border bg-sidebar pl-[env(safe-area-inset-left)] text-sidebar-foreground"
+    >
+      <Button
+        variant="ghost"
+        size="icon"
+        className="mx-auto mt-2 size-(--control-h)"
+        aria-label="Open menu"
+        onClick={() => setMobileDrawerOpen(true)}
+      >
+        <MenuIcon className="size-(--icon)" />
+      </Button>
+      <div className="mt-2 flex flex-col gap-1 px-1">
+        {navItems.map((item) => (
+          <NavLink key={item.id} item={item} variant="rail" />
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -321,7 +369,10 @@ function RightPanelBody() {
             type="button"
             onClick={() => openRightPanel(panel.name)}
             aria-pressed={panel.name === active.name}
-            className="inline-flex h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground pointer-coarse:h-9"
+            className={cn(
+              "relative inline-flex h-(--control-h) min-h-(--control-h) cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-accent aria-pressed:text-foreground",
+              HIT_AREA,
+            )}
           >
             {panel.title ?? panel.name}
           </button>
@@ -330,9 +381,12 @@ function RightPanelBody() {
           type="button"
           aria-label="Close right panel"
           onClick={closeRightPanel}
-          className="ml-auto inline-flex size-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+          className={cn(
+            "relative ml-auto inline-flex size-(--control-h) min-h-(--control-h) min-w-(--control-h) cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground",
+            HIT_AREA,
+          )}
         >
-          <X className="size-4" />
+          <X className="size-(--icon)" />
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
@@ -344,25 +398,12 @@ function RightPanelBody() {
 
 function RightPanel() {
   const open = useShellUi((state) => state.rightPanelOpen);
-  const closeRightPanel = useShellUi((state) => state.closeRightPanel);
   const panels = useRegistry((state) => state.rightPanels);
-  const narrow = useMediaQuery("(width < 64rem)");
   if (!open || panels.length === 0) return null;
-  if (narrow) {
-    return (
-      <Sheet open={open} onOpenChange={(next) => { if (!next) closeRightPanel(); }}>
-        <SheetContent side="right" className="max-w-md p-0">
-          <SheetTitle className="sr-only">Side panel</SheetTitle>
-          <SheetDescription className="sr-only">Queue, lyrics or other tools.</SheetDescription>
-          <RightPanelBody />
-        </SheetContent>
-      </Sheet>
-    );
-  }
   return (
     <aside
       data-slot="right-panel"
-      className="hidden w-72 shrink-0 border-l border-border bg-sidebar text-sidebar-foreground lg:flex lg:flex-col"
+      className="flex w-72 shrink-0 flex-col border-l border-border bg-sidebar text-sidebar-foreground"
       aria-label="Side panel"
     >
       <RightPanelBody />
@@ -384,7 +425,7 @@ function MobileDrawer() {
   );
 }
 
-function Topbar() {
+function Topbar({ mode, shortLandscape }: { mode: LayoutMode; shortLandscape: boolean }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const openPalette = useShellUi((state) => state.openPalette);
@@ -394,59 +435,62 @@ function Topbar() {
   const rightPanels = useRegistry((state) => state.rightPanels);
   const topbarRight = useRegistry((state) => state.topbarRight);
   void pathname;
+  const preloadPalette = () => {
+    void import("./command-palette");
+  };
   return (
     <header
       data-slot="topbar"
-      className="flex h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border px-3"
+      className="flex min-h-[var(--topbar-height)] shrink-0 items-center gap-1.5 border-b border-border pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]"
     >
-      <Button
-        variant="ghost"
-        size="icon"
-        className="md:hidden"
-        aria-label="Open menu"
-        onClick={() => setMobileDrawerOpen(true)}
-      >
-        <MenuIcon className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="hidden md:inline-flex"
-        aria-label="Toggle sidebar"
-        title="Toggle sidebar"
-        onClick={toggleSidebar}
-      >
-        <PanelLeft className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Back"
-        title="Back"
-        disabled={!router.history.canGoBack()}
-        onClick={() => router.history.back()}
-      >
-        <ChevronLeft className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Forward"
-        title="Forward"
-        onClick={() => router.history.forward()}
-      >
-        <ChevronRight className="size-4" />
-      </Button>
+      {mode === "phone" && shortLandscape && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Open menu"
+          onClick={() => setMobileDrawerOpen(true)}
+        >
+          <MenuIcon className="size-(--icon)" />
+        </Button>
+      )}
+      {mode === "full" && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Toggle sidebar"
+          title="Toggle sidebar"
+          onClick={toggleSidebar}
+        >
+          <PanelLeft className="size-(--icon)" />
+        </Button>
+      )}
+      {router.history.canGoBack() && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Back"
+          title="Back"
+          onClick={() => router.history.back()}
+        >
+          <ChevronLeft className="size-(--icon)" />
+        </Button>
+      )}
       <button
         type="button"
         data-slot="search-trigger"
         data-testid="search-trigger"
         aria-label="Open search"
         onClick={openPalette}
-        className="ml-1 flex h-8 min-w-0 flex-1 max-w-md cursor-pointer items-center gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground pointer-coarse:h-9"
+        onPointerDown={preloadPalette}
+        onFocus={preloadPalette}
+        className={cn(
+          "relative ml-1 flex h-(--control-h) min-h-(--control-h) min-w-0 flex-1 max-w-md cursor-pointer items-center gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground",
+          HIT_AREA,
+        )}
       >
-        <Search className="size-4 shrink-0" />
-        <span className="truncate">Search library, playlists and commands</span>
+        <Search className="size-(--icon) shrink-0" />
+        <span className="truncate sm:hidden">Search</span>
+        <span className="hidden truncate sm:inline">Search library, playlists and commands</span>
         <span className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
           <Kbd>Ctrl</Kbd>
           <Kbd>K</Kbd>
@@ -456,7 +500,7 @@ function Topbar() {
         {topbarRight.map((Slot, index) => (
           <Slot key={index} />
         ))}
-        {rightPanels.length > 0 && (
+        {mode !== "phone" && rightPanels.length > 0 && (
           <Button
             variant="ghost"
             size="icon"
@@ -464,10 +508,9 @@ function Topbar() {
             title="Toggle right panel"
             onClick={toggleRightPanel}
           >
-            <PanelRight className="size-4" />
+            <PanelRight className="size-(--icon)" />
           </Button>
         )}
-        <ThemeMenu />
         <AccountMenu />
       </div>
     </header>
@@ -499,38 +542,31 @@ function SyncProgress() {
 }
 
 function BottomTabBar() {
-  const router = useRouter();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navItems = useNavItems();
-  const items = navItems.slice(0, 5);
+  const setMobileDrawerOpen = useShellUi((state) => state.setMobileDrawerOpen);
+  const shortLandscape = useMediaQuery("(max-height: 30rem)");
+  if (shortLandscape) return null;
   return (
     <nav
       data-slot="bottom-tab-bar"
       aria-label="Bottom navigation"
-      className="flex shrink-0 items-center justify-around border-t border-border bg-sidebar px-2 py-1.5 md:hidden"
+      className="flex shrink-0 items-center border-t border-border bg-sidebar px-2 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5"
     >
-      {items.map((item) => {
-        const Icon = item.icon;
-        const active =
-          item.to === "/"
-            ? pathname === "/"
-            : pathname === item.to || pathname.startsWith(`${item.to}/`);
-        return (
-          <a
-            key={item.id}
-            href={item.to}
-            aria-current={active ? "page" : undefined}
-            className="flex min-w-16 flex-col items-center justify-center gap-0.5 rounded-[var(--control-radius)] px-2 py-1 text-[11px] font-medium text-muted-foreground aria-[current=page]:text-foreground"
-            onClick={(event) => {
-              event.preventDefault();
-              router.history.push(item.to);
-            }}
-          >
-            {Icon !== undefined ? <Icon className="size-[18px]" /> : <Home className="size-[18px]" />}
-            <span className="truncate">{item.label}</span>
-          </a>
-        );
-      })}
+      {navItems.slice(0, 4).map((item) => (
+        <NavLink key={item.id} item={item} variant="tab" />
+      ))}
+      <button
+        type="button"
+        aria-label="More"
+        onClick={() => setMobileDrawerOpen(true)}
+        className={cn(
+          "relative flex min-h-(--control-h) min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[var(--control-radius)] px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground",
+          HIT_AREA,
+        )}
+      >
+        <Ellipsis className="size-(--icon)" />
+        <span className="max-w-full truncate">More</span>
+      </button>
     </nav>
   );
 }
@@ -539,7 +575,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const blocked = useDeviceLock((state) => state.blocked);
   const playerBar = useRegistry((state) => state.playerBar);
-  const miniPlayer = useRegistry((state) => state.miniPlayer);
+  const mode = useLayoutMode();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const shortLandscape = useMediaQuery("(max-height: 30rem)");
   const paletteOpen = useShellUi((state) => state.paletteOpen);
   const openPalette = useShellUi((state) => state.openPalette);
   const toggleSidebar = useShellUi((state) => state.toggleSidebar);
@@ -662,41 +700,40 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="flex min-h-0 flex-1">
-        <ResizableSidebar />
+        {mode === "full" && <ResizableSidebar />}
+        {mode === "rail" && <NavRail />}
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar />
+          {!(mode === "phone" && pathname === "/now-playing") && (
+            <Topbar mode={mode} shortLandscape={shortLandscape} />
+          )}
           <SyncProgress />
           <div className="flex min-h-0 flex-1">
             <main className="min-w-0 flex-1 overflow-auto">{children}</main>
-            <RightPanel />
+            {mode !== "phone" && <RightPanel />}
           </div>
-          <footer
-            data-slot="player-bar"
-            style={{ height: "var(--player-height)" }}
-            className="hidden shrink-0 items-center border-t border-border bg-background md:flex"
-          >
-            {playerBar.length === 0 ? (
-              <span className="px-4 text-sm text-muted-foreground">Nothing playing</span>
-            ) : (
-              <div className="flex h-full w-full items-center">
-                {playerBar.map((Slot, index) => (
-                  <Slot key={index} />
-                ))}
-              </div>
-            )}
-          </footer>
-          <div
-            data-slot="mini-player-slot"
-            className="flex min-h-14 shrink-0 items-center border-t border-border md:hidden"
-          >
-            {miniPlayer.map((Slot, index) => (
-              <Slot key={index} />
-            ))}
-          </div>
+          {pathname !== "/now-playing" && (
+            <footer
+              data-slot="player-bar"
+              className={cn(
+                "@container flex h-auto min-h-14 shrink-0 items-center border-t border-border bg-background md:h-[var(--player-height)]",
+                (mode !== "phone" || shortLandscape) && "pb-[env(safe-area-inset-bottom)]",
+              )}
+            >
+              {playerBar.length === 0 ? (
+                <span className="px-4 text-sm text-muted-foreground">Nothing playing</span>
+              ) : (
+                <div className="flex h-full w-full items-center">
+                  {playerBar.map((Slot, index) => (
+                    <Slot key={index} />
+                  ))}
+                </div>
+              )}
+            </footer>
+          )}
         </div>
       </div>
-      <BottomTabBar />
-      <MobileDrawer />
+      {mode === "phone" && pathname !== "/now-playing" && <BottomTabBar />}
+      {mode !== "full" && <MobileDrawer />}
       <ShortcutHelp />
       {paletteOpen && (
         <Suspense fallback={null}>
