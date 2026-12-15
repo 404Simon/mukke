@@ -4,6 +4,7 @@ import { toast } from "../../ui/toast";
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   errorMessage,
+  isActiveJob,
   mergeJobs,
   perFileLoaded,
   uploadExtension,
@@ -29,6 +30,9 @@ interface IngestState {
   focusSearchNonce: number;
   setOwner: (ownerId: string | null) => void;
   upsertJob: (job: IngestJob) => void;
+  removeJob: (id: string) => void;
+  dismissJob: (id: string) => Promise<void>;
+  clearFinished: () => Promise<void>;
   loadJobs: (reset?: boolean) => Promise<void>;
   loadMoreJobs: () => Promise<void>;
   createJob: (
@@ -94,6 +98,27 @@ export const useIngest = create<IngestState>((set, get) => ({
       jobs[index] = job;
       return { jobs };
     });
+  },
+  removeJob: (id) => {
+    set((state) => ({ jobs: state.jobs.filter((job) => job.id !== id) }));
+  },
+  dismissJob: async (id) => {
+    get().removeJob(id);
+    try {
+      await unwrap(api.DELETE("/api/v1/ingest/jobs/{id}", { params: { path: { id } } }));
+    } catch (error) {
+      toast({ title: "Couldn't dismiss job", description: errorMessage(error) });
+      void get().loadJobs(true);
+    }
+  },
+  clearFinished: async () => {
+    set((state) => ({ jobs: state.jobs.filter(isActiveJob) }));
+    try {
+      await unwrap(api.DELETE("/api/v1/ingest/jobs"));
+    } catch (error) {
+      toast({ title: "Couldn't clear finished jobs", description: errorMessage(error) });
+      void get().loadJobs(true);
+    }
   },
   loadJobs: async (reset = true) => {
     const state = get();

@@ -33,6 +33,9 @@ export function IngestHost() {
     const disposeJob = on("job", (frame) => {
       useIngest.getState().upsertJob(frame.job);
     });
+    const disposeRemoved = on("jobRemoved", (frame) => {
+      useIngest.getState().removeJob(frame.id);
+    });
     const openDownloads = () => {
       if (window.location.pathname !== "/downloads") router.history.push("/downloads");
       useIngest.getState().requestSearchFocus();
@@ -60,6 +63,7 @@ export function IngestHost() {
     }
     return () => {
       disposeJob();
+      disposeRemoved();
       for (const dispose of disposers) dispose();
     };
   }, [allowed, router, userId]);
