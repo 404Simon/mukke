@@ -37,6 +37,36 @@ function removeFromStack(id: string): void {
   if (index >= 0) overlayStack.splice(index, 1);
 }
 
+let backPending = false;
+const deferred: Array<() => void> = [];
+
+function deferWhileBackPending(method: "pushState" | "replaceState"): void {
+  const native = history[method];
+  history[method] = function (this: History, ...args: Parameters<History["pushState"]>) {
+    if (backPending) deferred.push(() => history[method].apply(history, args));
+    else native.apply(history, args);
+  };
+}
+
+if (typeof window !== "undefined") {
+  deferWhileBackPending("pushState");
+  deferWhileBackPending("replaceState");
+}
+
+// Navigation issued while our back is in flight is replayed after it lands, so the back cannot pop it.
+function overlayBack(): void {
+  backPending = true;
+  const done = (): void => {
+    window.removeEventListener("popstate", done, { capture: true });
+    window.clearTimeout(timer);
+    backPending = false;
+    for (const run of deferred.splice(0)) run();
+  };
+  const timer = window.setTimeout(done, 1000);
+  window.addEventListener("popstate", done, { capture: true });
+  history.back();
+}
+
 export function useBackDismiss(open: boolean, close: () => void): void {
   const [id] = useState(() => {
     overlayCounter += 1;
@@ -45,7 +75,6 @@ export function useBackDismiss(open: boolean, close: () => void): void {
   const closeRef = useRef(close);
   closeRef.current = close;
   const pushedRef = useRef(false);
-  const suppressRef = useRef(false);
   const releaseTimerRef = useRef<number | null>(null);
 
   const release = (): void => {
@@ -56,14 +85,7 @@ export function useBackDismiss(open: boolean, close: () => void): void {
     if (!pushedRef.current) return;
     pushedRef.current = false;
     removeFromStack(id);
-    if (overlayStateId() !== id) return;
-    suppressRef.current = true;
-    const consume = (): void => {
-      suppressRef.current = false;
-      window.removeEventListener("popstate", consume);
-    };
-    window.addEventListener("popstate", consume);
-    history.back();
+    if (overlayStateId() === id) overlayBack();
   };
   const releaseRef = useRef(release);
   releaseRef.current = release;
@@ -85,7 +107,6 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       overlayStack.push(id);
     }
     const onPopState = (): void => {
-      if (suppressRef.current) return;
       if (overlayStack[overlayStack.length - 1] !== id) return;
       if (overlayStateId() === id) return;
       pushedRef.current = false;

@@ -42,7 +42,7 @@ The web app takes its look and its techniques from T3 Code (github.com/pingdotgg
 - One interaction model for mouse, touch and keyboard, built on pointer events. Hover styles only under `@media (hover: hover)`, which is Tailwind's default for `hover:`.
 - Every gesture (swipe, long-press, drag) also has a visible button.
 - A click or tap on a track row plays it. Ctrl or Cmd click toggles selection, Shift click selects a range, the row checkbox toggles too.
-- Overlays (dialog, sheet, drawer, palette) close on the browser or Android Back button.
+- Overlays (dialog, sheet, drawer, palette) close on the browser or Android Back button. Each open overlay owns one history entry; closing it goes back once, and navigation issued while that back is in flight is replayed after it (`ui/use-back-dismiss.ts`), so code can close an overlay and navigate in any order.
 - Heights use `dvh`. Bars at screen edges pad with `env(safe-area-inset-*)`; the viewport sets `viewport-fit=cover` and `interactive-widget=resizes-content`.
 - Large surfaces (dialogs, sheets) have no backdrop blur; small floating surfaces (menus, popovers, toasts) keep the glass effect.
 
