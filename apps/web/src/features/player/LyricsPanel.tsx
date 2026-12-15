@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { components } from "../../api/types";
 import { player } from "../../audio";
+import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
 import { cn } from "../../ui/utils";
 import { usePlayerSelector } from "./player-hooks";
 import { findActiveLine } from "./player-utils";
+import { usePositionPaint } from "./SeekBar";
 
 type Lyrics = components["schemas"]["Lyrics"];
 type LyricLine = components["schemas"]["LyricLine"];
@@ -19,8 +21,6 @@ type LyricsState =
   | { status: "error" }
   | { status: "ready"; lyrics: Lyrics };
 
-const MANUAL_SCROLL_PAUSE_MS = 5000;
-
 const SOURCE_LABEL: Record<Lyrics["source"], string> = {
   sidecar: "Sidecar",
   embedded: "Embedded",
@@ -29,11 +29,14 @@ const SOURCE_LABEL: Record<Lyrics["source"], string> = {
 
 export function LyricsPanel({ className }: { className?: string }) {
   const trackId = usePlayerSelector((state) => state.trackId);
+  const playing = usePlayerSelector((state) => state.playing);
   const [state, setState] = useState<LyricsState>({ status: "empty" });
+  const [manualScrolled, setManualScrolled] = useState(false);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const lineRefs = useRef(new Map<number, HTMLButtonElement>());
-  const manualUntilRef = useRef(0);
-  const suppressScrollRef = useRef(0);
+  const manualRef = useRef(false);
+  const suppressScrollUntilRef = useRef(0);
+  const lastActiveRef = useRef(-1);
 
   useEffect(() => {
     if (trackId === null) {
@@ -43,6 +46,9 @@ export function LyricsPanel({ className }: { className?: string }) {
     let cancelled = false;
     setState({ status: "loading" });
     lineRefs.current.clear();
+    lastActiveRef.current = -1;
+    manualRef.current = false;
+    setManualScrolled(false);
     void api
       .GET("/api/v1/tracks/{id}/lyrics", { params: { path: { id: trackId } } })
       .then((result) => {
@@ -67,41 +73,51 @@ export function LyricsPanel({ className }: { className?: string }) {
 
   const syncedLines = state.status === "ready" && state.lyrics.synced ? state.lyrics.lines : null;
 
-  useEffect(() => {
+  const scrollToActiveLine = () => {
+    const active = lineRefs.current.get(lastActiveRef.current);
+    const viewport = viewportRef.current;
+    if (active === undefined || viewport === null) return;
+    const top = active.offsetTop - viewport.clientHeight / 2 + active.clientHeight / 2;
+    suppressScrollUntilRef.current = performance.now() + 800;
+    const reducedMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    try {
+      viewport.scrollTo({
+        top: Math.max(0, top),
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
+    } catch {
+      // No scrollTo in this environment.
+    }
+  };
+
+  const updateActive = (positionMs: number) => {
     if (syncedLines === null) return;
-    let frame = 0;
-    let lastActive = -1;
-    const tick = () => {
-      const positionMs = player.position().positionMs;
-      const next = findActiveLine(syncedLines, positionMs);
-      if (next !== lastActive) {
-        const previous = lineRefs.current.get(lastActive);
-        previous?.removeAttribute("data-active");
-        previous?.removeAttribute("aria-current");
-        const active = lineRefs.current.get(next);
-        active?.setAttribute("data-active", "");
-        active?.setAttribute("aria-current", "true");
-        lastActive = next;
-        const viewport = viewportRef.current;
-        if (
-          active !== undefined &&
-          viewport !== null &&
-          performance.now() >= manualUntilRef.current
-        ) {
-          suppressScrollRef.current = performance.now() + 150;
-          const top =
-            active.offsetTop - viewport.clientHeight / 2 + active.clientHeight / 2;
-          viewport.scrollTo({ top: Math.max(0, top) });
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [syncedLines]);
+    const next = findActiveLine(syncedLines, positionMs, lastActiveRef.current);
+    if (next === lastActiveRef.current) return;
+    const previous = lineRefs.current.get(lastActiveRef.current);
+    previous?.removeAttribute("data-active");
+    previous?.removeAttribute("aria-current");
+    const active = lineRefs.current.get(next);
+    active?.setAttribute("data-active", "");
+    active?.setAttribute("aria-current", "true");
+    lastActiveRef.current = next;
+    if (!manualRef.current) scrollToActiveLine();
+  };
+
+  usePositionPaint(
+    playing,
+    () => {
+      updateActive(player.position().positionMs);
+    },
+    [syncedLines, trackId],
+  );
 
   const markManualScroll = () => {
-    manualUntilRef.current = performance.now() + MANUAL_SCROLL_PAUSE_MS;
+    if (manualRef.current) return;
+    manualRef.current = true;
+    setManualScrolled(true);
   };
 
   if (state.status === "empty") {
@@ -153,16 +169,17 @@ export function LyricsPanel({ className }: { className?: string }) {
           {lyrics.synced ? "Synced" : "Plain"} · {SOURCE_LABEL[lyrics.source]}
         </p>
       </div>
-      <div
-        ref={viewportRef}
-        data-testid="lyrics-viewport"
-        onScroll={() => {
-          if (performance.now() > suppressScrollRef.current) markManualScroll();
-        }}
-        onWheel={markManualScroll}
-        onTouchMove={markManualScroll}
-        className="relative min-h-0 flex-1 overflow-y-auto px-4"
-      >
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={viewportRef}
+          data-testid="lyrics-viewport"
+          onScroll={() => {
+            if (performance.now() > suppressScrollUntilRef.current) markManualScroll();
+          }}
+          onWheel={markManualScroll}
+          onTouchMove={markManualScroll}
+          className="absolute inset-0 overflow-y-auto px-4"
+        >
         {lyrics.synced ? (
           <div className="flex flex-col items-center gap-1 py-24">
             {lyrics.lines.map((line: LyricLine, index: number) => (
@@ -177,9 +194,12 @@ export function LyricsPanel({ className }: { className?: string }) {
                 data-time={line.timeMs ?? undefined}
                 disabled={line.timeMs === undefined || line.timeMs === null}
                 onClick={() => {
-                  if (line.timeMs !== undefined && line.timeMs !== null) player.seek(line.timeMs);
+                  if (line.timeMs !== undefined && line.timeMs !== null) {
+                    player.seek(line.timeMs);
+                    updateActive(line.timeMs);
+                  }
                 }}
-                className="block w-full max-w-md cursor-pointer rounded-[var(--radius-sm)] px-2 py-1.5 text-center text-sm leading-relaxed text-muted-foreground hover:text-foreground data-[active]:font-semibold data-[active]:text-foreground"
+                className="block min-h-(--control-h) w-full max-w-md cursor-pointer rounded-[var(--radius-sm)] px-2 py-2 text-center text-sm leading-relaxed text-muted-foreground hover:text-foreground data-[active]:font-semibold data-[active]:text-foreground"
               >
                 {line.text}
               </button>
@@ -195,6 +215,23 @@ export function LyricsPanel({ className }: { className?: string }) {
                 {line.text}
               </p>
             ))}
+          </div>
+        )}
+        </div>
+        {manualScrolled && lyrics.synced && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+            <Button
+              size="sm"
+              variant="secondary"
+              className="pointer-events-auto shadow-md"
+              onClick={() => {
+                manualRef.current = false;
+                setManualScrolled(false);
+                scrollToActiveLine();
+              }}
+            >
+              Back to current line
+            </Button>
           </div>
         )}
       </div>

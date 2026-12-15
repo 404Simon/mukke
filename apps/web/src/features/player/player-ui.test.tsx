@@ -63,6 +63,24 @@ const fake = vi.hoisted(() => {
 
 vi.mock("../../audio", () => ({ player: fake.player }));
 
+vi.mock("../../api/client", () => ({
+  api: {
+    GET: () =>
+      Promise.resolve({
+        response: { status: 200, ok: true },
+        data: {
+          synced: true,
+          source: "lrclib",
+          lines: [
+            { timeMs: 0, text: "one" },
+            { timeMs: 5000, text: "two" },
+            { timeMs: 9000, text: "three" },
+          ],
+        },
+      }),
+  },
+}));
+
 vi.mock("../../data/store", () => ({
   useTrack: () => ({
     id: "t1",
@@ -240,6 +258,21 @@ describe("paused rAF loops", () => {
     const callsWhenPaused = rafSpy.mock.calls.length;
     flushFrames();
     expect(rafSpy.mock.calls.length).toBe(callsWhenPaused);
+  });
+
+  test("LyricsPanel schedules no rAF while paused", async () => {
+    const { LyricsPanel } = await import("./LyricsPanel");
+    const view = render(<LyricsPanel />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    flushFrames();
+    expect(view.querySelector('[data-testid="lyrics-panel"]')).not.toBeNull();
+    expect(view.querySelectorAll('[data-testid="lyric-line"]').length).toBe(3);
+    expect(rafSpy).not.toHaveBeenCalled();
+    setPlaying(true);
+    expect(rafSpy).toHaveBeenCalled();
   });
 
   test("ProgressLine schedules no rAF while paused", async () => {
