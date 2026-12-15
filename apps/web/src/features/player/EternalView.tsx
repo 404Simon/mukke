@@ -196,13 +196,14 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
     let theme = readTheme();
     let lastBeat = -1;
     let lastJumpKey = "";
+    let lastSignature = "";
     const jumps: JumpHistory[] = [];
 
     const resize = () => {
       const rect = container.getBoundingClientRect();
       const nextWidth = Math.max(1, Math.round(rect.width));
       const nextHeight = Math.max(1, Math.round(rect.height));
-      const nextDpr = window.devicePixelRatio || 1;
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
       if (nextWidth === width && nextHeight === height && nextDpr === dpr) return;
       width = nextWidth;
       height = nextHeight;
@@ -218,6 +219,26 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
       theme = readTheme();
       staticContext.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawStaticLayer(staticContext, mode, beats, graph, width, height, theme);
+    };
+
+    const readBeat = (): number => {
+      const rawBeat = player.getState().eternal.beat;
+      return rawBeat !== undefined && rawBeat >= 0 && rawBeat < beats.length ? rawBeat : 0;
+    };
+
+    const syncJumps = (now: number): string => {
+      const lastJump = player.getState().eternal.lastJump;
+      const jumpKey = lastJump === undefined ? "" : `${lastJump.from}->${lastJump.to}`;
+      if (jumpKey !== lastJumpKey) {
+        lastJumpKey = jumpKey;
+        if (lastJump !== undefined && lastJump.from !== lastJump.to) {
+          jumps.push({ from: lastJump.from, to: lastJump.to, at: now });
+        }
+      }
+      while (jumps.length > 0 && now - (jumps[0]?.at ?? 0) > JUMP_LIFETIME_MS) {
+        jumps.shift();
+      }
+      return jumps.map((jump) => `${jump.from}->${jump.to}`).join(",");
     };
 
     const drawFrame = (now: number) => {
@@ -253,17 +274,6 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
         context.restore();
       }
 
-      const lastJump = state.eternal.lastJump;
-      const jumpKey = lastJump === undefined ? "" : `${lastJump.from}->${lastJump.to}`;
-      if (jumpKey !== lastJumpKey) {
-        lastJumpKey = jumpKey;
-        if (lastJump !== undefined && lastJump.from !== lastJump.to) {
-          jumps.push({ from: lastJump.from, to: lastJump.to, at: now });
-        }
-      }
-      while (jumps.length > 0 && now - (jumps[0]?.at ?? 0) > JUMP_LIFETIME_MS) {
-        jumps.shift();
-      }
       for (const jump of jumps) {
         const age = Math.max(0, now - jump.at);
         const alpha = Math.max(0, 1 - age / JUMP_LIFETIME_MS);
@@ -328,8 +338,13 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
       if (needsStatic) {
         needsStatic = false;
         rebuildStatic();
+        lastSignature = "";
       }
-      drawFrame(now);
+      const signature = `${readBeat()}|${syncJumps(now)}|${width}x${height}@${dpr}`;
+      if (signature !== lastSignature) {
+        lastSignature = signature;
+        drawFrame(now);
+      }
       frame = requestAnimationFrame(tick);
     };
 
