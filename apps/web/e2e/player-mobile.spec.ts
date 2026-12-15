@@ -97,6 +97,13 @@ async function createPlaylist(page: Page, name: string, trackIds: string[]): Pro
   return playlist.id;
 }
 
+async function setRepeatOne(page: Page): Promise<void> {
+  const repeat = page.getByTestId("player-repeat").first();
+  await repeat.click();
+  await repeat.click();
+  await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
+}
+
 async function startNight(page: Page): Promise<void> {
   const tracks = orderedTracks(await fetchLibrary(page));
   expect(tracks.length).toBeGreaterThanOrEqual(4);
@@ -119,6 +126,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   const errors = watchErrors(page);
   await login(page);
   await startNight(page);
+  await setRepeatOne(page);
 
   await page.evaluate(() => {
     const footer = document.querySelector('[data-slot="player-bar"]') as HTMLElement | null;
@@ -196,6 +204,10 @@ test("phone full player: transport, seek, queue tabs, device picker, tap and tou
     const nowPlaying = page.getByTestId("now-playing");
     await expect(nowPlaying).toBeVisible();
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
+    const repeat = nowPlaying.getByTestId("player-repeat");
+    await repeat.click();
+    await repeat.click();
+    await expect(repeat).toHaveAttribute("aria-label", "Repeat: one");
 
     const toggle = nowPlaying.getByTestId("player-toggle");
     await expect(toggle).toHaveAttribute("aria-label", "Pause");
@@ -256,6 +268,7 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
   try {
     await login(page);
     await startNight(page);
+    await setRepeatOne(page);
     await page.getByRole("button", { name: "Toggle right panel" }).click();
     const panel = page.locator('[data-slot="right-panel"]');
     await expect(panel).toBeVisible();
@@ -324,6 +337,7 @@ test("fold inner viewport: wide bar and side-by-side full player", async ({ brow
     await expect(sidebarToggle).toBeVisible();
     await sidebarToggle.click();
     await startNight(page);
+    await setRepeatOne(page);
 
     const bar = page.getByTestId("player-bar-component");
     await expect(bar).toBeVisible();
