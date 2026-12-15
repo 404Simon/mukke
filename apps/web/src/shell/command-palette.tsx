@@ -281,7 +281,7 @@ export default function CommandPalette() {
                       <span className="shrink-0 text-muted-foreground">{row.icon}</span>
                       <span className="min-w-0 flex-1 truncate">{row.title}</span>
                       {row.subtitle !== undefined && row.subtitle.length > 0 && (
-                        <span className="hidden min-w-0 shrink truncate text-xs text-muted-foreground sm:block">
+                        <span className="hidden min-w-0 max-w-1/2 shrink truncate text-xs text-muted-foreground sm:block">
                           {row.subtitle}
                         </span>
                       )}
