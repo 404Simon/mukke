@@ -26,7 +26,7 @@ function watchErrors(page: Page): string[] {
 async function login(page: Page, username: string, password: string): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Username").fill(username);
-  await page.getByLabel("Password").fill(password);
+  await page.getByLabel("Password", { exact: true }).fill(password);
   const sync = page.waitForResponse(
     (response) => response.url().includes("/api/v1/sync") && response.ok(),
   );
@@ -227,4 +227,82 @@ test("admin changes roles and deletes users", async ({ page }) => {
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(row).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("phone viewport: login scrolls, keypad is tall, user row stacks, reset dialog fits", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test.setTimeout(120_000);
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  const username = E2E_USERNAME;
+
+  await page.setViewportSize({ width: 412, height: 500 });
+  await page.goto("/login");
+  await expect(page.getByLabel("Username")).toBeVisible();
+  await page.evaluate(() => {
+    const main = document.querySelector("main");
+    if (main !== null) main.scrollTop = main.scrollHeight;
+  });
+  const guestButton = page.getByRole("button", { name: "Continue as guest" });
+  await expect(guestButton).toBeVisible();
+  const guestBox = await guestButton.boundingBox();
+  expect(guestBox).not.toBeNull();
+  expect(guestBox!.y + guestBox!.height).toBeLessThanOrEqual(500);
+
+  await page.setViewportSize({ width: 412, height: 915 });
+  await guestButton.click();
+  await expect(page).toHaveURL(/\/guest$/);
+  const keys = page.locator('[aria-label="Numeric keypad"] button');
+  await expect(keys).toHaveCount(12);
+  for (const key of await keys.all()) {
+    const box = await key.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(56);
+  }
+
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  const sync = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/sync") && response.ok(),
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await sync;
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto("/admin/users");
+  const row = page.locator(`[data-testid="user-row"][data-username="${username}"]`);
+  await expect(row).toBeVisible();
+  const nameParagraph = row.locator("p").first();
+  await expect(nameParagraph).toContainText(username);
+  expect(await nameParagraph.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+    true,
+  );
+  const nameBox = await nameParagraph.boundingBox();
+  const roleBox = await page.getByLabel(`Role for ${username}`).boundingBox();
+  expect(nameBox).not.toBeNull();
+  expect(roleBox).not.toBeNull();
+  expect(roleBox!.y).toBeGreaterThanOrEqual(nameBox!.y + nameBox!.height - 1);
+
+  await row.getByRole("button", { name: `Reset password for ${username}` }).click();
+  const dialog = page.locator('[data-slot="dialog-content"]');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Show characters" })).toBeVisible();
+  const submit = dialog.getByRole("button", { name: "Reset password" });
+  await expect(submit).toBeVisible();
+  const submitBox = await submit.boundingBox();
+  expect(submitBox).not.toBeNull();
+  expect(submitBox!.y).toBeGreaterThanOrEqual(0);
+  expect(submitBox!.y + submitBox!.height).toBeLessThanOrEqual(915);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(errors).toEqual([]);
+  await context.close();
 });

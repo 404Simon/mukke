@@ -27,6 +27,7 @@ import {
 import { Slider } from "../../ui/slider";
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
+import { PasswordInput } from "./PasswordInput";
 import { VirtualList } from "./VirtualList";
 
 function formatTimestamp(value: number | null | undefined): string {
@@ -106,6 +107,7 @@ function clientIcon(client: Device["client"]) {
 }
 
 function AccountSection() {
+  const name = useSession((state) => state.user?.username ?? "");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -135,13 +137,13 @@ function AccountSection() {
   return (
     <Section title="Account" description="Change the password for your account.">
       <form className="flex max-w-md flex-col gap-3" onSubmit={(event) => void submit(event)}>
+        <input type="text" autoComplete="username" value={name} readOnly hidden />
         <div className="flex flex-col gap-1.5">
           <label htmlFor="settings-current-password" className="text-sm font-medium">
             Current password
           </label>
-          <Input
+          <PasswordInput
             id="settings-current-password"
-            type="password"
             autoComplete="current-password"
             value={currentPassword}
             onChange={(event) => setCurrentPassword(event.target.value)}
@@ -151,9 +153,8 @@ function AccountSection() {
           <label htmlFor="settings-new-password" className="text-sm font-medium">
             New password
           </label>
-          <Input
+          <PasswordInput
             id="settings-new-password"
-            type="password"
             autoComplete="new-password"
             value={newPassword}
             onChange={(event) => setNewPassword(event.target.value)}
@@ -379,7 +380,7 @@ function PlaybackSection() {
       >
         <Input
           id="settings-eternal-threshold"
-          type="number"
+          type="text"
           inputMode="decimal"
           min={0}
           max={1}
@@ -453,6 +454,8 @@ export function SettingsPage() {
         >
           <Input
             id="settings-device-name"
+            autoCapitalize="none"
+            enterKeyHint="done"
             value={deviceName}
             onChange={(event) => changeDeviceName(event.target.value)}
             onBlur={() => {

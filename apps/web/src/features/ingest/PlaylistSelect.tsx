@@ -28,7 +28,7 @@ export function PlaylistSelect({
         ]}
         onValueChange={(next) => onChange(next ?? NO_PLAYLIST)}
       >
-        <SelectTrigger aria-label="Target playlist" className="w-48">
+        <SelectTrigger aria-label="Target playlist" className="w-full sm:w-48">
           <SelectValue placeholder="No playlist" />
         </SelectTrigger>
         <SelectContent>

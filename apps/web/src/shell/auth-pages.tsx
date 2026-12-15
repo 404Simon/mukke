@@ -2,6 +2,7 @@ import { Delete, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { guestLogin, login, useSession } from "../data/session";
+import { PasswordInput } from "../features/settings/PasswordInput";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
@@ -22,7 +23,7 @@ function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-screen place-items-center bg-background p-4 text-foreground">
+    <main className="grid min-h-dvh place-items-center overflow-y-auto bg-background px-4 py-6 text-foreground">
       <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-border bg-card p-6 text-card-foreground shadow-sm">
         <div className="mb-5">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
@@ -91,6 +92,10 @@ export function LoginPage() {
             id="login-username"
             name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             autoFocus
             required
             value={username}
@@ -101,11 +106,11 @@ export function LoginPage() {
           <label htmlFor="login-password" className="text-sm font-medium">
             Password
           </label>
-          <Input
+          <PasswordInput
             id="login-password"
             name="password"
-            type="password"
             autoComplete="current-password"
+            enterKeyHint="go"
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -195,7 +200,6 @@ export function GuestPage() {
             name="pin"
             inputMode="numeric"
             autoComplete="one-time-code"
-            autoFocus
             required
             aria-label="PIN"
             placeholder="00000000"
@@ -206,23 +210,25 @@ export function GuestPage() {
         </div>
         <div className="grid grid-cols-3 gap-2" aria-label="Numeric keypad">
           {KEYPAD_DIGITS.map((digit) => (
-            <Button key={digit} variant="outline" className="font-mono text-base" onClick={() => pressDigit(digit)}>
+            <Button key={digit} variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit(digit)}>
               {digit}
             </Button>
           ))}
           <Button
             variant="ghost"
+            className="h-14! text-lg"
             aria-label="Clear PIN"
             disabled={pin.length === 0}
             onClick={() => updatePin("")}
           >
             <X className="size-4" />
           </Button>
-          <Button variant="outline" className="font-mono text-base" onClick={() => pressDigit("0")}>
+          <Button variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit("0")}>
             0
           </Button>
           <Button
             variant="ghost"
+            className="h-14! text-lg"
             aria-label="Delete digit"
             disabled={pin.length === 0}
             onClick={backspace}

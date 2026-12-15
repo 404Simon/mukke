@@ -38,7 +38,7 @@ export function UploadList() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-6 text-muted-foreground pointer-coarse:size-9"
+                  className="text-muted-foreground"
                   aria-label={`Dismiss ${entry.name}`}
                   onClick={() => dismissUpload(entry.id)}
                 >

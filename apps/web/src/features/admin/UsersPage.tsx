@@ -2,6 +2,7 @@ import { KeyRound, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import { useSession } from "../../data/session";
+import { cssPx, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -18,6 +19,7 @@ import { toast } from "../../ui/toast";
 import { ConfirmDialog } from "./AdminUi";
 import { isLastAdmin, sortUsers } from "./admin-utils";
 import type { User, UserRole } from "./admin-types";
+import { PasswordInput } from "../settings/PasswordInput";
 import { VirtualList } from "../settings/VirtualList";
 
 function errorMessage(cause: unknown): string {
@@ -73,9 +75,10 @@ function CreateUserDialog({
             </label>
             <Input
               id="new-user-username"
-              autoFocus
               required
               autoComplete="off"
+              autoCapitalize="none"
+              enterKeyHint="done"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />
@@ -184,15 +187,14 @@ function ResetPasswordDialog({
         <DialogTitle>Reset password</DialogTitle>
         <DialogDescription>Set a new password for {user.username}.</DialogDescription>
         <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
+          <input type="text" autoComplete="username" value={user.username} readOnly hidden />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="reset-user-password" className="text-sm font-medium">
               New password
             </label>
-            <Input
+            <PasswordInput
               id="reset-user-password"
-              type="password"
               required
-              autoFocus
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
@@ -223,6 +225,8 @@ function ResetPasswordDialog({
 }
 
 export function UsersPage() {
+  const belowSm = useMediaQuery("(width < 40rem)");
+  const rowHeight = belowSm ? cssPx("--row-h", 48) + 48 : 64;
   const currentUser = useSession((state) => state.user);
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -330,7 +334,7 @@ export function UsersPage() {
         <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
           <VirtualList
             items={users}
-            rowHeight={64}
+            rowHeight={rowHeight}
             getKey={(user) => user.id}
             renderItem={(user) => {
               const lastAdmin = isLastAdmin(users, user);
@@ -339,9 +343,9 @@ export function UsersPage() {
                 <div
                   data-testid="user-row"
                   data-username={user.username}
-                  className="flex h-16 items-center gap-3 border-b border-border/60 last:border-b-0"
+                  className="flex h-full flex-col justify-center gap-2 border-b border-border/60 py-1 last:border-b-0 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:py-0"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 sm:flex-1">
                     <p className="flex items-center gap-2 truncate text-sm font-medium">
                       {user.username}
                       {currentUser?.id === user.id && (
@@ -351,50 +355,55 @@ export function UsersPage() {
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground">{user.role}</p>
+                    {lastAdmin && (
+                      <p className="text-xs text-muted-foreground">
+                        Last admin — promote another admin first
+                      </p>
+                    )}
                   </div>
-                  <div className="w-28 shrink-0 sm:w-32">
-                    <Select
-                      items={{ user: "User", admin: "Admin" }}
-                      value={user.role}
-                      disabled={lastAdmin || busy}
-                      onValueChange={(value) => {
-                        if (value === "admin" || value === "user") void changeRole(user, value);
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-label={`Role for ${user.username}`}
-                        title={lastAdmin ? "Promote another admin first" : undefined}
-                        className="w-full"
+                  <div className="flex items-center gap-2 sm:contents">
+                    <div className="w-full sm:w-32">
+                      <Select
+                        items={{ user: "User", admin: "Admin" }}
+                        value={user.role}
+                        disabled={lastAdmin || busy}
+                        onValueChange={(value) => {
+                          if (value === "admin" || value === "user") void changeRole(user, value);
+                        }}
                       >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="user">User</SelectItem>
-                        <SelectItem value="admin">Admin</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex shrink-0 items-center justify-end gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      aria-label={`Reset password for ${user.username}`}
-                      onClick={() => setResetTarget(user)}
-                    >
-                      <KeyRound className="size-4" />
-                      <span className="hidden sm:inline">Reset password</span>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={lastAdmin || busy}
-                      aria-label={`Delete ${user.username}`}
-                      title={lastAdmin ? "Cannot delete the last admin" : "Delete user"}
-                      onClick={() => setDeleteTarget(user)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
+                        <SelectTrigger
+                          aria-label={`Role for ${user.username}`}
+                          className="w-full"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="user">User</SelectItem>
+                          <SelectItem value="admin">Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex shrink-0 items-center justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        aria-label={`Reset password for ${user.username}`}
+                        onClick={() => setResetTarget(user)}
+                      >
+                        <KeyRound className="size-4" />
+                        <span className="hidden sm:inline">Reset password</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={lastAdmin || busy}
+                        aria-label={`Delete ${user.username}`}
+                        onClick={() => setDeleteTarget(user)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               );

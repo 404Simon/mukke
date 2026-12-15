@@ -36,7 +36,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
   if (result.inLibrary === null || result.inLibrary === undefined) return null;
   const albumId = result.inLibrary.albumId ?? track?.albumId ?? null;
   const className =
-    "inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground";
+    "inline-flex min-h-(--control-h) shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground";
   if (albumId === null) {
     return (
       <span data-testid="in-library-badge" className={className}>
@@ -63,7 +63,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
 
 function modeButtonClass(active: boolean): string {
   return cn(
-    "inline-flex h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium pointer-coarse:h-9",
+    "inline-flex h-(--control-h) cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium",
     active
       ? "bg-background text-foreground shadow-xs"
       : "text-muted-foreground hover:text-foreground",
@@ -243,7 +243,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
         <div
           role="group"
           aria-label="Ingest mode"
-          className="inline-flex h-8 items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
+          className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
         >
           <button
             type="button"
@@ -266,7 +266,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
           <div
             role="group"
             aria-label="Search kind"
-            className="inline-flex h-8 items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
+            className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
           >
             <button
               type="button"
@@ -294,11 +294,15 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="ingest-search-input"
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoComplete="off"
               aria-label="Search YouTube Music"
               placeholder={
                 kind === "song" ? "Search songs on YouTube Music" : "Search albums on YouTube Music"
               }
-              className="pr-8 pl-8"
+              className="pr-11 pl-8"
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
             />
@@ -306,7 +310,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
               <button
                 type="button"
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="absolute top-1/2 right-1 inline-flex min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
                 onClick={() => {
                   setQuery("");
                   document.getElementById("ingest-search-input")?.focus();
@@ -323,6 +327,11 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
             <Link2 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="ingest-import-url"
+              type="url"
+              inputMode="url"
+              enterKeyHint="go"
+              autoCapitalize="none"
+              autoCorrect="off"
               aria-label="Import URL"
               placeholder="Paste any URL yt-dlp supports"
               className="pl-8"
@@ -341,7 +350,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
       )}
 
       {mode === "search" && trimmedQuery.length > 0 && (
-        <div className="flex max-h-[42vh] flex-col gap-1.5 overflow-auto">
+        <div className="flex max-h-[42dvh] flex-col gap-1.5 overflow-auto overscroll-contain">
           {searching && results.length === 0 && (
             <div className="flex items-center gap-2 px-1 py-2 text-sm text-muted-foreground">
               <Spinner />
@@ -392,7 +401,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       : `Preview ${result.title}`
                   }
                   disabled={busy || queued}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default"
+                  className="relative flex min-h-(--control-h) min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
                   onClick={() => void startSearchResult(result)}
                 >
                   <Thumbnail
@@ -419,12 +428,12 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       Queued
                     </span>
                   ) : result.kind === "song" ? (
-                    <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary sm:inline-flex">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
                       <Download className="size-4" />
                       Download
                     </span>
                   ) : (
-                    <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary sm:inline-flex">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
                       <Music2 className="size-4" />
                       Preview
                     </span>
@@ -506,7 +515,6 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                   Cancel
                 </Button>
                 <Button
-                  autoFocus
                   disabled={busyKey === `album:${preview.sourceId}`}
                   onClick={() => void downloadAlbum(preview)}
                 >
