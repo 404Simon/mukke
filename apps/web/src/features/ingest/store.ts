@@ -211,17 +211,26 @@ export const useIngest = create<IngestState>((set, get) => ({
         ),
       }));
     };
+    const uploadIndex = new Map(ids.map((id, index) => [id, index]));
+    let lastProgressAt = 0;
     await new Promise<void>((resolve) => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/v1/ingest/uploads");
       xhr.setRequestHeader("X-Mukke", "1");
       xhr.upload.onprogress = (event) => {
         if (!event.lengthComputable) return;
+        const now = Date.now();
+        if (now - lastProgressAt < 100) return;
+        lastProgressAt = now;
         const loaded = perFileLoaded(sizes, event.loaded);
-        ids.forEach((id, index) => {
-          const value = loaded[index] ?? 0;
-          updateUpload(id, { loaded: value });
-        });
+        set((state) => ({
+          uploads: state.uploads.map((entry) => {
+            const index = uploadIndex.get(entry.id);
+            return index === undefined
+              ? entry
+              : { ...entry, loaded: loaded[index] ?? entry.loaded };
+          }),
+        }));
       };
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
