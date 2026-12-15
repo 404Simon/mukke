@@ -91,6 +91,10 @@ export function LoginPage() {
             id="login-username"
             name="username"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             autoFocus
             required
             value={username}
@@ -106,6 +110,7 @@ export function LoginPage() {
             name="password"
             type="password"
             autoComplete="current-password"
+            enterKeyHint="go"
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}

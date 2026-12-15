@@ -379,7 +379,7 @@ function PlaybackSection() {
       >
         <Input
           id="settings-eternal-threshold"
-          type="number"
+          type="text"
           inputMode="decimal"
           min={0}
           max={1}
@@ -453,6 +453,8 @@ export function SettingsPage() {
         >
           <Input
             id="settings-device-name"
+            autoCapitalize="none"
+            enterKeyHint="done"
             value={deviceName}
             onChange={(event) => changeDeviceName(event.target.value)}
             onBlur={() => {

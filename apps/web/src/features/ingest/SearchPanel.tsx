@@ -294,6 +294,10 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="ingest-search-input"
+              type="search"
+              enterKeyHint="search"
+              autoCapitalize="none"
+              autoComplete="off"
               aria-label="Search YouTube Music"
               placeholder={
                 kind === "song" ? "Search songs on YouTube Music" : "Search albums on YouTube Music"
@@ -323,6 +327,11 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
             <Link2 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="ingest-import-url"
+              type="url"
+              inputMode="url"
+              enterKeyHint="go"
+              autoCapitalize="none"
+              autoCorrect="off"
               aria-label="Import URL"
               placeholder="Paste any URL yt-dlp supports"
               className="pl-8"

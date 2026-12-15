@@ -76,6 +76,8 @@ function CreateUserDialog({
               autoFocus
               required
               autoComplete="off"
+              autoCapitalize="none"
+              enterKeyHint="done"
               value={username}
               onChange={(event) => setUsername(event.target.value)}
             />

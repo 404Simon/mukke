@@ -99,7 +99,8 @@ function CreatePinDialog({
             </label>
             <Input
               id="new-pin-label"
-              autoFocus
+              autoCapitalize="none"
+              enterKeyHint="done"
               required
               value={label}
               onChange={(event) => setLabel(event.target.value)}
