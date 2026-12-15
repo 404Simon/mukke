@@ -59,6 +59,9 @@ const wsTransport: SessionTransport = {
 
 const PUBLISH_INTERVAL_MS = 10_000;
 const ACTIVATION_TIMEOUT_MS = 8_000;
+const PENDING_MODE_MS = 5_000;
+
+type ModePatch = Parameters<typeof withModes>[1];
 
 function toPlayerQueue(queue: Queue): PlayerQueue {
   return {
@@ -97,6 +100,8 @@ export class SessionController implements PlayerController {
   private readonly disposers: Array<() => void> = [];
   private readonly engineUnsubscribe: () => void;
   private session: Session;
+  private pendingModes: ModePatch = {};
+  private pendingUntil = 0;
   private state: PlayerState;
   private devices: OnlineDevice[] = [];
   private active = false;
@@ -235,6 +240,7 @@ export class SessionController implements PlayerController {
   setShuffle(on: boolean): void {
     if (this.session.shuffle === on) return;
     if (!this.transport.send({ t: "setMode", shuffle: on })) return;
+    this.holdMode({ shuffle: on });
     this.session = withModes(
       { ...this.session, version: this.session.version + 1 },
       { shuffle: on },
@@ -251,6 +257,7 @@ export class SessionController implements PlayerController {
   setRepeat(mode: RepeatMode): void {
     if (this.session.repeat === mode) return;
     if (!this.transport.send({ t: "setMode", repeat: mode })) return;
+    this.holdMode({ repeat: mode });
     this.session = withModes(
       { ...this.session, version: this.session.version + 1 },
       { repeat: mode },
@@ -267,6 +274,7 @@ export class SessionController implements PlayerController {
   setEternal(on: boolean): void {
     if (this.session.eternal.enabled === on) return;
     if (!this.transport.send({ t: "setMode", eternal: { enabled: on } })) return;
+    this.holdMode({ eternalEnabled: on });
     this.session = withModes(
       { ...this.session, version: this.session.version + 1 },
       { eternalEnabled: on },
@@ -494,10 +502,26 @@ export class SessionController implements PlayerController {
     this.refreshState();
   }
 
+  private holdMode(patch: ModePatch): void {
+    this.pendingModes = { ...this.pendingModes, ...patch };
+    this.pendingUntil = Date.now() + PENDING_MODE_MS;
+  }
+
+  // State frames bump the server version too, so an echo of an older setMode can look newer.
+  private withPendingModes(session: Session): Session {
+    if (Date.now() > this.pendingUntil) this.pendingModes = {};
+    const pending = { ...this.pendingModes };
+    if (pending.shuffle === session.shuffle) delete pending.shuffle;
+    if (pending.repeat === session.repeat) delete pending.repeat;
+    if (pending.eternalEnabled === session.eternal.enabled) delete pending.eternalEnabled;
+    this.pendingModes = pending;
+    return withModes(session, pending);
+  }
+
   private handleSession(session: Session): void {
     if (this.disposed) return;
     if (session.version < this.session.version) return;
-    this.session = session;
+    this.session = this.withPendingModes(session);
     if (this.active && session.activeDeviceId !== this.selfDeviceId) {
       this.deactivateLocal();
       return;

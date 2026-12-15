@@ -186,3 +186,24 @@ describe("conflict rollback", () => {
     expect(removed.items.map((item) => item.trackId)).toEqual(["track-b", "track-c"]);
   });
 });
+
+describe("mode changes", () => {
+  test("an echo of an older setMode with a higher version does not undo a newer click", () => {
+    const transport = new FakeTransport();
+    const controller = makeController(transport);
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ repeat: "off", activeDeviceId: null }),
+      devices: [],
+      serverSeq: 0,
+    });
+    controller.setRepeat("all");
+    controller.setRepeat("one");
+    transport.emit({ t: "session", session: session({ version: 9, repeat: "all", activeDeviceId: null }) });
+    expect(controller.getState().repeat).toBe("one");
+    transport.emit({ t: "session", session: session({ version: 10, repeat: "one", activeDeviceId: null }) });
+    transport.emit({ t: "session", session: session({ version: 11, repeat: "off", activeDeviceId: null }) });
+    expect(controller.getState().repeat).toBe("off");
+  });
+});
