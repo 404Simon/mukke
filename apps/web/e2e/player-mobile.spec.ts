@@ -187,7 +187,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   expect(errors).toEqual([]);
 });
 
-test("phone full player: transport, seek, queue tabs, device picker, tap and touch reorder", async ({
+test("phone full player: transport, seek, queue tab and device picker", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -246,11 +246,6 @@ test("phone full player: transport, seek, queue tabs, device picker, tap and tou
     const queue = page.getByTestId("queue-panel");
     await expect(queue).toBeVisible();
     await expect(queue.getByTestId("queue-current")).toContainText("Morning");
-
-    await queue.getByTestId("queue-item").filter({ hasText: "Evening" }).first().click();
-    await expect(queue.getByTestId("queue-current")).toContainText("Evening", {
-      timeout: 15_000,
-    });
 
     expect(errors).toEqual([]);
   } finally {
@@ -317,6 +312,11 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
     await expect
       .poll(titles, { timeout: 15_000 })
       .toEqual(["Evening", "Morning", "Noon", "Dawn", "Dusk"]);
+
+    await items.filter({ hasText: "Noon" }).first().tap();
+    await expect(queue.getByTestId("queue-current")).toContainText("Noon", {
+      timeout: 15_000,
+    });
 
     expect(errors).toEqual([]);
   } finally {
