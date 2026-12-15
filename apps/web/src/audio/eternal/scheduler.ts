@@ -53,7 +53,20 @@ export class EndlessScheduler {
     if (this.disposed) return;
     this.cursor = this.options.context.currentTime + 0.05;
     this.fillQueue();
+    this.startTimer();
+  }
+
+  startTimer(): void {
+    if (this.disposed || this.timer !== undefined) return;
     this.timer = window.setInterval(() => this.tick(), SCHEDULER_INTERVAL_MS);
+    this.fillQueue();
+  }
+
+  stopTimer(): void {
+    if (this.timer !== undefined) {
+      window.clearInterval(this.timer);
+      this.timer = undefined;
+    }
   }
 
   positionMs(): number {
@@ -76,7 +89,7 @@ export class EndlessScheduler {
   stop(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.timer !== undefined) window.clearInterval(this.timer);
+    this.stopTimer();
     for (const { source } of this.sources) {
       try {
         source.stop();

@@ -191,3 +191,21 @@ describe("context interruptions", () => {
     expect(engine.position().positionMs).toBe(20_000);
   });
 });
+
+describe("tick interval", () => {
+  test("runs while playing and stops while paused", async () => {
+    const tracks = new Map([["t1", makeTrack("t1")]]);
+    const { engine } = makeEngine(makeApi(tracks));
+    expect(internals(engine).tickTimer).toBeUndefined();
+
+    engine.playQueue(["t1"], 0);
+    expect(engine.getState().playing).toBe(true);
+    expect(internals(engine).tickTimer).toBeDefined();
+
+    engine.pause();
+    expect(internals(engine).tickTimer).toBeUndefined();
+
+    engine.play();
+    expect(internals(engine).tickTimer).toBeDefined();
+  });
+});

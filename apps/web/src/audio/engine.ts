@@ -412,6 +412,7 @@ export class Engine implements PlayerController {
     if (this.current.mode === "element") {
       void this.current.element?.play().catch(() => undefined);
     }
+    this.current.scheduler?.startTimer();
     this.current.listenStartedAt = Date.now();
     this.setMediaSessionPlayback();
   }
@@ -422,6 +423,7 @@ export class Engine implements PlayerController {
     if (this.current) {
       this.settleListen(this.current);
       if (this.current.mode === "element") this.current.element?.pause();
+      this.current.scheduler?.stopTimer();
     }
     void this.context?.suspend().catch(() => undefined);
     this.setMediaSessionPlayback();
@@ -464,6 +466,7 @@ export class Engine implements PlayerController {
       });
       chain.scheduler = scheduler;
       scheduler.start();
+      if (!this.state.playing) scheduler.stopTimer();
       this.patchEternal({ beat: beatIndex });
       this.setMediaSessionPlayback();
       if (this.frozenChain === chain) this.frozenPositionMs = target;
@@ -678,9 +681,7 @@ export class Engine implements PlayerController {
       this.volumeNode.gain.value = this.state.volume;
       this.volumeNode.connect(context.destination);
     }
-    if (this.tickTimer === undefined && typeof window !== "undefined") {
-      this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
-    }
+    this.syncTick();
     if (this.attachedContext !== context) {
       if (this.attachedContext?.onstatechange === this.handleContextState) {
         this.attachedContext.onstatechange = null;
@@ -690,6 +691,16 @@ export class Engine implements PlayerController {
       if (typeof document !== "undefined") {
         document.addEventListener("visibilitychange", this.handleVisibilityChange);
       }
+    }
+  }
+
+  private syncTick(): void {
+    const shouldRun = this.state.playing || this.nextScheduled !== undefined;
+    if (shouldRun && this.tickTimer === undefined && typeof window !== "undefined") {
+      this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
+    } else if (!shouldRun && this.tickTimer !== undefined && typeof window !== "undefined") {
+      window.clearInterval(this.tickTimer);
+      this.tickTimer = undefined;
     }
   }
 
@@ -735,6 +746,7 @@ export class Engine implements PlayerController {
 
   private set(patch: Partial<PlayerState>): void {
     this.state = { ...this.state, ...patch };
+    this.syncTick();
     for (const listener of this.listeners) listener(this.state);
   }
 
@@ -926,6 +938,7 @@ export class Engine implements PlayerController {
     this.nextScheduled = undefined;
     if (scheduled !== undefined) this.disposeChain(scheduled.chain);
     this.pruneBuffers();
+    this.syncTick();
   }
 
   private invalidateNextPlan(): void {
@@ -1406,6 +1419,7 @@ export class Engine implements PlayerController {
       endContextTime: nextChain.endContextTime,
     };
     this.retainBuffer(track.id, buffer);
+    this.syncTick();
   }
 
   private computeNextIndex(
@@ -1687,6 +1701,7 @@ export class Engine implements PlayerController {
       current.mode = "eternal";
       current.ended = false;
       scheduler.start();
+      if (!this.state.playing) scheduler.stopTimer();
       this.patchEternal({ status: "ready", progress: 1, beat: beatIndex, lastJump: undefined });
       this.set({ buffering: false });
       this.setMediaSessionPlayback();
