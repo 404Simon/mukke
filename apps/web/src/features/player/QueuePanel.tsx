@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { GripVertical, ListMusic, X } from "lucide-react";
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { player, type QueueItem } from "../../audio";
 import { useTrack } from "../../data/store";
 import { AddToPlaylistMenuItems } from "../playlists";
@@ -27,7 +27,8 @@ import {
 
 const HEADER_HEIGHT = 28;
 const ITEM_HEIGHT = 56;
-const QUEUE_MIME = "text/x-mukke-queue-item";
+const AUTOSCROLL_EDGE_PX = 56;
+const AUTOSCROLL_STEP_PX = 12;
 
 function CurrentItem({
   item,
@@ -69,10 +70,10 @@ interface ItemRowProps {
   row: Extract<QueueRow, { type: "item" }>;
   dragging: boolean;
   dropEdge: DropEdge | null;
-  onDragStart: (event: DragEvent<HTMLButtonElement>, item: QueueItem) => void;
-  onDragEnd: () => void;
-  onDragOver: (event: DragEvent<HTMLDivElement>, row: Extract<QueueRow, { type: "item" }>) => void;
-  onDrop: (event: DragEvent<HTMLDivElement>, row: Extract<QueueRow, { type: "item" }>) => void;
+  onGripPointerDown: (event: PointerEvent<HTMLButtonElement>, item: QueueItem, queueIndex: number) => void;
+  onGripPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
+  onGripPointerUp: (event: PointerEvent<HTMLButtonElement>) => void;
+  onGripPointerCancel: (event: PointerEvent<HTMLButtonElement>) => void;
   onRemove: (item: QueueItem) => void;
   onMove: (item: QueueItem, direction: -1 | 1) => void;
 }
@@ -81,10 +82,10 @@ function QueueItemRow({
   row,
   dragging,
   dropEdge,
-  onDragStart,
-  onDragEnd,
-  onDragOver,
-  onDrop,
+  onGripPointerDown,
+  onGripPointerMove,
+  onGripPointerUp,
+  onGripPointerCancel,
   onRemove,
   onMove,
 }: ItemRowProps) {
@@ -116,12 +117,10 @@ function QueueItemRow({
         data-queue-index={queueIndex}
         tabIndex={0}
         onKeyDown={onKeyDown}
-        onDoubleClick={(event) => {
+        onClick={(event) => {
           if ((event.target as HTMLElement).closest("button") !== null) return;
           player.jump(queueIndex);
         }}
-        onDragOver={(event) => onDragOver(event, row)}
-        onDrop={(event) => onDrop(event, row)}
         className={cn(
           "relative flex h-14 items-center gap-2 border-b border-border/60 px-2 outline-none hover:bg-accent/40 focus-visible:bg-accent/60",
           dragging && "opacity-50",
@@ -138,14 +137,15 @@ function QueueItemRow({
         )}
         <button
           type="button"
-          draggable
           aria-label={`Drag ${title}`}
           title="Drag to reorder"
           data-testid="queue-drag-handle"
-          onDragStart={(event) => onDragStart(event, item)}
-          onDragEnd={onDragEnd}
+          onPointerDown={(event) => onGripPointerDown(event, item, queueIndex)}
+          onPointerMove={onGripPointerMove}
+          onPointerUp={onGripPointerUp}
+          onPointerCancel={onGripPointerCancel}
           onClick={(event) => event.stopPropagation()}
-          className="inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
         >
           <GripVertical className="size-4" />
         </button>
@@ -185,8 +185,17 @@ function QueueItemRow({
 export default function QueuePanel() {
   const queue = usePlayerSelector((state) => state.queue);
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    itemId: string;
+    queueIndex: number;
+    startY: number;
+    pointerId: number;
+    rowEl: HTMLElement | null;
+  } | null>(null);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ itemId: string; edge: DropEdge } | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ queueIndex: number; edge: DropEdge } | null>(
+    null,
+  );
   const rows = useMemo(() => buildQueueRows(queue.items, queue.index), [queue]);
   const currentItem = queue.items[queue.index];
   const virtualizer = useVirtualizer({
@@ -196,53 +205,115 @@ export default function QueuePanel() {
     overscan: 8,
   });
 
-  const onDragStart = (event: DragEvent<HTMLButtonElement>, item: QueueItem) => {
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData(QUEUE_MIME, item.id);
-    setDragItemId(item.id);
+  const finishDrag = (commit: boolean) => {
+    const drag = dragRef.current;
+    if (drag === null) return;
+    dragRef.current = null;
+    if (drag.rowEl !== null) drag.rowEl.style.transform = "";
+    setDragItemId(null);
+    const target = dropTarget;
+    setDropTarget(null);
+    if (!commit || target === null) return;
+    const targetIndex = moveTargetIndex(drag.queueIndex, target.queueIndex, target.edge);
+    if (targetIndex !== drag.queueIndex) player.moveQueueItem(drag.itemId, targetIndex);
   };
 
-  const onDragEnd = () => {
-    setDragItemId(null);
+  const onGripPointerDown = (
+    event: PointerEvent<HTMLButtonElement>,
+    item: QueueItem,
+    queueIndex: number,
+  ) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      return;
+    }
+    dragRef.current = {
+      itemId: item.id,
+      queueIndex,
+      startY: event.clientY,
+      pointerId: event.pointerId,
+      rowEl: event.currentTarget.closest<HTMLElement>("[data-item-id]"),
+    };
+    setDragItemId(item.id);
     setDropTarget(null);
   };
 
-  const onDragOver = (
-    event: DragEvent<HTMLDivElement>,
-    row: Extract<QueueRow, { type: "item" }>,
-  ) => {
-    if (
-      dragItemId === null &&
-      !Array.from(event.dataTransfer.types).includes(QUEUE_MIME)
-    ) {
-      return;
+  const onGripPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (drag === null || drag.pointerId !== event.pointerId) return;
+    if (drag.rowEl !== null) {
+      drag.rowEl.style.transform = `translateY(${event.clientY - drag.startY}px)`;
     }
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "move";
-    const rect = event.currentTarget.getBoundingClientRect();
-    const edge: DropEdge = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
+    const scroller = parentRef.current;
+    if (scroller === null) return;
+    const rect = scroller.getBoundingClientRect();
+    if (event.clientY < rect.top + AUTOSCROLL_EDGE_PX) {
+      scroller.scrollTop -= AUTOSCROLL_STEP_PX;
+    } else if (event.clientY > rect.bottom - AUTOSCROLL_EDGE_PX) {
+      scroller.scrollTop += AUTOSCROLL_STEP_PX;
+    }
+    const listY = scroller.scrollTop + (event.clientY - rect.top);
+    let offset = 0;
+    let found: { queueIndex: number; edge: DropEdge } | null = null;
+    for (let index = 0; index < rows.length; index += 1) {
+      const candidate = rows[index];
+      if (candidate === undefined) continue;
+      const height = candidate.type === "header" ? HEADER_HEIGHT : ITEM_HEIGHT;
+      if (listY < offset || listY >= offset + height) {
+        offset += height;
+        continue;
+      }
+      if (candidate.type === "item") {
+        found = {
+          queueIndex: candidate.queueIndex,
+          edge: listY - offset < height / 2 ? "before" : "after",
+        };
+      } else {
+        const next = rows.slice(index + 1).find((entry) => entry.type === "item");
+        if (next !== undefined && next.type === "item") {
+          found = { queueIndex: next.queueIndex, edge: "before" };
+        }
+      }
+      break;
+    }
+    if (found === null && rows.length > 0) {
+      const items = rows.filter((entry) => entry.type === "item");
+      const last = items[items.length - 1];
+      if (last !== undefined && last.type === "item") {
+        found = { queueIndex: last.queueIndex, edge: "after" };
+      }
+    }
+    if (found === null) return;
     setDropTarget((previous) =>
-      previous !== null && previous.itemId === row.item.id && previous.edge === edge
+      previous !== null && previous.queueIndex === found.queueIndex && previous.edge === found.edge
         ? previous
-        : { itemId: row.item.id, edge },
+        : found,
     );
   };
 
-  const onDrop = (
-    event: DragEvent<HTMLDivElement>,
-    row: Extract<QueueRow, { type: "item" }>,
-  ) => {
-    event.preventDefault();
-    const sourceId = dragItemId ?? event.dataTransfer.getData(QUEUE_MIME);
-    setDragItemId(null);
-    setDropTarget(null);
-    if (sourceId === null || sourceId.length === 0 || sourceId === row.item.id) return;
-    const sourceIndex = queue.items.findIndex((item) => item.id === sourceId);
-    if (sourceIndex < 0) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const edge: DropEdge = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
-    const targetIndex = moveTargetIndex(sourceIndex, row.queueIndex, edge);
-    player.moveQueueItem(sourceId, targetIndex);
+  const releaseGrip = (event: PointerEvent<HTMLButtonElement>) => {
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Capture may already be released.
+    }
+  };
+
+  const onGripPointerUp = (event: PointerEvent<HTMLButtonElement>) => {
+    if (dragRef.current === null || dragRef.current.pointerId !== event.pointerId) return;
+    releaseGrip(event);
+    finishDrag(true);
+  };
+
+  const onGripPointerCancel = (event: PointerEvent<HTMLButtonElement>) => {
+    if (dragRef.current === null || dragRef.current.pointerId !== event.pointerId) return;
+    releaseGrip(event);
+    finishDrag(false);
   };
 
   const onRemove = (item: QueueItem) => {
@@ -317,12 +388,12 @@ export default function QueuePanel() {
                           row={row}
                           dragging={dragItemId === row.item.id}
                           dropEdge={
-                            dropTarget?.itemId === row.item.id ? dropTarget.edge : null
+                            dropTarget?.queueIndex === row.queueIndex ? dropTarget.edge : null
                           }
-                          onDragStart={onDragStart}
-                          onDragEnd={onDragEnd}
-                          onDragOver={onDragOver}
-                          onDrop={onDrop}
+                          onGripPointerDown={onGripPointerDown}
+                          onGripPointerMove={onGripPointerMove}
+                          onGripPointerUp={onGripPointerUp}
+                          onGripPointerCancel={onGripPointerCancel}
                           onRemove={onRemove}
                           onMove={onMove}
                         />

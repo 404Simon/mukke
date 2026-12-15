@@ -234,7 +234,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   await queuePanel(page)
     .getByTestId("queue-item")
     .filter({ hasText: "Noon" })
-    .dblclick();
+    .click();
   await expect(playerTitle).toHaveText("Noon");
   await expect(queuePanel(page).getByTestId("queue-current")).toContainText("Noon");
 
