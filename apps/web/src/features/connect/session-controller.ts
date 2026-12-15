@@ -59,6 +59,9 @@ const wsTransport: SessionTransport = {
 
 const PUBLISH_INTERVAL_MS = 10_000;
 const ACTIVATION_TIMEOUT_MS = 8_000;
+const PENDING_MODE_MS = 5_000;
+
+type ModePatch = Parameters<typeof withModes>[1];
 
 function toPlayerQueue(queue: Queue): PlayerQueue {
   return {
@@ -97,6 +100,8 @@ export class SessionController implements PlayerController {
   private readonly disposers: Array<() => void> = [];
   private readonly engineUnsubscribe: () => void;
   private session: Session;
+  private pendingModes: ModePatch = {};
+  private pendingUntil = 0;
   private state: PlayerState;
   private devices: OnlineDevice[] = [];
   private active = false;
@@ -234,11 +239,7 @@ export class SessionController implements PlayerController {
 
   setShuffle(on: boolean): void {
     if (this.session.shuffle === on) return;
-    if (!this.transport.send({ t: "setMode", shuffle: on })) return;
-    this.session = withModes(
-      { ...this.session, version: this.session.version + 1 },
-      { shuffle: on },
-    );
+    this.changeMode({ shuffle: on });
     if (this.active) {
       this.suppress(() => {
         this.engine.setShuffle(on);
@@ -250,11 +251,7 @@ export class SessionController implements PlayerController {
 
   setRepeat(mode: RepeatMode): void {
     if (this.session.repeat === mode) return;
-    if (!this.transport.send({ t: "setMode", repeat: mode })) return;
-    this.session = withModes(
-      { ...this.session, version: this.session.version + 1 },
-      { repeat: mode },
-    );
+    this.changeMode({ repeat: mode });
     if (this.active) {
       this.suppress(() => {
         this.engine.setRepeat(mode);
@@ -266,11 +263,7 @@ export class SessionController implements PlayerController {
 
   setEternal(on: boolean): void {
     if (this.session.eternal.enabled === on) return;
-    if (!this.transport.send({ t: "setMode", eternal: { enabled: on } })) return;
-    this.session = withModes(
-      { ...this.session, version: this.session.version + 1 },
-      { eternalEnabled: on },
-    );
+    this.changeMode({ eternalEnabled: on });
     if (this.active) {
       this.suppress(() => {
         this.engine.setEternal(on);
@@ -457,8 +450,10 @@ export class SessionController implements PlayerController {
 
   private handleWelcome(frame: Extract<ServerFrame, { t: "welcome" }>): void {
     if (this.disposed) return;
-    const incoming = frame.session ?? null;
     this.devices = frame.devices;
+    if (frame.session !== null && frame.session !== undefined) this.sendPendingModes();
+    const incoming =
+      frame.session === null || frame.session === undefined ? null : this.withPendingModes(frame.session);
     if (incoming === null) {
       if (this.active) this.deactivateLocal();
       this.active = false;
@@ -494,10 +489,40 @@ export class SessionController implements PlayerController {
     this.refreshState();
   }
 
+  private changeMode(patch: ModePatch): void {
+    this.pendingModes = { ...this.pendingModes, ...patch };
+    this.pendingUntil = Number.POSITIVE_INFINITY;
+    this.sendPendingModes();
+    this.session = withModes({ ...this.session, version: this.session.version + 1 }, patch);
+  }
+
+  private sendPendingModes(): void {
+    const { shuffle, repeat, eternalEnabled } = this.pendingModes;
+    if (shuffle === undefined && repeat === undefined && eternalEnabled === undefined) return;
+    const frame = {
+      t: "setMode" as const,
+      ...(shuffle === undefined ? {} : { shuffle }),
+      ...(repeat === undefined ? {} : { repeat }),
+      ...(eternalEnabled === undefined ? {} : { eternal: { enabled: eternalEnabled } }),
+    };
+    if (this.transport.send(frame)) this.pendingUntil = Date.now() + PENDING_MODE_MS;
+  }
+
+  // Unsent or unconfirmed mode changes win over the server until it reports them.
+  private withPendingModes(session: Session): Session {
+    if (Date.now() > this.pendingUntil) this.pendingModes = {};
+    const pending = { ...this.pendingModes };
+    if (pending.shuffle === session.shuffle) delete pending.shuffle;
+    if (pending.repeat === session.repeat) delete pending.repeat;
+    if (pending.eternalEnabled === session.eternal.enabled) delete pending.eternalEnabled;
+    this.pendingModes = pending;
+    return withModes(session, pending);
+  }
+
   private handleSession(session: Session): void {
     if (this.disposed) return;
     if (session.version < this.session.version) return;
-    this.session = session;
+    this.session = this.withPendingModes(session);
     if (this.active && session.activeDeviceId !== this.selfDeviceId) {
       this.deactivateLocal();
       return;
