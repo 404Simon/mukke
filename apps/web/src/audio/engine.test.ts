@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { HttpAudioApi, type AudioApi } from "./api";
 import { store } from "../data/store";
 import { Engine, type EngineOptions } from "./engine";
-import type { AlbumDetail, Track } from "./types";
+import type { ClientFrame, ServerFrame } from "../data/ws";
+import { SessionController, type SessionTransport } from "../features/connect/session-controller";
+import { emptySession } from "../features/connect/session-model";
+import type { AlbumDetail, PlayerState, Track } from "./types";
 
 class FakeGain {
   gain = {
@@ -133,6 +136,7 @@ function makeApi(tracks: Map<string, Track>): AudioApi {
 }
 
 const engines: Engine[] = [];
+const controllers: SessionController[] = [];
 let originalVisibility = "visible";
 
 function setVisibility(value: string): void {
@@ -147,6 +151,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const controller of controllers.splice(0)) controller.dispose();
   for (const engine of engines.splice(0)) engine.destroy();
   setVisibility(originalVisibility);
   vi.restoreAllMocks();
@@ -372,5 +377,145 @@ describe("local track metadata", () => {
     expect(inner.tracks.size).toBe(500);
     expect(inner.tracks.has("t0")).toBe(false);
     expect(inner.tracks.has("t504")).toBe(true);
+  });
+});
+
+describe("connect session controller", () => {
+  class FakePlayerEngine {
+    state: PlayerState = {
+      queue: { items: [{ id: "item-a", trackId: "track-a" }], index: 0, contextLabel: null },
+      trackId: "track-a",
+      playing: false,
+      buffering: false,
+      volume: 1,
+      shuffle: false,
+      repeat: "off",
+      eternal: { enabled: false, status: "off" },
+      error: null,
+    };
+    durationMs = 0;
+    private readonly listeners = new Set<(state: PlayerState) => void>();
+    setActive = vi.fn(() => undefined);
+    pause = vi.fn(() => undefined);
+    play = vi.fn(() => undefined);
+    seek = vi.fn(() => undefined);
+    setQueue = vi.fn(() => undefined);
+    setEternal = vi.fn(() => undefined);
+    setVolume = vi.fn(() => undefined);
+    setShuffle = vi.fn(() => undefined);
+    setRepeat = vi.fn(() => undefined);
+    destroy = vi.fn(() => undefined);
+
+    subscribe(listener: (state: PlayerState) => void): () => void {
+      this.listeners.add(listener);
+      return () => {
+        this.listeners.delete(listener);
+      };
+    }
+
+    getState(): PlayerState {
+      return this.state;
+    }
+
+    position(): { positionMs: number; durationMs: number } {
+      return { positionMs: 0, durationMs: this.durationMs };
+    }
+
+    notify(): void {
+      for (const listener of this.listeners) listener(this.state);
+    }
+  }
+
+  class FakeTransport implements SessionTransport {
+    sent: ClientFrame[] = [];
+    private readonly handlers = new Map<string, Set<(frame: ServerFrame) => void>>();
+
+    send(frame: ClientFrame): boolean {
+      this.sent.push(frame);
+      return true;
+    }
+
+    on<T extends ServerFrame["t"]>(
+      type: T,
+      handler: (frame: Extract<ServerFrame, { t: T }>) => void,
+    ): () => void {
+      let set = this.handlers.get(type);
+      if (set === undefined) {
+        set = new Set();
+        this.handlers.set(type, set);
+      }
+      const wrapped = (frame: ServerFrame) => {
+        if (frame.t === type) handler(frame as Extract<ServerFrame, { t: T }>);
+      };
+      set.add(wrapped);
+      return () => {
+        set?.delete(wrapped);
+      };
+    }
+
+    emit(frame: ServerFrame): void {
+      const set = this.handlers.get(frame.t);
+      if (set === undefined) return;
+      for (const handler of Array.from(set)) handler(frame);
+    }
+
+    getClockOffset(): number {
+      return 0;
+    }
+
+    getDeviceId(): string {
+      return "self-device";
+    }
+  }
+
+  function makeController(): { fake: FakePlayerEngine; transport: FakeTransport; controller: SessionController } {
+    const fake = new FakePlayerEngine();
+    const transport = new FakeTransport();
+    const controller = new SessionController({
+      engine: fake as unknown as Engine,
+      transport,
+    });
+    controllers.push(controller);
+    return { fake, transport, controller };
+  }
+
+  test("unchanged engine signature does not fan out to listeners", () => {
+    const { fake, controller } = makeController();
+    const seen: PlayerState[] = [];
+    controller.subscribe((state) => seen.push(state));
+
+    fake.notify();
+    expect(seen.length).toBe(1);
+
+    fake.state = { ...fake.state, eternal: { ...fake.state.eternal, beat: 7 } };
+    fake.notify();
+    expect(seen.length).toBe(1);
+
+    fake.state = { ...fake.state, volume: 0.5 };
+    fake.notify();
+    expect(seen.length).toBe(2);
+  });
+
+  test("activation resolves from an engine notification instead of polling", async () => {
+    const { fake, transport } = makeController();
+    const session = {
+      ...emptySession(Date.now()),
+      version: 1,
+      activeDeviceId: "self-device",
+      playing: false,
+      queue: { items: [{ id: "item-a", trackId: "track-a" }], index: 0, contextLabel: null },
+    };
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session,
+      devices: [],
+      serverSeq: 0,
+    } as unknown as ServerFrame);
+    expect(fake.seek).not.toHaveBeenCalled();
+
+    fake.durationMs = 42_000;
+    fake.notify();
+    await vi.waitFor(() => expect(fake.seek).toHaveBeenCalledTimes(1));
   });
 });

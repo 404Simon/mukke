@@ -58,7 +58,6 @@ const wsTransport: SessionTransport = {
 };
 
 const PUBLISH_INTERVAL_MS = 10_000;
-const ACTIVATION_POLL_MS = 10;
 const ACTIVATION_TIMEOUT_MS = 8_000;
 
 function toPlayerQueue(queue: Queue): PlayerQueue {
@@ -78,8 +77,14 @@ function engineSignature(state: PlayerState): string {
   return [
     state.trackId ?? "",
     state.playing ? "1" : "0",
+    state.buffering ? "1" : "0",
     state.volume.toFixed(3),
+    state.shuffle ? "1" : "0",
+    state.repeat,
     eternal,
+    state.eternal.status,
+    state.eternal.progress?.toFixed(3) ?? "",
+    state.error ?? "",
     String(state.queue.index),
   ].join("|");
 }
@@ -375,8 +380,10 @@ export class SessionController implements PlayerController {
         error: engineState.error,
       };
     }
+    const candidate = toPlayerQueue(this.session.queue);
+    const previous = this.state?.queue;
     return {
-      queue: toPlayerQueue(this.session.queue),
+      queue: previous !== undefined && queueEqual(previous, candidate) ? previous : candidate,
       trackId: sessionTrackId(this.session),
       playing: this.session.playing,
       buffering: false,
@@ -416,12 +423,16 @@ export class SessionController implements PlayerController {
 
   private handleEngineState(): void {
     if (this.disposed || this.applying > 0) return;
+    const engineState = this.engine.getState();
+    const signature = engineSignature(engineState);
+    if (signature === this.engineSignatureValue) {
+      if (this.active) this.state = { ...this.state, eternal: engineState.eternal };
+      return;
+    }
+    this.engineSignatureValue = signature;
     this.refreshState();
     if (!this.active) return;
     this.updatePublishTimer();
-    const signature = engineSignature(this.engine.getState());
-    if (signature === this.engineSignatureValue) return;
-    this.engineSignatureValue = signature;
     this.sendState();
   }
 
@@ -638,16 +649,28 @@ export class SessionController implements PlayerController {
   }
 
   private async waitForEngineTrack(token: number, trackId: Id): Promise<void> {
-    const deadline = Date.now() + ACTIVATION_TIMEOUT_MS;
-    while (!this.disposed && token === this.activationToken && this.active) {
-      const engineState = this.engine.getState();
-      const position = this.engine.position();
-      if (engineState.trackId === trackId && position.durationMs > 0) return;
-      if (Date.now() >= deadline) return;
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, ACTIVATION_POLL_MS);
+    const engine = this.engine;
+    const matches = (): boolean =>
+      !this.disposed &&
+      token === this.activationToken &&
+      this.active &&
+      engine.getState().trackId === trackId &&
+      engine.position().durationMs > 0;
+    if (matches()) return;
+    await new Promise<void>((resolve) => {
+      let unsubscribe: () => void = () => undefined;
+      const timer = setTimeout(() => {
+        unsubscribe();
+        resolve();
+      }, ACTIVATION_TIMEOUT_MS);
+      unsubscribe = engine.subscribe(() => {
+        if (matches() || this.disposed || token !== this.activationToken || !this.active) {
+          clearTimeout(timer);
+          unsubscribe();
+          resolve();
+        }
       });
-    }
+    });
   }
 }
 
