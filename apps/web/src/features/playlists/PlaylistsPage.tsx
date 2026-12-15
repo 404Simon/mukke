@@ -26,7 +26,7 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
       data-testid="playlist-card"
       data-playlist-id={playlist.id}
       onClick={() => router.history.push(`/playlists/${playlist.id}`)}
-      className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-card p-3 text-left text-card-foreground shadow-xs transition-colors hover:bg-accent/40"
+      className="flex flex-col gap-3 rounded-[var(--radius-lg)] border border-border bg-card p-3 text-left text-card-foreground shadow-xs hover:bg-accent/40"
     >
       <Cover
         artworkId={coverTrack?.artworkId}

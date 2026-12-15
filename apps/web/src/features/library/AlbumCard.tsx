@@ -15,7 +15,7 @@ export function AlbumCard({ album, className }: { album: Album; className?: stri
       data-testid="album-card"
       data-album-id={album.id}
       className={cn(
-        "group relative flex min-w-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 transition-colors hover:bg-accent/40 focus-within:bg-accent/40",
+        "group relative flex min-w-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 focus-within:bg-accent/40",
         className,
       )}
     >
@@ -36,7 +36,7 @@ export function AlbumCard({ album, className }: { album: Album; className?: stri
         <Button
           size="icon"
           aria-label={`Play ${album.title}`}
-          className="absolute right-2 bottom-2 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           disabled={tracks.length === 0}
           onClick={(event) => {
             event.preventDefault();

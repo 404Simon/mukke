@@ -63,7 +63,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
 
 function modeButtonClass(active: boolean): string {
   return cn(
-    "inline-flex h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors pointer-coarse:h-9",
+    "inline-flex h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium pointer-coarse:h-9",
     active
       ? "bg-background text-foreground shadow-xs"
       : "text-muted-foreground hover:text-foreground",

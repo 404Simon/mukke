@@ -105,7 +105,7 @@ export function CommandItem({
       role="option"
       aria-selected={selected}
       className={cn(
-        "flex h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none transition-colors hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground pointer-coarse:h-9",
+        "flex h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground pointer-coarse:h-9",
         className,
       )}
       {...props}
