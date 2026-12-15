@@ -15,7 +15,7 @@ import {
 import { EmptyState } from "../../ui/empty-state";
 import { cn } from "../../ui/utils";
 import { PlayerCover } from "./Cover";
-import { ArtistNames } from "./PlayerBar";
+import { ArtistNames } from "./TrackInfo";
 import { usePlayerSelector } from "./player-hooks";
 import {
   buildQueueRows,

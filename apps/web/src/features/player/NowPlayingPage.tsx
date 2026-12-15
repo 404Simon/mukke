@@ -8,7 +8,7 @@ import { Spinner } from "../../ui/spinner";
 import { PlayerCover } from "./Cover";
 import { transitionNavigate } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
-import { ArtistNames } from "./PlayerBar";
+import { ArtistNames } from "./TrackInfo";
 import { usePlayerSelector } from "./player-hooks";
 
 type NowPlayingTab = "queue" | "lyrics" | "eternal";

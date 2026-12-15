@@ -16,6 +16,29 @@ function ratioFromPointer(element: HTMLElement, clientX: number): number {
   return clampRatio((clientX - rect.left) / rect.width);
 }
 
+// Paused: paint once synchronously, no rAF loop.
+export function usePositionPaint(
+  playing: boolean,
+  paint: () => void,
+  deps: readonly unknown[] = [],
+): void {
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
+  useEffect(() => {
+    if (!playing) {
+      paintRef.current();
+      return;
+    }
+    let frame = 0;
+    const tick = () => {
+      paintRef.current();
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, ...deps]);
+}
+
 export function SeekBar({
   fallbackDurationMs,
   disabled = false,

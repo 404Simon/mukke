@@ -16,7 +16,6 @@ import {
 import { player } from "../../audio";
 import type { Command, Extension, KeyBinding } from "../../shell/extension";
 import { useShellUi } from "../../shell/ui-state";
-import MiniPlayer from "./MiniPlayer";
 import { openNowPlayingView } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import PlayerBar from "./PlayerBar";
@@ -200,7 +199,6 @@ const keybindings: KeyBinding[] = [
 
 const extension: Extension = {
   playerBar: PlayerBar,
-  miniPlayer: MiniPlayer,
   rightPanel: [
     { name: "queue", title: "Queue", component: QueueTab },
     { name: "lyrics", title: "Lyrics", component: LyricsTab },
