@@ -15,7 +15,7 @@ interface IngestJob {
 async function login(page: Page, waitForSync = false): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Username").fill(E2E_USERNAME);
-  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   const sync = waitForSync
     ? page.waitForResponse(
         (response) => response.url().includes("/api/v1/sync") && response.ok(),
