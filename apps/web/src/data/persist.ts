@@ -254,6 +254,21 @@ export async function loadSnapshotMeta(): Promise<{ userId: string | null; since
   return { userId, since };
 }
 
+function appendBatch(target: Partial<StoreData>, batch: Partial<StoreData>) {
+  if (batch.artists !== undefined) (target.artists ??= []).push(...batch.artists);
+  if (batch.albums !== undefined) (target.albums ??= []).push(...batch.albums);
+  if (batch.tracks !== undefined) (target.tracks ??= []).push(...batch.tracks);
+  if (batch.playlists !== undefined) (target.playlists ??= []).push(...batch.playlists);
+  if (batch.playlistItems !== undefined) (target.playlistItems ??= []).push(...batch.playlistItems);
+  if (batch.likes !== undefined) (target.likes ??= []).push(...batch.likes);
+}
+
+export function mergeStoreBatches(batches: readonly Partial<StoreData>[]): Partial<StoreData> {
+  const merged: Partial<StoreData> = {};
+  for (const batch of batches) appendBatch(merged, batch);
+  return merged;
+}
+
 export async function loadSnapshotChunks(
   onBatch: (batch: Partial<StoreData>) => void,
   isCancelled: () => boolean = () => false,
@@ -266,21 +281,23 @@ export async function loadSnapshotChunks(
     after: undefined,
     done: false,
   }));
+  const merged: Partial<StoreData> = {};
   const first = await fetchBatch(idb, cursors, FIRST_CHUNK);
   if (isCancelled()) return;
-  onBatch(first);
+  appendBatch(merged, first);
   for (;;) {
     const active = cursors.filter((cursor) => !cursor.done);
-    if (active.length === 0) return;
+    if (active.length === 0) break;
     for (const cursor of active) {
       if (isCancelled()) return;
       await new Promise((resolve) => setTimeout(resolve, 0));
       if (isCancelled()) return;
       const batch = await fetchBatch(idb, [cursor], CHUNK);
       if (isCancelled()) return;
-      onBatch(batch);
+      appendBatch(merged, batch);
     }
   }
+  if (!isCancelled()) onBatch(merged);
 }
 
 export async function bindUser(userId: string): Promise<void> {
