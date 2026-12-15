@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
-import { Spinner } from "../../ui/spinner";
+import { RouteSkeleton } from "../../shell/route-skeleton";
 
 const SearchPage = lazy(() =>
   import("../../features/library/SearchPage").then((module) => ({
@@ -18,11 +18,7 @@ function SearchRoute() {
   const { q } = Route.useSearch();
   return (
     <Suspense
-      fallback={
-        <div className="grid h-full place-items-center">
-          <Spinner />
-        </div>
-      }
+      fallback={<RouteSkeleton />}
     >
       <SearchPage initialQuery={q ?? ""} />
     </Suspense>

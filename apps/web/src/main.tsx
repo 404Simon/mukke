@@ -7,7 +7,7 @@ import { preloadRoute } from "./shell/preload";
 import { initTheme } from "./shell/theme";
 import "./index.css";
 
-const router = createRouter({ routeTree });
+const router = createRouter({ routeTree, defaultPreload: "intent" });
 
 declare module "@tanstack/react-router" {
   interface Register {
