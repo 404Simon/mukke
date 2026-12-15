@@ -38,7 +38,7 @@ import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } fr
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "../ui/sheet";
 import { cn } from "../ui/utils";
 import { loadExtensions } from "./extension";
-import { useLayoutMode, useMediaQuery, type LayoutMode } from "./media";
+import { afterOverlayClose, useLayoutMode, useMediaQuery, type LayoutMode } from "./media";
 import { dispatchKeyBinding, useRegistry, type NavItem } from "./registry";
 import { ShortcutHelp } from "./shortcut-help";
 import { useTheme, type ThemeMode } from "./theme";
@@ -184,8 +184,12 @@ function NavLink({
           return;
         }
         event.preventDefault();
-        router.history.push(item.to);
-        onNavigate?.();
+        if (onNavigate === undefined) {
+          router.history.push(item.to);
+          return;
+        }
+        onNavigate();
+        afterOverlayClose(() => router.history.push(item.to));
       }}
       className={cn(
         variant === "sidebar" &&
