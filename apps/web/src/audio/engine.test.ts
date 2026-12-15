@@ -23,10 +23,22 @@ class FakeGain {
   disconnect(): void {}
 }
 
+class FakeBufferSource {
+  buffer: unknown = null;
+  onended: (() => void) | null = null;
+  start = vi.fn((_when?: number, _offset?: number) => undefined);
+  connect(node?: unknown): unknown {
+    return node ?? this;
+  }
+  disconnect(): void {}
+  stop(): void {}
+}
+
 class FakeAudioContext {
   state: AudioContextState = "running";
   currentTime = 0;
   destination = {};
+  sources: FakeBufferSource[] = [];
   onstatechange: (() => void) | null = null;
   resume = vi.fn(async () => undefined);
   suspend = vi.fn(async () => {
@@ -44,15 +56,10 @@ class FakeAudioContext {
     return new FakeGain();
   }
 
-  createBufferSource(): unknown {
-    return {
-      buffer: null,
-      onended: null,
-      connect: (node: unknown) => node,
-      disconnect: () => undefined,
-      start: () => undefined,
-      stop: () => undefined,
-    };
+  createBufferSource(): FakeBufferSource {
+    const source = new FakeBufferSource();
+    this.sources.push(source);
+    return source;
   }
 
   async decodeAudioData(): Promise<unknown> {
@@ -77,6 +84,9 @@ interface EngineInternals {
   current?: FakeChain;
   state: import("./types").PlayerState;
   tickTimer?: number;
+  pendingElementNext?: { track: { id: string } };
+  tick(): void;
+  startTrack(index: number, positionMs?: number): Promise<void>;
 }
 
 function internals(engine: Engine): EngineInternals {
@@ -240,6 +250,51 @@ describe("decode only when needed", () => {
     engine.playQueue(["t1"], 0);
     await vi.waitFor(() => expect(internals(engine).current?.mode).toBe("decoded"));
     expect(fetchAudio).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("element gapless scheduling", () => {
+  test("schedules the prefetched next source at the element end and promotes once on ended", async () => {
+    const tracks = new Map([
+      ["t1", makeTrack("t1")],
+      ["t2", makeTrack("t2")],
+    ]);
+    const { engine, context } = makeEngine(makeApi(tracks), new FakeAudioContext(), {
+      crossfadeSeconds: 0,
+    });
+    const inner = internals(engine);
+    engine.playQueue(["t1", "t2"], 0);
+    await vi.waitFor(() => expect(inner.current?.mode).toBe("element"));
+    const element = inner.current?.element;
+    if (element === undefined) throw new Error("expected element chain");
+    let elementTime = 35;
+    Object.defineProperty(element, "duration", { configurable: true, get: () => 60 });
+    Object.defineProperty(element, "currentTime", {
+      configurable: true,
+      get: () => elementTime,
+      set: (value: number) => {
+        elementTime = value;
+      },
+    });
+    context.currentTime = 10;
+    await vi.waitFor(() => expect(inner.pendingElementNext?.track.id).toBe("t2"));
+
+    elementTime = 58.5;
+    inner.tick();
+    expect(context.sources).toHaveLength(1);
+    const start = context.sources[0]?.start;
+    expect(start).toHaveBeenCalledTimes(1);
+    const when = start?.mock.calls[0]?.[0];
+    expect(when).toBeDefined();
+    expect(Math.abs((when ?? Number.NaN) - (context.currentTime + 1.5))).toBeLessThan(0.001);
+
+    const startTrack = vi.spyOn(inner, "startTrack");
+    element.dispatchEvent(new Event("ended"));
+    expect(startTrack).not.toHaveBeenCalled();
+    expect(context.sources).toHaveLength(1);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(inner.current?.track.id).toBe("t2");
+    expect(inner.current?.mode).toBe("decoded");
   });
 });
 

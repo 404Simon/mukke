@@ -133,6 +133,9 @@ export class Engine implements PlayerController {
   private readonly handleVisibilityChange = (): void => this.maybeResumeContext();
   private current: TrackChain | undefined;
   private nextScheduled: ScheduledNext | undefined;
+  private pendingElementNext:
+    | { chain: TrackChain; track: Track; buffer: AudioBuffer; nextIndex: number }
+    | undefined;
   private retiring = new Set<TrackChain>();
   private generation = 0;
   private eternalToken = 0;
@@ -493,6 +496,7 @@ export class Engine implements PlayerController {
       return;
     }
     if (chain.mode === "element" && chain.element !== undefined) {
+      this.cancelNextScheduled();
       chain.ended = false;
       chain.pendingPositionMs = target;
       if (chain.element.readyState >= 1) {
@@ -718,7 +722,8 @@ export class Engine implements PlayerController {
   }
 
   private syncTick(): void {
-    const shouldRun = this.state.playing || this.nextScheduled !== undefined;
+    const shouldRun =
+      this.state.playing || this.nextScheduled !== undefined || this.pendingElementNext !== undefined;
     if (shouldRun && this.tickTimer === undefined && typeof window !== "undefined") {
       this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
     } else if (!shouldRun && this.tickTimer !== undefined && typeof window !== "undefined") {
@@ -1006,6 +1011,7 @@ export class Engine implements PlayerController {
   private cancelNextScheduled(): void {
     const scheduled = this.nextScheduled;
     this.nextScheduled = undefined;
+    this.pendingElementNext = undefined;
     if (scheduled !== undefined) this.disposeChain(scheduled.chain);
     this.pruneBuffers();
     this.syncTick();
@@ -1180,7 +1186,12 @@ export class Engine implements PlayerController {
       this.handleTrackFailure(gen, chain, new Error(`Track ${track.id} failed to load`), startPositionMs);
     };
     audio.onended = () => {
-      if (this.current === chain) this.handleTrackEnded(chain);
+      if (this.current !== chain) {
+        if (this.retiring.has(chain)) this.disposeChain(chain);
+        return;
+      }
+      if (this.nextScheduled !== undefined) this.promoteNext(true);
+      else this.handleTrackEnded(chain);
     };
     if (this.state.playing) {
       audio.play().catch((error: unknown) => {
@@ -1212,6 +1223,7 @@ export class Engine implements PlayerController {
     chain.decodedGain = gain;
     chain.buffer = buffer;
     this.retainBuffer(chain.track.id, buffer);
+    if (this.pendingElementNext?.chain === chain) this.pendingElementNext = undefined;
     chain.mode = "decoded";
     chain.ended = false;
     chain.pendingPositionMs = undefined;
@@ -1305,6 +1317,7 @@ export class Engine implements PlayerController {
 
   private handleTrackEnded(chain: TrackChain): void {
     if (chain !== this.current) return;
+    this.pendingElementNext = undefined;
     chain.ended = true;
     this.settleListen(chain);
     this.reportPlay(chain, true);
@@ -1332,6 +1345,7 @@ export class Engine implements PlayerController {
     const chain = scheduled.chain;
     this.current = chain;
     this.plannedNextIndex = undefined;
+    this.pendingElementNext = undefined;
     if (old !== undefined) {
       this.settleListen(old);
       this.reportPlay(old, true);
@@ -1365,6 +1379,25 @@ export class Engine implements PlayerController {
     if (context !== undefined && this.nextScheduled !== undefined) {
       if (context.currentTime >= this.nextScheduled.startContextTime) {
         this.promoteNext(false);
+      }
+    }
+    const pending = this.pendingElementNext;
+    if (
+      context !== undefined &&
+      pending !== undefined &&
+      pending.chain === this.current &&
+      this.nextScheduled === undefined &&
+      !pending.chain.ended
+    ) {
+      const audio = pending.chain.element;
+      if (audio !== undefined && Number.isFinite(audio.duration)) {
+        const remaining = (audio.duration - audio.currentTime) / audio.playbackRate;
+        if (remaining <= 2) {
+          pending.chain.endContextTime = context.currentTime + remaining;
+          this.scheduleNextSource(pending.chain, pending.track, pending.buffer, pending.nextIndex);
+          this.pendingElementNext = undefined;
+          this.syncTick();
+        }
       }
     }
     const chain = this.current;
@@ -1434,6 +1467,7 @@ export class Engine implements PlayerController {
           this.scheduleNextSource(chain, track, buffer, nextIndex);
         } else {
           this.retainBuffer(track.id, buffer);
+          this.pendingElementNext = { chain, track, buffer, nextIndex };
         }
         return;
       } catch (error) {
@@ -1451,6 +1485,7 @@ export class Engine implements PlayerController {
     this.set({ error: messageOf(lastError) });
     this.failedItems.add(item.id);
     this.plannedNextIndex = undefined;
+    this.pendingElementNext = undefined;
   }
 
   private scheduleNextSource(
