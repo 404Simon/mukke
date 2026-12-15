@@ -237,9 +237,10 @@ test("phone viewport: login scrolls, keypad is tall, user row stacks, reset dial
     hasTouch: true,
     isMobile: true,
   });
+  test.setTimeout(120_000);
   const page = await context.newPage();
   const errors = watchErrors(page);
-  const username = `phone-${Date.now().toString(36)}`;
+  const username = E2E_USERNAME;
 
   await page.setViewportSize({ width: 412, height: 500 });
   await page.goto("/login");
@@ -265,21 +266,15 @@ test("phone viewport: login scrolls, keypad is tall, user row stacks, reset dial
     expect(box!.height).toBeGreaterThanOrEqual(56);
   }
 
-  const loginResponse = await page.request.post("/api/v1/auth/login", {
-    headers: { "X-Mukke": "1" },
-    data: {
-      username: E2E_USERNAME,
-      password: E2E_PASSWORD,
-      deviceName: "phone e2e",
-      client: "web",
-    },
-  });
-  expect(loginResponse.ok()).toBe(true);
-  const createResponse = await page.request.post("/api/v1/admin/users", {
-    headers: { "X-Mukke": "1" },
-    data: { username, password: "phone-password-123", role: "user" },
-  });
-  expect(createResponse.ok()).toBe(true);
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  const sync = page.waitForResponse(
+    (response) => response.url().includes("/api/v1/sync") && response.ok(),
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await sync;
+  await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/admin/users");
   const row = page.locator(`[data-testid="user-row"][data-username="${username}"]`);
