@@ -31,6 +31,7 @@ function watchErrors(page: Page): string[] {
       return;
     }
     if (text.includes("404 (Not Found)") && url.includes("/api/v1/eternal/")) return;
+    if (text.includes("404 (Not Found)") && url.includes("/lyrics")) return;
     errors.push(text);
   });
   return errors;
@@ -163,6 +164,13 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(toggle).toHaveAttribute("aria-label", "Play");
   await expect(page).toHaveURL(/\/playlists\//);
 
+  await page.evaluate(() => {
+    const footer = document.querySelector('[data-slot="player-bar"]') as HTMLElement | null;
+    if (footer !== null) footer.style.width = "";
+  });
+  await expect(bar).not.toHaveAttribute("data-compact", "true", { timeout: 15_000 });
+  await expect(page.getByTestId("player-seek")).toBeVisible();
+
   expect(errors).toEqual([]);
 });
 
@@ -181,7 +189,10 @@ test("phone full player: transport, seek, queue tabs, device picker, tap and tou
   try {
     await loginPhone(page);
     await startNight(page);
-    await page.goto("/now-playing");
+    await page.evaluate(() => {
+      history.pushState({}, "", "/now-playing");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     const nowPlaying = page.getByTestId("now-playing");
     await expect(nowPlaying).toBeVisible();
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");

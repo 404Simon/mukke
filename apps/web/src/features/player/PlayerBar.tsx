@@ -80,7 +80,7 @@ export default function PlayerBar() {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [compact]);
 
   const openNowPlaying = () => {
     transitionNavigate(() => router.history.push("/now-playing"));
