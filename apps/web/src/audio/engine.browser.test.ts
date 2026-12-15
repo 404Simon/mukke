@@ -248,7 +248,7 @@ test("engine retries a failed decode once, shows the error and skips the track",
       return base.fetchAudio(track);
     },
   };
-  const controller = new LocalController({ api, reportPlays: false });
+  const controller = new LocalController({ api, reportPlays: false, crossfadeSeconds: 3 });
   controller.playQueue(["bad", "good"], 0);
   await waitFor(
     () => controller.getState().trackId === "good" && controller.getState().playing,

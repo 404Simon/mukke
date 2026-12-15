@@ -1,3 +1,4 @@
+import { store } from "../data/store";
 import { HttpAudioApi, type AudioApi } from "./api";
 import { prepareEternal } from "./eternal/analysis";
 import { createPlanner, type EternalPlanner } from "./eternal/planner";
@@ -21,6 +22,8 @@ import type {
 } from "./types";
 
 const LONG_TRACK_MS = 15 * 60 * 1000;
+const COARSE_LONG_TRACK_MS = 10 * 60 * 1000;
+const BUFFER_BUDGET_BYTES = 192 * 1024 * 1024;
 const PREFETCH_WINDOW_MS = 30_000;
 const FAST_START_CROSSFADE_SECONDS = 0.03;
 const TICK_INTERVAL_MS = 50;
@@ -72,6 +75,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max));
 }
 
+function boundMap<K, V>(map: Map<K, V>, limit = 500): void {
+  while (map.size > limit) {
+    const oldest = map.keys().next().value as K | undefined;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -104,19 +115,32 @@ export class Engine implements PlayerController {
   private readonly reportPlaysEnabled: boolean;
   private active: boolean;
   private replayGainMode: ReplayGainMode = "auto";
+  private readonly coarsePointer =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse)").matches
+      : false;
   private crossfadeSeconds: number;
   private state: PlayerState;
 
   private context: AudioContext | undefined;
   private volumeNode: GainNode | undefined;
   private tickTimer: number | undefined;
+  private attachedContext: AudioContext | undefined;
+  private interrupted = false;
+  private frozenChain: TrackChain | undefined;
+  private frozenPositionMs: number | undefined;
+  private readonly handleContextState = (): void => this.onContextState();
+  private readonly handleVisibilityChange = (): void => this.maybeResumeContext();
   private current: TrackChain | undefined;
   private nextScheduled: ScheduledNext | undefined;
+  private pendingElementNext:
+    | { chain: TrackChain; track: Track; buffer: AudioBuffer; nextIndex: number }
+    | undefined;
   private retiring = new Set<TrackChain>();
   private generation = 0;
   private eternalToken = 0;
   private eternalAbort: AbortController | undefined;
-  private albumModeToken = 0;
+  private decodeAbort: AbortController | undefined;
   private albumMode: boolean | undefined;
   private plannedNextIndex: number | null | undefined;
   private prefetchingItemId: Id | undefined;
@@ -124,6 +148,7 @@ export class Engine implements PlayerController {
   private retryCounts = new Map<Id, number>();
   private shuffleHistory: number[] = [];
   private tracks = new Map<Id, Promise<Track>>();
+  private trackCache = new Map<Id, Track>();
   private albumDetails = new Map<Id, Promise<AlbumDetail | null>>();
   private buffers = new Map<Id, AudioBuffer>();
   private decoding = new Map<Id, Promise<AudioBuffer>>();
@@ -174,6 +199,10 @@ export class Engine implements PlayerController {
 
   setActive(active: boolean): void {
     this.active = active;
+  }
+
+  private get decodeLimitMs(): number {
+    return this.coarsePointer ? COARSE_LONG_TRACK_MS : LONG_TRACK_MS;
   }
 
   decodedBytes(): number {
@@ -406,6 +435,7 @@ export class Engine implements PlayerController {
     if (this.current.mode === "element") {
       void this.current.element?.play().catch(() => undefined);
     }
+    this.current.scheduler?.startTimer();
     this.current.listenStartedAt = Date.now();
     this.setMediaSessionPlayback();
   }
@@ -416,6 +446,7 @@ export class Engine implements PlayerController {
     if (this.current) {
       this.settleListen(this.current);
       if (this.current.mode === "element") this.current.element?.pause();
+      this.current.scheduler?.stopTimer();
     }
     void this.context?.suspend().catch(() => undefined);
     this.setMediaSessionPlayback();
@@ -458,11 +489,14 @@ export class Engine implements PlayerController {
       });
       chain.scheduler = scheduler;
       scheduler.start();
+      if (!this.state.playing) scheduler.stopTimer();
       this.patchEternal({ beat: beatIndex });
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
       return;
     }
     if (chain.mode === "element" && chain.element !== undefined) {
+      this.cancelNextScheduled();
       chain.ended = false;
       chain.pendingPositionMs = target;
       if (chain.element.readyState >= 1) {
@@ -478,6 +512,7 @@ export class Engine implements PlayerController {
         void this.context?.resume().catch(() => undefined);
       }
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
       return;
     }
     if (chain.buffer !== undefined && this.context !== undefined) {
@@ -512,6 +547,7 @@ export class Engine implements PlayerController {
       }
       this.startDecoded(chain, chain.buffer, target, false);
       this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
     }
   }
 
@@ -583,14 +619,33 @@ export class Engine implements PlayerController {
     this.pruneBuffers();
     const chain = this.current;
     if (chain === undefined) return;
-    if (chain.track.durationMs > LONG_TRACK_MS) {
+    if (chain.track.durationMs > this.decodeLimitMs) {
       this.patchEternal({ status: "unavailable", progress: undefined });
       return;
     }
     this.startEternalPreparation(this.generation, chain.track);
+    if (chain.mode === "element" && chain.buffer === undefined) {
+      void this.decodeCurrent(this.generation, chain, chain.track, this.position().positionMs);
+    }
   }
 
   position(): { positionMs: number; durationMs: number } {
+    const raw = this.rawPosition();
+    if (
+      this.frozenPositionMs !== undefined &&
+      this.frozenChain === this.current &&
+      this.context !== undefined &&
+      this.context.state !== "running"
+    ) {
+      return {
+        positionMs: clamp(this.frozenPositionMs, 0, raw.durationMs),
+        durationMs: raw.durationMs,
+      };
+    }
+    return raw;
+  }
+
+  private rawPosition(): { positionMs: number; durationMs: number } {
     const chain = this.current;
     if (chain === undefined) return { positionMs: 0, durationMs: 0 };
     let durationMs = chain.track.durationMs > 0 ? chain.track.durationMs : 0;
@@ -629,10 +684,17 @@ export class Engine implements PlayerController {
   }
 
   destroy(): void {
-    if (this.tickTimer !== undefined) window.clearInterval(this.tickTimer);
-    this.tickTimer = undefined;
     this.cancelEternalTask();
     this.leaveCurrent();
+    if (this.tickTimer !== undefined && typeof window !== "undefined") window.clearInterval(this.tickTimer);
+    this.tickTimer = undefined;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (this.attachedContext?.onstatechange === this.handleContextState) {
+      this.attachedContext.onstatechange = null;
+    }
+    this.attachedContext = undefined;
     this.mediaSession.clear();
     this.listeners.clear();
     if (this.context !== undefined && this.context.state !== "closed") {
@@ -646,9 +708,59 @@ export class Engine implements PlayerController {
       this.volumeNode.gain.value = this.state.volume;
       this.volumeNode.connect(context.destination);
     }
-    if (this.tickTimer === undefined && typeof window !== "undefined") {
-      this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
+    this.syncTick();
+    if (this.attachedContext !== context) {
+      if (this.attachedContext?.onstatechange === this.handleContextState) {
+        this.attachedContext.onstatechange = null;
+      }
+      this.attachedContext = context;
+      context.onstatechange = this.handleContextState;
+      if (typeof document !== "undefined") {
+        document.addEventListener("visibilitychange", this.handleVisibilityChange);
+      }
     }
+  }
+
+  private syncTick(): void {
+    const shouldRun =
+      this.state.playing || this.nextScheduled !== undefined || this.pendingElementNext !== undefined;
+    if (shouldRun && this.tickTimer === undefined && typeof window !== "undefined") {
+      this.tickTimer = window.setInterval(() => this.tick(), TICK_INTERVAL_MS);
+    } else if (!shouldRun && this.tickTimer !== undefined && typeof window !== "undefined") {
+      window.clearInterval(this.tickTimer);
+      this.tickTimer = undefined;
+    }
+  }
+
+  private onContextState(): void {
+    const context = this.context;
+    if (context === undefined) return;
+    if (context.state === "running") {
+      if (this.interrupted) {
+        this.interrupted = false;
+        this.frozenChain = undefined;
+        this.frozenPositionMs = undefined;
+        if (this.state.playing) this.set({ buffering: false });
+      }
+      return;
+    }
+    if ((context.state === "suspended" || context.state === "interrupted") && this.state.playing) {
+      if (!this.interrupted) {
+        this.interrupted = true;
+        this.frozenChain = this.current;
+        this.frozenPositionMs = this.current === undefined ? undefined : this.rawPosition().positionMs;
+      }
+      this.set({ buffering: true });
+      this.maybeResumeContext();
+    }
+  }
+
+  private maybeResumeContext(): void {
+    const context = this.context;
+    if (context === undefined || !this.state.playing) return;
+    if (context.state !== "suspended" && context.state !== "interrupted") return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    void context.resume().catch(() => undefined);
   }
 
   private ensureContext(): AudioContext {
@@ -662,6 +774,7 @@ export class Engine implements PlayerController {
 
   private set(patch: Partial<PlayerState>): void {
     this.state = { ...this.state, ...patch };
+    this.syncTick();
     for (const listener of this.listeners) listener(this.state);
   }
 
@@ -671,29 +784,60 @@ export class Engine implements PlayerController {
 
   private async resolveTrack(id: Id): Promise<Track> {
     const existing = this.tracks.get(id);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      this.tracks.delete(id);
+      this.tracks.set(id, existing);
+      return existing;
+    }
     const pending = this.api.fetchTrack(id);
     this.tracks.set(id, pending);
-    void pending.catch(() => {
-      if (this.tracks.get(id) === pending) this.tracks.delete(id);
-    });
+    boundMap(this.tracks);
+    void pending.then(
+      (track) => {
+        this.trackCache.set(id, track);
+        boundMap(this.trackCache);
+      },
+      () => {
+        if (this.tracks.get(id) === pending) this.tracks.delete(id);
+      },
+    );
     return pending;
   }
 
   private resolveAlbum(id: Id): Promise<AlbumDetail | null> {
     const existing = this.albumDetails.get(id);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      this.albumDetails.delete(id);
+      this.albumDetails.set(id, existing);
+      return existing;
+    }
     const pending = this.api.fetchAlbum(id).catch(() => null);
     this.albumDetails.set(id, pending);
+    boundMap(this.albumDetails);
     return pending;
   }
 
-  private decodeTrack(track: Track): Promise<AudioBuffer> {
+  private decodeSignal(): AbortSignal {
+    if (this.decodeAbort === undefined || this.decodeAbort.signal.aborted) {
+      this.decodeAbort = new AbortController();
+    }
+    return this.decodeAbort.signal;
+  }
+
+  private abortDecode(): void {
+    this.decodeAbort?.abort();
+    this.decodeAbort = undefined;
+    this.decoding.clear();
+  }
+
+  private decodeTrack(track: Track, signal?: AbortSignal): Promise<AudioBuffer> {
     const existing = this.decoding.get(track.id);
     if (existing !== undefined) return existing;
+    const effectiveSignal = signal ?? this.decodeSignal();
     const promise = (async () => {
       const context = this.ensureContext();
-      const data = await this.api.fetchAudio(track);
+      const data = await this.api.fetchAudio(track, effectiveSignal);
+      if (effectiveSignal.aborted) throw new DOMException("Aborted", "AbortError");
       return context.decodeAudioData(data);
     })();
     this.decoding.set(track.id, promise);
@@ -718,22 +862,38 @@ export class Engine implements PlayerController {
   }
 
   private pruneBuffers(): void {
-    const allowed = new Set<Id>();
-    if (this.current?.buffer !== undefined) allowed.add(this.current.track.id);
-    if (this.nextScheduled?.chain.buffer !== undefined) allowed.add(this.nextScheduled.trackId);
-    for (const chain of this.retiring) {
-      if (chain.buffer !== undefined) allowed.add(chain.track.id);
-    }
+    const priority: Array<{ id: Id; buffer: AudioBuffer }> = [];
+    const seen = new Set<Id>();
+    const addChain = (chain: TrackChain | undefined): void => {
+      const buffer = chain?.buffer;
+      if (chain !== undefined && buffer !== undefined && !seen.has(chain.track.id)) {
+        seen.add(chain.track.id);
+        priority.push({ id: chain.track.id, buffer });
+      }
+    };
+    addChain(this.current);
+    addChain(this.nextScheduled?.chain);
+    for (const chain of this.retiring) addChain(chain);
     if (
       !this.state.eternal.enabled &&
       this.plannedNextIndex !== undefined &&
       this.plannedNextIndex !== null
     ) {
       const item = this.state.queue.items[this.plannedNextIndex];
-      if (item !== undefined && this.buffers.has(item.trackId)) allowed.add(item.trackId);
+      const buffer = item === undefined ? undefined : this.buffers.get(item.trackId);
+      if (item !== undefined && buffer !== undefined && !seen.has(item.trackId)) {
+        seen.add(item.trackId);
+        priority.push({ id: item.trackId, buffer });
+      }
     }
     for (const id of this.buffers.keys()) {
-      if (!allowed.has(id)) this.buffers.delete(id);
+      if (!seen.has(id)) this.buffers.delete(id);
+    }
+    for (const entry of priority) this.buffers.set(entry.id, entry.buffer);
+    for (let index = priority.length - 1; index >= 1; index--) {
+      if (this.decodedBytes() < BUFFER_BUDGET_BYTES) break;
+      const entry = priority[index];
+      if (entry !== undefined) this.buffers.delete(entry.id);
     }
   }
 
@@ -851,8 +1011,10 @@ export class Engine implements PlayerController {
   private cancelNextScheduled(): void {
     const scheduled = this.nextScheduled;
     this.nextScheduled = undefined;
+    this.pendingElementNext = undefined;
     if (scheduled !== undefined) this.disposeChain(scheduled.chain);
     this.pruneBuffers();
+    this.syncTick();
   }
 
   private invalidateNextPlan(): void {
@@ -864,6 +1026,10 @@ export class Engine implements PlayerController {
   private leaveCurrent(): void {
     const chain = this.current;
     this.current = undefined;
+    this.interrupted = false;
+    this.frozenChain = undefined;
+    this.frozenPositionMs = undefined;
+    this.abortDecode();
     this.plannedNextIndex = undefined;
     this.cancelNextScheduled();
     this.releaseRetiring();
@@ -903,6 +1069,8 @@ export class Engine implements PlayerController {
       return;
     }
     const gen = ++this.generation;
+    this.abortDecode();
+    this.decodeAbort = new AbortController();
     const context = this.ensureContext();
     if (this.state.playing) void context.resume().catch(() => undefined);
     this.set({ queue: { ...this.state.queue, index }, trackId: item.trackId, buffering: true });
@@ -930,14 +1098,16 @@ export class Engine implements PlayerController {
       this.updatePrefetch();
       return;
     }
-    if (track.durationMs > LONG_TRACK_MS) {
+    if (track.durationMs > this.decodeLimitMs) {
       this.startElement(chain, track, startPositionMs, gen);
       this.setMediaSessionPlayback();
       return;
     }
     this.startElement(chain, track, startPositionMs, gen);
     this.setMediaSessionPlayback();
-    void this.decodeCurrent(gen, chain, track, startPositionMs);
+    if (this.crossfadeSeconds > 0 || this.state.eternal.enabled) {
+      void this.decodeCurrent(gen, chain, track, startPositionMs);
+    }
   }
 
   private async decodeCurrent(
@@ -1016,7 +1186,12 @@ export class Engine implements PlayerController {
       this.handleTrackFailure(gen, chain, new Error(`Track ${track.id} failed to load`), startPositionMs);
     };
     audio.onended = () => {
-      if (this.current === chain) this.handleTrackEnded(chain);
+      if (this.current !== chain) {
+        if (this.retiring.has(chain)) this.disposeChain(chain);
+        return;
+      }
+      if (this.nextScheduled !== undefined) this.promoteNext(true);
+      else this.handleTrackEnded(chain);
     };
     if (this.state.playing) {
       audio.play().catch((error: unknown) => {
@@ -1048,6 +1223,7 @@ export class Engine implements PlayerController {
     chain.decodedGain = gain;
     chain.buffer = buffer;
     this.retainBuffer(chain.track.id, buffer);
+    if (this.pendingElementNext?.chain === chain) this.pendingElementNext = undefined;
     chain.mode = "decoded";
     chain.ended = false;
     chain.pendingPositionMs = undefined;
@@ -1141,6 +1317,7 @@ export class Engine implements PlayerController {
 
   private handleTrackEnded(chain: TrackChain): void {
     if (chain !== this.current) return;
+    this.pendingElementNext = undefined;
     chain.ended = true;
     this.settleListen(chain);
     this.reportPlay(chain, true);
@@ -1168,6 +1345,7 @@ export class Engine implements PlayerController {
     const chain = scheduled.chain;
     this.current = chain;
     this.plannedNextIndex = undefined;
+    this.pendingElementNext = undefined;
     if (old !== undefined) {
       this.settleListen(old);
       this.reportPlay(old, true);
@@ -1201,6 +1379,25 @@ export class Engine implements PlayerController {
     if (context !== undefined && this.nextScheduled !== undefined) {
       if (context.currentTime >= this.nextScheduled.startContextTime) {
         this.promoteNext(false);
+      }
+    }
+    const pending = this.pendingElementNext;
+    if (
+      context !== undefined &&
+      pending !== undefined &&
+      pending.chain === this.current &&
+      this.nextScheduled === undefined &&
+      !pending.chain.ended
+    ) {
+      const audio = pending.chain.element;
+      if (audio !== undefined && Number.isFinite(audio.duration)) {
+        const remaining = (audio.duration - audio.currentTime) / audio.playbackRate;
+        if (remaining <= 2) {
+          pending.chain.endContextTime = context.currentTime + remaining;
+          this.scheduleNextSource(pending.chain, pending.track, pending.buffer, pending.nextIndex);
+          this.pendingElementNext = undefined;
+          this.syncTick();
+        }
       }
     }
     const chain = this.current;
@@ -1251,14 +1448,13 @@ export class Engine implements PlayerController {
         ) {
           return;
         }
-        if (track.durationMs > LONG_TRACK_MS) return;
+        if (track.durationMs > this.decodeLimitMs) return;
         const cached = this.getCachedBuffer(track.id);
         const buffer = cached ?? (await this.decodeTrack(track));
         if (
           gen !== this.generation ||
           this.current !== chain ||
           this.plannedNextIndex !== nextIndex ||
-          chain.mode !== "decoded" ||
           this.state.eternal.enabled ||
           this.retiring.size > 0 ||
           this.nextScheduled !== undefined
@@ -1267,9 +1463,15 @@ export class Engine implements PlayerController {
         }
         const position = this.position();
         if (position.durationMs - position.positionMs > PREFETCH_WINDOW_MS) return;
-        this.scheduleNextSource(chain, track, buffer, nextIndex);
+        if (chain.mode === "decoded") {
+          this.scheduleNextSource(chain, track, buffer, nextIndex);
+        } else {
+          this.retainBuffer(track.id, buffer);
+          this.pendingElementNext = { chain, track, buffer, nextIndex };
+        }
         return;
       } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
         lastError = error;
       }
     }
@@ -1283,6 +1485,7 @@ export class Engine implements PlayerController {
     this.set({ error: messageOf(lastError) });
     this.failedItems.add(item.id);
     this.plannedNextIndex = undefined;
+    this.pendingElementNext = undefined;
   }
 
   private scheduleNextSource(
@@ -1330,6 +1533,7 @@ export class Engine implements PlayerController {
       endContextTime: nextChain.endContextTime,
     };
     this.retainBuffer(track.id, buffer);
+    this.syncTick();
   }
 
   private computeNextIndex(
@@ -1425,38 +1629,22 @@ export class Engine implements PlayerController {
   }
 
   private refreshAlbumMode(): void {
-    const token = ++this.albumModeToken;
     const chain = this.current;
     if (chain === undefined) return;
-    const items = this.state.queue.items.slice();
+    const items = this.state.queue.items;
     const track = chain.track;
     if (items.length <= 1) {
       this.albumMode = false;
       this.applyAlbumMode(false);
       return;
     }
-    void (async () => {
-      for (const item of items) {
-        if (item.trackId === track.id) continue;
-        try {
-          const other = await this.resolveTrack(item.trackId);
-          if (token !== this.albumModeToken) return;
-          if (other.albumId !== track.albumId) {
-            this.albumMode = false;
-            this.applyAlbumMode(false);
-            return;
-          }
-        } catch {
-          if (token !== this.albumModeToken) return;
-          this.albumMode = false;
-          this.applyAlbumMode(false);
-          return;
-        }
-      }
-      if (token !== this.albumModeToken) return;
-      this.albumMode = true;
-      this.applyAlbumMode(true);
-    })();
+    const albumMode = items.every((item) => {
+      if (item.trackId === track.id) return true;
+      const other = this.trackCache.get(item.trackId) ?? store.getTrack(item.trackId);
+      return other?.albumId === track.albumId;
+    });
+    this.albumMode = albumMode;
+    this.applyAlbumMode(albumMode);
   }
 
   private applyAlbumMode(albumMode: boolean): void {
@@ -1502,7 +1690,7 @@ export class Engine implements PlayerController {
     this.cancelNextScheduled();
     this.releaseRetiring();
     this.pruneBuffers();
-    if (track.durationMs > LONG_TRACK_MS) {
+    if (track.durationMs > this.decodeLimitMs) {
       this.patchEternal({
         status: "unavailable",
         progress: undefined,
@@ -1611,6 +1799,7 @@ export class Engine implements PlayerController {
       current.mode = "eternal";
       current.ended = false;
       scheduler.start();
+      if (!this.state.playing) scheduler.stopTimer();
       this.patchEternal({ status: "ready", progress: 1, beat: beatIndex, lastJump: undefined });
       this.set({ buffering: false });
       this.setMediaSessionPlayback();
