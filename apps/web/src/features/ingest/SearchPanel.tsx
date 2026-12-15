@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { Download, Link2, Music2, Search } from "lucide-react";
+import { Check, Download, Link2, Music2, Search } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import { useTrack } from "../../data/store";
@@ -82,6 +82,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [queuedKeys, setQueuedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [preview, setPreview] = useState<IngestSearchResult | null>(null);
   const [albumTracks, setAlbumTracks] = useState<IngestAlbumTrack[] | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -196,7 +197,9 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
     setBusyKey(key);
     const job = await createJob(source, playlistId);
     setBusyKey(null);
-    if (job !== null) onDone?.();
+    if (job === null) return;
+    setQueuedKeys((current) => new Set(current).add(key));
+    onDone?.();
   }
 
   async function startSearchResult(result: IngestSearchResult) {
@@ -341,9 +344,8 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
           {results.map((result) => {
             const badge = <InLibraryLink result={result} />;
             const key = `${result.kind}:${result.sourceId}`;
-            const busy =
-              busyKey === `${result.kind}:${result.sourceId}` ||
-              (result.kind === "album" && busyKey === `album:${result.sourceId}`);
+            const busy = busyKey === key;
+            const queued = queuedKeys.has(key);
             const meta =
               result.kind === "song"
                 ? [
@@ -374,8 +376,8 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       ? `Download ${result.title}`
                       : `Preview ${result.title}`
                   }
-                  disabled={result.kind === "song" && busy}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-wait disabled:opacity-64"
+                  disabled={busy || queued}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default"
                   onClick={() => void startSearchResult(result)}
                 >
                   <Thumbnail
@@ -396,6 +398,11 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                   </div>
                   {busy ? (
                     <Spinner />
+                  ) : queued ? (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <Check className="size-4" />
+                      Queued
+                    </span>
                   ) : result.kind === "song" ? (
                     <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary sm:inline-flex">
                       <Download className="size-4" />

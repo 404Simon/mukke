@@ -61,10 +61,7 @@ export function splitJobs(jobs: readonly IngestJob[]): {
     if (isActiveJob(job)) active.push(job);
     else finished.push(job);
   }
-  active.sort((a, b) => {
-    if (a.status !== b.status) return a.status === "running" ? -1 : 1;
-    return b.createdAt - a.createdAt;
-  });
+  active.sort((a, b) => a.createdAt - b.createdAt);
   finished.sort((a, b) => b.createdAt - a.createdAt);
   return { active, finished };
 }

@@ -234,6 +234,13 @@ export function JobsPanel() {
     if (!loaded && !loading) void loadJobs(true);
   }, [loaded, loading, loadJobs]);
 
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const frame = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(frame);
+  }, [loaded]);
+
   const rows = useMemo<JobRow[]>(() => {
     const { active, finished } = splitJobs(jobs);
     const result: JobRow[] = [];
@@ -302,7 +309,10 @@ export function JobsPanel() {
                 key={row.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
-                className="absolute top-0 left-0 w-full px-4 sm:px-6"
+                className={cn(
+                  "absolute top-0 left-0 w-full px-4 sm:px-6",
+                  settled && "transition-transform duration-300 ease-out",
+                )}
                 style={{ transform: `translateY(${virtualRow.start}px)` }}
               >
                 {row.type === "header" ? (
