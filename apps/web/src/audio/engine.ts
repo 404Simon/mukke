@@ -600,6 +600,9 @@ export class Engine implements PlayerController {
       return;
     }
     this.startEternalPreparation(this.generation, chain.track);
+    if (chain.mode === "element" && chain.buffer === undefined) {
+      void this.decodeCurrent(this.generation, chain, chain.track, this.position().positionMs);
+    }
   }
 
   position(): { positionMs: number; durationMs: number } {
@@ -1026,7 +1029,9 @@ export class Engine implements PlayerController {
     }
     this.startElement(chain, track, startPositionMs, gen);
     this.setMediaSessionPlayback();
-    void this.decodeCurrent(gen, chain, track, startPositionMs);
+    if (this.crossfadeSeconds > 0 || this.state.eternal.enabled) {
+      void this.decodeCurrent(gen, chain, track, startPositionMs);
+    }
   }
 
   private async decodeCurrent(
@@ -1347,7 +1352,6 @@ export class Engine implements PlayerController {
           gen !== this.generation ||
           this.current !== chain ||
           this.plannedNextIndex !== nextIndex ||
-          chain.mode !== "decoded" ||
           this.state.eternal.enabled ||
           this.retiring.size > 0 ||
           this.nextScheduled !== undefined
@@ -1356,7 +1360,11 @@ export class Engine implements PlayerController {
         }
         const position = this.position();
         if (position.durationMs - position.positionMs > PREFETCH_WINDOW_MS) return;
-        this.scheduleNextSource(chain, track, buffer, nextIndex);
+        if (chain.mode === "decoded") {
+          this.scheduleNextSource(chain, track, buffer, nextIndex);
+        } else {
+          this.retainBuffer(track.id, buffer);
+        }
         return;
       } catch (error) {
         lastError = error;

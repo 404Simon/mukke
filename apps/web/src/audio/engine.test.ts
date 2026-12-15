@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AudioApi } from "./api";
-import { Engine } from "./engine";
+import { Engine, type EngineOptions } from "./engine";
 import type { AlbumDetail, Track } from "./types";
 
 class FakeGain {
@@ -151,8 +151,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function makeEngine(api: AudioApi, context = new FakeAudioContext()): { engine: Engine; context: FakeAudioContext } {
-  const engine = new Engine({ api, context: context as unknown as AudioContext });
+function makeEngine(
+  api: AudioApi,
+  context = new FakeAudioContext(),
+  options: EngineOptions = {},
+): { engine: Engine; context: FakeAudioContext } {
+  const engine = new Engine({ api, context: context as unknown as AudioContext, ...options });
   engines.push(engine);
   return { engine, context };
 }
@@ -207,5 +211,28 @@ describe("tick interval", () => {
 
     engine.play();
     expect(internals(engine).tickTimer).toBeDefined();
+  });
+});
+
+describe("decode only when needed", () => {
+  test("does not decode the current track when crossfade is 0 and eternal is off", async () => {
+    const tracks = new Map([["t1", makeTrack("t1")]]);
+    const fetchAudio = vi.fn(() => Promise.resolve(new ArrayBuffer(8)));
+    const api: AudioApi = { ...makeApi(tracks), fetchAudio };
+    const { engine } = makeEngine(api);
+    engine.playQueue(["t1"], 0);
+    await vi.waitFor(() => expect(internals(engine).current?.mode).toBe("element"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fetchAudio).not.toHaveBeenCalled();
+  });
+
+  test("decodes the current track when crossfade is above 0", async () => {
+    const tracks = new Map([["t1", makeTrack("t1", 3_000)]]);
+    const fetchAudio = vi.fn(() => Promise.resolve(new ArrayBuffer(8)));
+    const api: AudioApi = { ...makeApi(tracks), fetchAudio };
+    const { engine } = makeEngine(api, new FakeAudioContext(), { crossfadeSeconds: 3 });
+    engine.playQueue(["t1"], 0);
+    await vi.waitFor(() => expect(internals(engine).current?.mode).toBe("decoded"));
+    expect(fetchAudio).toHaveBeenCalledTimes(1);
   });
 });
