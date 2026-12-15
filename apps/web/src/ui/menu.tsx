@@ -34,7 +34,7 @@ export function MenuContent({
         <BaseMenu.Popup
           data-slot="menu-content"
           className={cn(
-            "glass min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}

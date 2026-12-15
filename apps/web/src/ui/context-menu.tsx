@@ -3,7 +3,19 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "./utils";
 
 export const ContextMenu = BaseContextMenu.Root;
-export const ContextMenuTrigger = BaseContextMenu.Trigger;
+
+export function ContextMenuTrigger({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof BaseContextMenu.Trigger>) {
+  return (
+    <BaseContextMenu.Trigger
+      data-slot="context-menu-trigger"
+      className={cn("select-none [-webkit-touch-callout:none]", className)}
+      {...props}
+    />
+  );
+}
 
 export function ContextMenuContent({
   className,
@@ -15,7 +27,7 @@ export function ContextMenuContent({
         <BaseContextMenu.Popup
           data-slot="context-menu-content"
           className={cn(
-            "glass min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}

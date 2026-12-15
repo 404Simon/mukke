@@ -19,7 +19,7 @@ export function PopoverContent({
         <BasePopover.Popup
           data-slot="popover-content"
           className={cn(
-            "glass rounded-[var(--radius-md)] border border-border bg-card p-3 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] rounded-[var(--radius-md)] border border-border bg-card p-3 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}
