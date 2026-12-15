@@ -95,6 +95,8 @@ export function on<T extends ServerFrameType>(
 let socket: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
+let pongDeadlineTimer: ReturnType<typeof setTimeout> | null = null;
+let pongDeadlineId: number | null = null;
 let reconnectDelay = 500;
 let explicitClose = false;
 let pingSequence = 0;
@@ -121,25 +123,78 @@ function canPlay(): boolean {
   return "AudioContext" in window || "webkitAudioContext" in window || "HTMLAudioElement" in window;
 }
 
+function clearPongDeadline() {
+  if (pongDeadlineTimer !== null) {
+    clearTimeout(pongDeadlineTimer);
+    pongDeadlineTimer = null;
+  }
+  pongDeadlineId = null;
+}
+
+function schedulePongDeadline(id: number) {
+  clearPongDeadline();
+  pongDeadlineId = id;
+  pongDeadlineTimer = setTimeout(() => {
+    pongDeadlineTimer = null;
+    const timedOut = pongDeadlineId;
+    pongDeadlineId = null;
+    if (timedOut === null || !pingSentAt.has(timedOut)) return;
+    pingSentAt.delete(timedOut);
+    socket?.close();
+  }, 10_000);
+}
+
+function sendPing() {
+  pingSequence += 1;
+  const id = pingSequence;
+  if (sendFrame({ t: "ping", id })) {
+    pingSentAt.set(id, Date.now());
+    if (pingSentAt.size > 20) {
+      const oldest = pingSentAt.keys().next().value;
+      if (oldest !== undefined) pingSentAt.delete(oldest);
+    }
+    schedulePongDeadline(id);
+  }
+}
+
 function startPing() {
   if (pingTimer !== null) clearInterval(pingTimer);
-  pingTimer = setInterval(() => {
-    pingSequence += 1;
-    const id = pingSequence;
-    if (sendFrame({ t: "ping", id })) {
-      pingSentAt.set(id, Date.now());
-      if (pingSentAt.size > 20) {
-        const oldest = pingSentAt.keys().next().value;
-        if (oldest !== undefined) pingSentAt.delete(oldest);
-      }
+  pingTimer = setInterval(sendPing, 20_000);
+}
+
+function wakeConnection() {
+  if (!connectionStarted || explicitClose) return;
+  if (useDeviceLock.getState().blocked) return;
+  if (socket !== null && socket.readyState === WebSocket.CONNECTING) return;
+  if (socket === null || socket.readyState !== WebSocket.OPEN) {
+    if (reconnectTimer !== null) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
     }
-  }, 20_000);
+    connectSocket();
+    return;
+  }
+  const oldest = pingSentAt.values().next().value;
+  if (oldest !== undefined && Date.now() - oldest > 10_000) {
+    socket.close();
+    return;
+  }
+  sendPing();
+}
+
+function handleVisibilityChange() {
+  if (typeof document !== "undefined" && !document.hidden) wakeConnection();
+}
+
+function handleOnline() {
+  wakeConnection();
 }
 
 function dispatch(frame: ServerFrame) {
   if (frame.t === "pong") {
     const sentAt = pingSentAt.get(frame.id);
     pingSentAt.delete(frame.id);
+    if (frame.id === pongDeadlineId) clearPongDeadline();
     if (sentAt !== undefined) {
       const receivedAt = Date.now();
       const roundTrip = receivedAt - sentAt;
@@ -190,12 +245,23 @@ function connectSocket() {
       clearInterval(pingTimer);
       pingTimer = null;
     }
+    clearPongDeadline();
+    pingSentAt.clear();
     if (explicitClose) return;
+    if (
+      typeof document !== "undefined" &&
+      document.hidden &&
+      typeof navigator !== "undefined" &&
+      !navigator.onLine
+    ) {
+      return;
+    }
     if (reconnectTimer !== null) clearTimeout(reconnectTimer);
+    const delay = reconnectDelay * (0.5 + Math.random());
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       connectSocket();
-    }, reconnectDelay);
+    }, delay);
     reconnectDelay = Math.min(reconnectDelay * 2, 15_000);
   };
   current.onerror = () => {
@@ -213,6 +279,7 @@ function disconnectSocket() {
     clearInterval(pingTimer);
     pingTimer = null;
   }
+  clearPongDeadline();
   pingSentAt.clear();
   if (socket !== null) {
     const current = socket;
@@ -277,6 +344,12 @@ export function startConnection() {
   if (connectionStarted) return;
   connectionStarted = true;
   lockStop = false;
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("online", handleOnline);
+  }
   if (typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel("mukke-device");
     channel.onmessage = (event: MessageEvent) => {
@@ -301,6 +374,12 @@ export function startConnection() {
 export function stopConnection() {
   connectionStarted = false;
   lockStop = true;
+  if (typeof document !== "undefined") {
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }
+  if (typeof window !== "undefined") {
+    window.removeEventListener("online", handleOnline);
+  }
   if (takeoverTimer !== null) {
     clearTimeout(takeoverTimer);
     takeoverTimer = null;
