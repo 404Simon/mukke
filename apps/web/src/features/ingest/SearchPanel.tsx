@@ -36,7 +36,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
   if (result.inLibrary === null || result.inLibrary === undefined) return null;
   const albumId = result.inLibrary.albumId ?? track?.albumId ?? null;
   const className =
-    "inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground";
+    "inline-flex min-h-(--control-h) shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground";
   if (albumId === null) {
     return (
       <span data-testid="in-library-badge" className={className}>
@@ -350,7 +350,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
       )}
 
       {mode === "search" && trimmedQuery.length > 0 && (
-        <div className="flex max-h-[42vh] flex-col gap-1.5 overflow-auto">
+        <div className="flex max-h-[42dvh] flex-col gap-1.5 overflow-auto overscroll-contain">
           {searching && results.length === 0 && (
             <div className="flex items-center gap-2 px-1 py-2 text-sm text-muted-foreground">
               <Spinner />
@@ -428,12 +428,12 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       Queued
                     </span>
                   ) : result.kind === "song" ? (
-                    <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary sm:inline-flex">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
                       <Download className="size-4" />
                       Download
                     </span>
                   ) : (
-                    <span className="hidden shrink-0 items-center gap-1 text-xs font-medium text-primary sm:inline-flex">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
                       <Music2 className="size-4" />
                       Preview
                     </span>
