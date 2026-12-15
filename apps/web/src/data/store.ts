@@ -346,12 +346,8 @@ export class LibraryStore {
           if (old !== undefined) {
             this.artists.delete(id);
             affected.artists.add(id);
-            for (const album of this.albums.values()) {
-              if (album.artistId === id) affected.albums.add(album.id);
-            }
-            for (const track of this.tracks.values()) {
-              if (track.artistIds.includes(id)) affected.tracks.add(track.id);
-            }
+            for (const albumId of this.artistAlbums.get(id) ?? []) affected.albums.add(albumId);
+            for (const trackId of this.artistTracks.get(id) ?? []) affected.tracks.add(trackId);
             this.invalidateSorts();
           }
           break;
@@ -378,8 +374,9 @@ export class LibraryStore {
         case "playlist": {
           if (this.playlists.delete(id)) {
             affected.playlists.add(id);
-            for (const item of Array.from(this.playlistItems.values())) {
-              if (item.playlistId === id) {
+            for (const itemId of Array.from(this.playlistItemsByPlaylist.get(id) ?? [])) {
+              const item = this.playlistItems.get(itemId);
+              if (item !== undefined) {
                 this.playlistItems.delete(item.id);
                 this.indexPlaylistItemRemove(item);
                 affected.playlistItems.add(item.id);
@@ -421,12 +418,8 @@ export class LibraryStore {
         this.artists.set(artist.id, artist);
         affected.artists.add(artist.id);
         this.invalidateSorts();
-        for (const album of this.albums.values()) {
-          if (album.artistId === artist.id) affected.albums.add(album.id);
-        }
-        for (const track of this.tracks.values()) {
-          if (track.artistIds.includes(artist.id)) affected.tracks.add(track.id);
-        }
+        for (const albumId of this.artistAlbums.get(artist.id) ?? []) affected.albums.add(albumId);
+        for (const trackId of this.artistTracks.get(artist.id) ?? []) affected.tracks.add(trackId);
         break;
       }
       case "album": {

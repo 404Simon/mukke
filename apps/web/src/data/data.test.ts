@@ -152,6 +152,21 @@ describe("library store", () => {
     expect(store.isLiked("track", "t1")).toBe(false);
   });
 
+  test("artist change touches only its albums and tracks, playlist delete only its items", () => {
+    const store = seedStore();
+    const seen: unknown[] = [];
+    const off = store.subscribeEntities((affected) => seen.push(affected));
+    store.applyChanges([change("artist", "upsert", "ar2", artist("ar2", "Renamed"))]);
+    const upsert = seen[0] as { albums: Set<string>; tracks: Set<string> };
+    expect([...upsert.albums]).toEqual(["al3"]);
+    expect([...upsert.tracks]).toEqual(["t2"]);
+    store.applyChanges([change("playlist", "delete", "p1")]);
+    const del = seen[1] as { playlistItems: Set<string> };
+    expect([...del.playlistItems].sort()).toEqual(["pi1", "pi2", "pi3"]);
+    expect(store.getPlaylistItems("p2").map((item) => item.id)).toEqual(["pi4"]);
+    off();
+  });
+
   test("optimistic patch rolls back only until a sync change replaces it", () => {
     const store = seedStore();
     const rollbackRename = store.applyOptimistic({
