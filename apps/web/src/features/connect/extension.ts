@@ -3,14 +3,14 @@ import { installConnectController } from "./install";
 
 const DevicePicker = lazy(() => import("./DevicePicker"));
 
-function ConnectPlayerBarSlot() {
+function ConnectTopbarSlot() {
   return createElement(Suspense, { fallback: null }, createElement(DevicePicker));
 }
 
 installConnectController();
 
 const extension = {
-  playerBar: ConnectPlayerBarSlot,
+  topbarRight: ConnectTopbarSlot,
 };
 
 export default extension;

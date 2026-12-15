@@ -151,15 +151,19 @@ test("two browsers share one session, control it, reorder and hand off eternal m
     await expect(itemB).toBeVisible({ timeout: 10_000 });
     await itemB.click();
 
-    await expect(pageB.getByTestId("connect-device-label")).toHaveText("This device", {
-      timeout: 10_000,
-    });
+    await expect(pageB.getByTestId("connect-device-picker")).toHaveAttribute(
+      "aria-label",
+      /\(this device\)$/,
+      { timeout: 10_000 },
+    );
     await expect(pageB.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause", {
       timeout: 10_000,
     });
-    await expect(pageA.getByTestId("connect-playing-on")).toContainText("Playing on", {
-      timeout: 10_000,
-    });
+    await expect(pageA.getByTestId("connect-device-picker")).toHaveAttribute(
+      "aria-label",
+      /^Playing on /,
+      { timeout: 10_000 },
+    );
     await expect
       .poll(async () => Number(await pageB.getByTestId("player-seek").getAttribute("aria-valuenow")))
       .toBeGreaterThanOrEqual(1);
@@ -224,9 +228,11 @@ test("two browsers share one session, control it, reorder and hand off eternal m
     );
     await expect(itemA).toBeVisible();
     await itemA.click();
-    await expect(pageA.getByTestId("connect-device-label")).toHaveText("This device", {
-      timeout: 10_000,
-    });
+    await expect(pageA.getByTestId("connect-device-picker")).toHaveAttribute(
+      "aria-label",
+      /\(this device\)$/,
+      { timeout: 10_000 },
+    );
     await expect(pageA.getByTestId("player-eternal")).toHaveAttribute("aria-pressed", "true");
     await pageA.getByTestId("player-eternal").click();
     await expect(pageA.getByTestId("player-eternal")).toHaveAttribute("aria-pressed", "false");
@@ -272,9 +278,11 @@ test("closing the active tab leaves a resumable session in the other browser", a
     await expect(pageB.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause", {
       timeout: 10_000,
     });
-    await expect(pageB.getByTestId("connect-playing-on")).toContainText("Playing on", {
-      timeout: 10_000,
-    });
+    await expect(pageB.getByTestId("connect-device-picker")).toHaveAttribute(
+      "aria-label",
+      /^Playing on /,
+      { timeout: 10_000 },
+    );
     const titles = tracks.map((track) => track.title);
 
     await pageA.close();
@@ -294,9 +302,11 @@ test("closing the active tab leaves a resumable session in the other browser", a
     await expect(pageB.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause", {
       timeout: 10_000,
     });
-    await expect(pageB.getByTestId("connect-device-label")).toHaveText("This device", {
-      timeout: 10_000,
-    });
+    await expect(pageB.getByTestId("connect-device-picker")).toHaveAttribute(
+      "aria-label",
+      /\(this device\)$/,
+      { timeout: 10_000 },
+    );
     await expect
       .poll(async () => Number(await pageB.getByTestId("player-seek").getAttribute("aria-valuenow")))
       .toBeGreaterThanOrEqual(1);
