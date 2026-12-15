@@ -18,6 +18,7 @@ import { toast } from "../../ui/toast";
 import { ConfirmDialog } from "./AdminUi";
 import { isLastAdmin, sortUsers } from "./admin-utils";
 import type { User, UserRole } from "./admin-types";
+import { PasswordInput } from "../settings/PasswordInput";
 import { VirtualList } from "../settings/VirtualList";
 
 function errorMessage(cause: unknown): string {
@@ -185,13 +186,13 @@ function ResetPasswordDialog({
         <DialogTitle>Reset password</DialogTitle>
         <DialogDescription>Set a new password for {user.username}.</DialogDescription>
         <form className="mt-4 flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
+          <input type="text" autoComplete="username" value={user.username} readOnly hidden />
           <div className="flex flex-col gap-1.5">
             <label htmlFor="reset-user-password" className="text-sm font-medium">
               New password
             </label>
-            <Input
+            <PasswordInput
               id="reset-user-password"
-              type="password"
               required
               autoComplete="new-password"
               value={password}

@@ -2,6 +2,7 @@ import { Delete, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { guestLogin, login, useSession } from "../data/session";
+import { PasswordInput } from "../features/settings/PasswordInput";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Spinner } from "../ui/spinner";
@@ -105,10 +106,9 @@ export function LoginPage() {
           <label htmlFor="login-password" className="text-sm font-medium">
             Password
           </label>
-          <Input
+          <PasswordInput
             id="login-password"
             name="password"
-            type="password"
             autoComplete="current-password"
             enterKeyHint="go"
             required
