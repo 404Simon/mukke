@@ -659,6 +659,132 @@ async fn album_download_with_ten_tracks_and_one_duplicate() {
 }
 
 #[tokio::test]
+async fn album_download_uses_one_release_for_all_tracks() {
+    let fake = FakeEnv::start().await;
+    let album = json!({
+        "kind": "album",
+        "sourceId": "MPREb_fake",
+        "title": "First Light",
+        "artists": ["The Testers"],
+        "year": 2024,
+        "thumbnailUrl": null,
+        "tracks": (1..=4)
+            .map(|number| json!({
+                "sourceId": format!("song-{number}"),
+                "title": format!("Track {number}"),
+                "artists": ["The Testers"],
+                "durationMs": 2000,
+                "trackNumber": number
+            }))
+            .collect::<Vec<_>>()
+    });
+    fake.write_script(
+        "ytm-search",
+        &format!(
+            "#!/usr/bin/env bash\nset -euo pipefail\nif [ \"${{1:-}}\" = \"album\" ]; then\n  echo '{album}'\nelse\n  echo '[]'\nfi\n"
+        ),
+    );
+    let mb_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/ws/2/.*"))
+        .respond_with(|request: &Request| {
+            let query = request
+                .url
+                .query_pairs()
+                .find(|(key, _)| key == "query")
+                .map(|(_, value)| value.to_string())
+                .unwrap_or_default();
+            let title = query
+                .split("recording:\"")
+                .nth(1)
+                .and_then(|rest| rest.split('"').next())
+                .unwrap_or("Track 1")
+                .to_owned();
+            let number = title
+                .trim_start_matches("Track ")
+                .parse::<usize>()
+                .unwrap_or(1);
+            let recording = format!("00000000-0000-4000-8000-{number:012}");
+            let releases = match number {
+                1 | 3 => json!([{
+                    "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                    "title": "First Light",
+                    "date": "2024",
+                    "status": "Official",
+                    "release-group": { "primary-type": "Album", "secondary-types": [] },
+                    "media": [{"track-count": 4, "track": []}]
+                }]),
+                2 => json!([{
+                    "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                    "title": "First Light",
+                    "date": "2024",
+                    "status": "Official",
+                    "release-group": { "primary-type": "Album", "secondary-types": [] },
+                    "media": [{"track-count": 4, "track": []}]
+                }]),
+                _ => json!([]),
+            };
+            let body = json!({
+                "recordings": [{
+                    "id": recording,
+                    "title": title,
+                    "length": 2000,
+                    "score": 100,
+                    "artist-credit": [{
+                        "name": "The Testers",
+                        "artist": {
+                            "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+                            "name": "The Testers"
+                        }
+                    }],
+                    "releases": releases
+                }]
+            });
+            ResponseTemplate::new(200)
+                .insert_header("content-type", "application/json")
+                .set_body_string(body.to_string())
+        })
+        .mount(&mb_server)
+        .await;
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = mb_server.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(
+        &client,
+        &app,
+        IngestSource::Ytmusic {
+            kind: IngestKind::Album,
+            source_id: "MPREb_fake".to_owned(),
+        },
+        None,
+        None,
+    )
+    .await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    assert_eq!(job.items.len(), 4);
+    assert!(
+        job.items
+            .iter()
+            .all(|item| item.status == IngestStatus::Done)
+    );
+    let albums: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT COALESCE(a.mbid, ''), COUNT(t.id)
+         FROM albums a JOIN tracks t ON t.album_id = a.id
+         GROUP BY a.id",
+    )
+    .fetch_all(&app.state.db.reader)
+    .await
+    .expect("albums");
+    assert_eq!(
+        albums,
+        vec![("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa".to_owned(), 4)]
+    );
+}
+
+#[tokio::test]
 async fn url_import_downloads_song() {
     let fake = FakeEnv::start().await;
     let app = IngestApp::spawn(fake.clients()).await;
