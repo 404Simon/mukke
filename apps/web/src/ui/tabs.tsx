@@ -9,7 +9,7 @@ export function TabsList({ className, ...props }: ComponentPropsWithoutRef<typeo
     <BaseTabs.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex h-9 items-center justify-center gap-1 rounded-[var(--control-radius)] bg-muted p-1 text-muted-foreground",
+        "inline-flex h-[calc(var(--control-h)+8px)] items-center justify-center gap-1 rounded-[var(--control-radius)] bg-muted p-1 text-muted-foreground",
         className,
       )}
       {...props}
@@ -22,7 +22,7 @@ export function TabsTab({ className, ...props }: ComponentPropsWithoutRef<typeof
     <BaseTabs.Tab
       data-slot="tabs-tab"
       className={cn(
-        "inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 text-sm font-medium whitespace-nowrap hover:text-foreground data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-xs pointer-coarse:h-9 disabled:pointer-events-none disabled:opacity-64",
+        "inline-flex h-(--control-h) cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 text-sm font-medium whitespace-nowrap hover:text-foreground data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-xs disabled:pointer-events-none disabled:opacity-64",
         className,
       )}
       {...props}

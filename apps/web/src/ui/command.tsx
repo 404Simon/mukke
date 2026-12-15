@@ -22,7 +22,7 @@ export function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-10 items-center gap-2 border-b border-border px-3"
+      className="flex h-[calc(var(--control-h)+8px)] items-center gap-2 border-b border-border px-3"
     >
       <Search className="size-4 shrink-0 text-muted-foreground" />
       <input
@@ -31,7 +31,7 @@ export function CommandInput({
         aria-expanded="true"
         autoComplete="off"
         className={cn(
-          "h-full w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground",
+          "h-full w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm",
           className,
         )}
         {...props}
@@ -105,7 +105,7 @@ export function CommandItem({
       role="option"
       aria-selected={selected}
       className={cn(
-        "flex h-8 w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground pointer-coarse:h-9",
+        "flex h-(--control-h) w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground",
         className,
       )}
       {...props}

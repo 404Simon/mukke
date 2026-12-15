@@ -17,7 +17,7 @@ export function SelectTrigger({
     <BaseSelect.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-9",
+        "inline-flex h-(--control-h) cursor-pointer items-center justify-between gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64",
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ export function SelectContent({
         <BaseSelect.Popup
           data-slot="select-content"
           className={cn(
-            "glass max-h-72 min-w-40 overflow-auto rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-h-[min(18rem,60dvh)] max-w-[calc(100dvw-1rem)] min-w-40 overflow-auto rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}
@@ -62,7 +62,7 @@ export function SelectItem({
     <BaseSelect.Item
       data-slot="select-item"
       className={cn(
-        "relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pr-8 pl-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 pointer-coarse:h-9",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pr-8 pl-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}

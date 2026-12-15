@@ -3,7 +3,19 @@ import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "./utils";
 
 export const ContextMenu = BaseContextMenu.Root;
-export const ContextMenuTrigger = BaseContextMenu.Trigger;
+
+export function ContextMenuTrigger({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<typeof BaseContextMenu.Trigger>) {
+  return (
+    <BaseContextMenu.Trigger
+      data-slot="context-menu-trigger"
+      className={cn("select-none [-webkit-touch-callout:none]", className)}
+      {...props}
+    />
+  );
+}
 
 export function ContextMenuContent({
   className,
@@ -15,7 +27,7 @@ export function ContextMenuContent({
         <BaseContextMenu.Popup
           data-slot="context-menu-content"
           className={cn(
-            "glass min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}
@@ -33,7 +45,7 @@ export function ContextMenuItem({
     <BaseContextMenu.Item
       data-slot="context-menu-item"
       className={cn(
-        "relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 pointer-coarse:h-9",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}

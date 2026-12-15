@@ -75,3 +75,4 @@ export {
   type CommandItemProps,
 } from "./command";
 export { cn } from "./utils";
+export { useBackDismiss } from "./use-back-dismiss";

@@ -34,7 +34,7 @@ export function MenuContent({
         <BaseMenu.Popup
           data-slot="menu-content"
           className={cn(
-            "glass min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
             className,
           )}
           {...props}
@@ -52,7 +52,7 @@ export function MenuItem({
     <BaseMenu.Item
       data-slot="menu-item"
       className={cn(
-        "relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 pointer-coarse:h-9",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}
