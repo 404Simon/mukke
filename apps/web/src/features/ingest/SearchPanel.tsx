@@ -515,7 +515,6 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                   Cancel
                 </Button>
                 <Button
-                  autoFocus
                   disabled={busyKey === `album:${preview.sourceId}`}
                   onClick={() => void downloadAlbum(preview)}
                 >

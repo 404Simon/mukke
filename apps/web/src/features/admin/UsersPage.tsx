@@ -73,7 +73,6 @@ function CreateUserDialog({
             </label>
             <Input
               id="new-user-username"
-              autoFocus
               required
               autoComplete="off"
               autoCapitalize="none"
@@ -194,7 +193,6 @@ function ResetPasswordDialog({
               id="reset-user-password"
               type="password"
               required
-              autoFocus
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
