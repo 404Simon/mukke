@@ -12,7 +12,7 @@ M0. M5 (wave 2) switches the pages to the hooks added here; do not edit pages.
 
 1. **No full scans in `applyOne`** (PERF-03). Artist upsert and delete use `artistAlbums` and `artistTracks`; playlist delete uses `playlistItemsByPlaylist`.
 2. **Batched persistence** (PERF-08). `applyPersistOperations` groups by table and calls `bulkPut` / `bulkDelete` in chunks of 500, inside the existing transaction, keeping the `since` meta write.
-3. **One emit per hydration** (PERF-02). `persist.ts` hydration loads all chunks, then emits once (keep yielding between chunks so input stays responsive). Sync emits once per page as today.
+3. **Hydration stays chunked** (PERF-02). Dropped: emitting once after all chunks made the warm start wait for the whole library (54 ms → 635 ms). Hydration emits per chunk as P1 built it; the scoped caches below keep that cheap.
 4. **Scoped subscriptions** (PERF-02, LIST-18). In `store.ts` keep a version counter per entity kind (`artists`, `albums`, `tracks`, `playlists`, `playlistItems`, `likes`, matching `Affected`) bumped in `emit` only for kinds with changes. Add `subscribeKinds(kinds, listener)` that fires only when one of those kinds changed. In `features/library/hooks.ts` add `useEntityVersion(...kinds)`; keep `useStoreVersion` for existing callers.
 5. **Store caches** (PERF-02, PERF-04, PERF-11).
    - `getSortedTracks(sort, dir)` cached like `getAlbums`, invalidated only on track, artist or album changes, with the comparator copied from `sortTracks` in `features/library/logic.ts` into a new `data/sort.ts` (M5 later deletes its copy and imports this one). Hook `useSortedTracks(sort, dir)` in `hooks.ts`.
