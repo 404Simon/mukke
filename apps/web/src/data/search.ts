@@ -72,6 +72,30 @@ export class SearchIndex {
     this.tokensSorted = null;
   }
 
+  private tokenIndex(token: string): number {
+    const sorted = this.tokensSorted ?? [];
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if ((sorted[mid] ?? "") < token) low = mid + 1;
+      else high = mid;
+    }
+    return low;
+  }
+
+  private insertSortedToken(token: string) {
+    if (this.tokensSorted === null) return;
+    const at = this.tokenIndex(token);
+    if (this.tokensSorted[at] !== token) this.tokensSorted.splice(at, 0, token);
+  }
+
+  private removeSortedToken(token: string) {
+    if (this.tokensSorted === null) return;
+    const at = this.tokenIndex(token);
+    if (this.tokensSorted[at] === token) this.tokensSorted.splice(at, 1);
+  }
+
   put(kind: SearchKind, id: string, tokens: Map<string, number>) {
     const key = entryKey(kind, id);
     this.removeKey(kind, id);
@@ -80,13 +104,14 @@ export class SearchIndex {
     this.entries.set(key, entry);
     for (const [token, weight] of tokens) {
       let posting = this.postings.get(token);
+      const created = posting === undefined;
       if (posting === undefined) {
         posting = new Map();
         this.postings.set(token, posting);
       }
       posting.set(entry, weight);
+      if (created) this.insertSortedToken(token);
     }
-    this.tokensSorted = null;
   }
 
   removeKey(kind: SearchKind, id: string) {
@@ -98,9 +123,11 @@ export class SearchIndex {
       const posting = this.postings.get(token);
       if (posting === undefined) continue;
       posting.delete(entry);
-      if (posting.size === 0) this.postings.delete(token);
+      if (posting.size === 0) {
+        this.postings.delete(token);
+        this.removeSortedToken(token);
+      }
     }
-    this.tokensSorted = null;
   }
 
   private sortedTokens(): string[] {
@@ -220,7 +247,8 @@ function trackTokens(track: Track): Map<string, number> {
   return tokens;
 }
 
-const index = new SearchIndex();
+let index = new SearchIndex();
+let buildingIndex: SearchIndex | null = null;
 let initialized = false;
 let ready = false;
 let buildGeneration = 0;
@@ -228,6 +256,7 @@ let buildTimer: ReturnType<typeof setTimeout> | null = null;
 
 function cancelBuild() {
   buildGeneration += 1;
+  buildingIndex = null;
   if (buildTimer !== null) {
     clearTimeout(buildTimer);
     buildTimer = null;
@@ -237,15 +266,16 @@ function cancelBuild() {
 function scheduleBuild() {
   cancelBuild();
   const generation = buildGeneration;
-  ready = false;
   const data = store.snapshot();
   const artistIds = data.artists.map((artist) => artist.id);
   const albumIds = data.albums.map((album) => album.id);
   const trackIds = data.tracks.map((track) => track.id);
+  const nextIndex = new SearchIndex();
+  buildingIndex = nextIndex;
   if (artistIds.length + albumIds.length + trackIds.length === 0) {
-    index.clear();
-    index.prepare();
-    ready = true;
+    nextIndex.prepare();
+    index = nextIndex;
+    buildingIndex = null;
     return;
   }
   let stage = 0;
@@ -262,21 +292,21 @@ function scheduleBuild() {
         if (id !== undefined) {
           offset += 1;
           const artist = store.getArtist(id);
-          if (artist !== undefined) index.put("artist", id, artistTokens(artist));
+          if (artist !== undefined) nextIndex.put("artist", id, artistTokens(artist));
         }
       } else if (stage === 1) {
         id = albumIds[offset];
         if (id !== undefined) {
           offset += 1;
           const album = store.getAlbum(id);
-          if (album !== undefined) index.put("album", id, albumTokens(album));
+          if (album !== undefined) nextIndex.put("album", id, albumTokens(album));
         }
       } else if (stage === 2) {
         id = trackIds[offset];
         if (id !== undefined) {
           offset += 1;
           const track = store.getTrack(id);
-          if (track !== undefined) index.put("track", id, trackTokens(track));
+          if (track !== undefined) nextIndex.put("track", id, trackTokens(track));
         }
       } else {
         break;
@@ -290,8 +320,10 @@ function scheduleBuild() {
       if (processed % 32 === 0 && performance.now() - started >= SLICE_MS) break;
     }
     if (stage === 3) {
-      index.prepare();
+      nextIndex.prepare();
       if (generation !== buildGeneration) return;
+      index = nextIndex;
+      if (buildingIndex === nextIndex) buildingIndex = null;
       ready = true;
       store.bumpVersion();
       return;
@@ -302,12 +334,13 @@ function scheduleBuild() {
 }
 
 function rebuildSearchIndexNow() {
-  index.clear();
+  const fresh = new SearchIndex();
   const data = store.snapshot();
-  for (const artist of data.artists) index.put("artist", artist.id, artistTokens(artist));
-  for (const album of data.albums) index.put("album", album.id, albumTokens(album));
-  for (const track of data.tracks) index.put("track", track.id, trackTokens(track));
-  index.prepare();
+  for (const artist of data.artists) fresh.put("artist", artist.id, artistTokens(artist));
+  for (const album of data.albums) fresh.put("album", album.id, albumTokens(album));
+  for (const track of data.tracks) fresh.put("track", track.id, trackTokens(track));
+  fresh.prepare();
+  index = fresh;
 }
 
 export function rebuildSearchIndex() {
@@ -316,30 +349,66 @@ export function rebuildSearchIndex() {
   ready = true;
 }
 
+interface PendingUpdate {
+  kind: SearchKind;
+  id: string;
+}
+
+const pendingUpdates: PendingUpdate[] = [];
+let pendingHead = 0;
+let updateTimer: ReturnType<typeof setTimeout> | null = null;
+
+function applyUpdateTo(target: SearchIndex, kind: SearchKind, id: string) {
+  if (kind === "artist") {
+    const artist = store.getArtist(id);
+    if (artist === undefined) target.removeKey("artist", id);
+    else target.put("artist", id, artistTokens(artist));
+  } else if (kind === "album") {
+    const album = store.getAlbum(id);
+    if (album === undefined) target.removeKey("album", id);
+    else target.put("album", id, albumTokens(album));
+  } else {
+    const track = store.getTrack(id);
+    if (track === undefined) target.removeKey("track", id);
+    else target.put("track", id, trackTokens(track));
+  }
+}
+
+function processPendingUpdates() {
+  updateTimer = null;
+  const started = performance.now();
+  let processed = 0;
+  while (pendingHead < pendingUpdates.length) {
+    const update = pendingUpdates[pendingHead];
+    pendingHead += 1;
+    if (update === undefined) continue;
+    applyUpdateTo(index, update.kind, update.id);
+    if (buildingIndex !== null && buildingIndex !== index) {
+      applyUpdateTo(buildingIndex, update.kind, update.id);
+    }
+    processed += 1;
+    if (processed % 32 === 0 && performance.now() - started >= SLICE_MS) break;
+  }
+  if (pendingHead >= pendingUpdates.length) {
+    pendingUpdates.length = 0;
+    pendingHead = 0;
+  } else {
+    updateTimer = setTimeout(processPendingUpdates, 0);
+  }
+}
+
 export function initSearch(): void {
   if (initialized) return;
   initialized = true;
   store.subscribeEntities((affected) => {
     if (affected.reset) {
-      index.clear();
       scheduleBuild();
       return;
     }
-    for (const id of affected.artists) {
-      index.removeKey("artist", id);
-      const artist = store.getArtist(id);
-      if (artist !== undefined) index.put("artist", id, artistTokens(artist));
-    }
-    for (const id of affected.albums) {
-      index.removeKey("album", id);
-      const album = store.getAlbum(id);
-      if (album !== undefined) index.put("album", id, albumTokens(album));
-    }
-    for (const id of affected.tracks) {
-      index.removeKey("track", id);
-      const track = store.getTrack(id);
-      if (track !== undefined) index.put("track", id, trackTokens(track));
-    }
+    for (const id of affected.artists) pendingUpdates.push({ kind: "artist", id });
+    for (const id of affected.albums) pendingUpdates.push({ kind: "album", id });
+    for (const id of affected.tracks) pendingUpdates.push({ kind: "track", id });
+    if (updateTimer === null && pendingUpdates.length > pendingHead) processPendingUpdates();
   });
   scheduleBuild();
 }

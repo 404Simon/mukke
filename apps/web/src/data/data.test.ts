@@ -364,6 +364,21 @@ describe("search", () => {
     expect(index.query("nomatch")).toEqual([]);
   });
 
+  test("inserts and removes tokens in the sorted list without re-preparing", () => {
+    const idx = new SearchIndex();
+    idx.put("track", "t1", new Map([["apple", 1]]));
+    idx.prepare();
+    idx.put("track", "t2", new Map([["apricot", 1]]));
+    expect(idx.query("apr").map((hit) => hit.id)).toEqual(["t2"]);
+    idx.removeKey("track", "t1");
+    expect(idx.query("app")).toEqual([]);
+    idx.put("track", "t1", new Map([["apple", 1]]));
+    expect(idx.query("app").map((hit) => hit.id)).toEqual(["t1"]);
+    idx.put("track", "t1", new Map([["apply", 1]]));
+    expect(idx.query("apple")).toEqual([]);
+    expect(idx.query("apply").map((hit) => hit.id)).toEqual(["t1"]);
+  });
+
   test("updates from store changes without a full rebuild", () => {
     liveStore.clear();
     initSearch();
