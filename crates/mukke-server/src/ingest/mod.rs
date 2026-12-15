@@ -23,6 +23,7 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::extract::UserAuth;
+use crate::bus::Event;
 use crate::error::ApiError;
 use crate::id::Id;
 use crate::library::matching;
@@ -52,7 +53,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(
             routes!(upload).map(|m| m.layer(axum::extract::DefaultBodyLimit::max(UPLOAD_LIMIT))),
         )
-        .routes(routes!(list_jobs))
+        .routes(routes!(list_jobs, clear_finished_jobs))
         .routes(routes!(get_job))
         .routes(routes!(retry_job))
         .routes(routes!(cancel_job))
@@ -632,8 +633,35 @@ async fn cancel_job(
             }
             Ok(StatusCode::NO_CONTENT)
         }
-        _ => Err(ApiError::conflict("Job is already finished")),
+        _ => {
+            store::delete_job(&state, id).await?;
+            remove_finished(&state, owner, id);
+            Ok(StatusCode::NO_CONTENT)
+        }
     }
+}
+
+fn remove_finished(state: &AppState, owner: Id, id: Id) {
+    let _ = std::fs::remove_dir_all(runner::job_directory(state, id));
+    state.bus.publish(Event::JobRemoved { user_id: owner, id });
+}
+
+#[utoipa::path(
+    delete,
+    path = "/ingest/jobs",
+    responses((status = 204)),
+    tag = "ingest"
+)]
+async fn clear_finished_jobs(
+    State(state): State<AppState>,
+    auth: UserAuth,
+) -> Result<StatusCode, ApiError> {
+    let owner = user_id(&auth)?;
+    let owner_filter = if is_admin(&auth) { None } else { Some(owner) };
+    for (id, job_owner) in store::delete_finished_jobs(&state, owner_filter).await? {
+        remove_finished(&state, job_owner, id);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn start(state: &AppState) -> anyhow::Result<()> {

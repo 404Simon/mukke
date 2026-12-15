@@ -225,6 +225,15 @@ pub async fn replace_job_items(
     job_id: Id,
     titles: &[String],
 ) -> anyhow::Result<Vec<ItemRecord>> {
+    let existing = load_items(state, job_id).await?;
+    if existing.len() == titles.len()
+        && existing
+            .iter()
+            .zip(titles)
+            .all(|(row, title)| row.title == *title)
+    {
+        return Ok(existing);
+    }
     let mut writer = state.db.writer.lock().await;
     let mut tx = writer.begin().await?;
     sqlx::query!("DELETE FROM ingest_job_items WHERE job_id = ?", job_id)
@@ -562,6 +571,33 @@ pub async fn cancel_open_items(state: &AppState, job_id: Id) -> anyhow::Result<(
     .execute(&mut *writer)
     .await?;
     Ok(())
+}
+
+pub async fn delete_job(state: &AppState, job_id: Id) -> anyhow::Result<()> {
+    let mut writer = state.db.writer.lock().await;
+    sqlx::query!("DELETE FROM ingest_jobs WHERE id = ?", job_id)
+        .execute(&mut *writer)
+        .await?;
+    Ok(())
+}
+
+pub async fn delete_finished_jobs(
+    state: &AppState,
+    owner: Option<Id>,
+) -> anyhow::Result<Vec<(Id, Id)>> {
+    let mut writer = state.db.writer.lock().await;
+    let rows = sqlx::query!(
+        r#"DELETE FROM ingest_jobs
+           WHERE (? IS NULL OR user_id = ?) AND status NOT IN (?, ?)
+           RETURNING id AS "id!: Id", user_id AS "user_id!: Id""#,
+        owner,
+        owner,
+        IngestStatus::Queued,
+        IngestStatus::Running
+    )
+    .fetch_all(&mut *writer)
+    .await?;
+    Ok(rows.into_iter().map(|row| (row.id, row.user_id)).collect())
 }
 
 pub async fn expired_failed_jobs(state: &AppState, cutoff: i64) -> anyhow::Result<Vec<Id>> {

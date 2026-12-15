@@ -1,24 +1,53 @@
 import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, AudioLines, ListMusic, MicVocal } from "lucide-react";
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { useAlbum, useTrack } from "../../data/store";
-import { useShellUi } from "../../shell/ui-state";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
 import { PlayerCover } from "./Cover";
-import { LyricsPanel } from "./LyricsPanel";
 import { transitionNavigate } from "./navigation";
+import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import { ArtistNames } from "./PlayerBar";
 import { usePlayerSelector } from "./player-hooks";
+
+type NowPlayingTab = "queue" | "lyrics" | "eternal";
+
+const NOW_PLAYING_TAB_KEY = "mukke-now-playing-tab";
+
+const tabs: { name: NowPlayingTab; title: string; icon: typeof ListMusic; component: ComponentType }[] = [
+  { name: "queue", title: "Queue", icon: ListMusic, component: QueueTab },
+  { name: "lyrics", title: "Lyrics", icon: MicVocal, component: LyricsTab },
+  { name: "eternal", title: "Eternal", icon: AudioLines, component: EternalTab },
+];
+
+function initialTab(): NowPlayingTab {
+  try {
+    const stored = localStorage.getItem(NOW_PLAYING_TAB_KEY);
+    if (tabs.some((tab) => tab.name === stored)) return stored as NowPlayingTab;
+  } catch {
+    // Storage may be unavailable.
+  }
+  return "lyrics";
+}
 
 export function NowPlayingPage() {
   const router = useRouter();
   const trackId = usePlayerSelector((state) => state.trackId);
   const track = useTrack(trackId ?? "");
   const album = useAlbum(track?.albumId ?? "");
-  const openRightPanel = useShellUi((state) => state.openRightPanel);
+  const [tab, setTab] = useState<NowPlayingTab>(initialTab);
   const [tone, setTone] = useState<string | null>(null);
+  const ActivePanel = tabs.find((candidate) => candidate.name === tab)?.component ?? LyricsTab;
+
+  const selectTab = (next: NowPlayingTab) => {
+    setTab(next);
+    try {
+      localStorage.setItem(NOW_PLAYING_TAB_KEY, next);
+    } catch {
+      // Storage may be unavailable.
+    }
+  };
 
   const goBack = () => {
     transitionNavigate(() => {
@@ -53,30 +82,19 @@ export function NowPlayingPage() {
           Now playing
         </span>
         <div className="ml-auto flex items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => openRightPanel("queue")}
-          >
-            <ListMusic className="size-4" />
-            <span className="hidden sm:inline">Queue</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => openRightPanel("lyrics")}
-          >
-            <MicVocal className="size-4" />
-            <span className="hidden sm:inline">Lyrics</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => openRightPanel("eternal")}
-          >
-            <AudioLines className="size-4" />
-            <span className="hidden sm:inline">Eternal</span>
-          </Button>
+          {tabs.map(({ name, title, icon: Icon }) => (
+            <Button
+              key={name}
+              variant="ghost"
+              size="sm"
+              aria-pressed={tab === name}
+              className="aria-pressed:bg-accent aria-pressed:text-foreground"
+              onClick={() => selectTab(name)}
+            >
+              <Icon className="size-4" />
+              <span className="hidden sm:inline">{title}</span>
+            </Button>
+          ))}
         </div>
       </div>
 
@@ -127,7 +145,7 @@ export function NowPlayingPage() {
             </div>
           </div>
           <div className="glass flex min-h-[320px] min-w-0 flex-1 flex-col overflow-hidden rounded-[var(--radius-xl)] border border-border lg:min-h-0">
-            <LyricsPanel className="flex-1" />
+            <ActivePanel />
           </div>
         </div>
       )}

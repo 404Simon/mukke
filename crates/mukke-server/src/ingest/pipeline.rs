@@ -383,8 +383,24 @@ async fn resolve(
                 let dump = map_result(runtime.clients.ytdlp.dump(&url, cancel).await, cancel)?;
                 let value: Value = serde_json::from_str(dump.trim())
                     .map_err(|error| JobError::Failed(format!("parse yt-dlp json: {error}")))?;
-                let (title, source_url, tags, thumbnail) =
+                let (title, source_url, mut tags, mut thumbnail) =
                     entry_to_item(&value, &url, None, 0, false);
+                // yt-dlp lists songwriters as artists; YouTube Music has the performers and square cover.
+                match runtime.clients.ytmusic.song(source_id, cancel).await {
+                    Ok(song) => {
+                        if !song.artists.is_empty() {
+                            tags.album_artist = song.artists.first().cloned();
+                            tags.artists = song.artists;
+                        }
+                        if song.thumbnail_url.is_some() {
+                            thumbnail = song.thumbnail_url;
+                        }
+                    }
+                    Err(error) => {
+                        check_cancel(cancel)?;
+                        tracing::warn!(%error, "ytmusic song lookup failed");
+                    }
+                }
                 let records = store::replace_job_items(state, job.id, std::slice::from_ref(&title))
                     .await
                     .map_err(JobError::from)?;
@@ -605,7 +621,19 @@ fn find_downloaded_file(dir: &Path) -> Option<PathBuf> {
         .ok()?
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_file() && is_audio_extension(path))
+        .filter(|path| {
+            path.is_file()
+                && is_audio_extension(path)
+                && !path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        name.contains(".tmp.")
+                            || Path::new(name)
+                                .extension()
+                                .is_some_and(|ext| ext.eq_ignore_ascii_case("part"))
+                    })
+        })
         .collect();
     files.sort();
     files.into_iter().next()
@@ -696,6 +724,7 @@ async fn normalize_downloaded(
         _ => "opus",
     };
     let output = item_dir.join(format!("audio.{target_ext}"));
+    let temp = item_dir.join(format!("audio.tmp.{target_ext}"));
     let args = vec![
         std::ffi::OsString::from("-y"),
         std::ffi::OsString::from("-i"),
@@ -703,12 +732,16 @@ async fn normalize_downloaded(
         std::ffi::OsString::from("-vn"),
         std::ffi::OsString::from("-c:a"),
         std::ffi::OsString::from("copy"),
-        output.as_os_str().to_owned(),
+        temp.as_os_str().to_owned(),
     ];
     let result = super::clients::run_cli(Path::new("ffmpeg"), &args, cancel).await;
     map_result(result, cancel)?;
-    if !output.exists() {
+    if !temp.exists() {
         return Err(JobError::Failed("ffmpeg produced no output".to_owned()));
+    }
+    std::fs::rename(&temp, &output).map_err(|error| JobError::Failed(error.to_string()))?;
+    if path != output {
+        let _ = std::fs::remove_file(path);
     }
     Ok(output)
 }
@@ -742,9 +775,6 @@ async fn download_stage(
             .await
             .map_err(JobError::from)?;
         let item_dir = work_dir.join(item.record.id.to_string());
-        if item_dir.exists() {
-            let _ = std::fs::remove_dir_all(&item_dir);
-        }
         std::fs::create_dir_all(&item_dir)
             .with_context(|| format!("create {}", item_dir.display()))
             .map_err(|error| {
@@ -754,27 +784,32 @@ async fn download_stage(
                     JobError::Failed(error.to_string())
                 }
             })?;
-        let template = item_dir
-            .join("audio.%(ext)s")
-            .to_string_lossy()
-            .into_owned();
-        match download_with_retries(runtime, &url, &template, cancel).await {
-            Ok(()) => {}
-            Err(JobError::Cancelled) => return Err(JobError::Cancelled),
-            Err(JobError::Failed(message)) => {
+        let downloaded = if let Some(existing) = find_downloaded_file(&item_dir) {
+            existing
+        } else {
+            let template = item_dir
+                .join("audio.%(ext)s")
+                .to_string_lossy()
+                .into_owned();
+            match download_with_retries(runtime, &url, &template, cancel).await {
+                Ok(()) => {}
+                Err(JobError::Cancelled) => return Err(JobError::Cancelled),
+                Err(JobError::Failed(message)) => {
+                    store::finish_item_failed(state, item.record.id, &message)
+                        .await
+                        .ok();
+                    return Err(JobError::Failed(message));
+                }
+                Err(error) => return Err(error),
+            }
+            let Some(downloaded) = find_downloaded_file(&item_dir) else {
+                let message = "yt-dlp downloaded no audio file".to_owned();
                 store::finish_item_failed(state, item.record.id, &message)
                     .await
                     .ok();
                 return Err(JobError::Failed(message));
-            }
-            Err(error) => return Err(error),
-        }
-        let Some(downloaded) = find_downloaded_file(&item_dir) else {
-            let message = "yt-dlp downloaded no audio file".to_owned();
-            store::finish_item_failed(state, item.record.id, &message)
-                .await
-                .ok();
-            return Err(JobError::Failed(message));
+            };
+            downloaded
         };
         let normalized = match normalize_downloaded(&downloaded, &item_dir, cancel).await {
             Ok(path) => path,
@@ -1385,7 +1420,22 @@ async fn append_playlist(
         .begin()
         .await
         .map_err(|error| JobError::Failed(error.to_string()))?;
-    match playlists::append_tracks(&mut tx, job.user_id, playlist_id, track_ids).await {
+    let present = sqlx::query_scalar!(
+        r#"SELECT track_id AS "track_id!: Id" FROM playlist_items WHERE playlist_id = ?"#,
+        playlist_id
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|error| JobError::Failed(error.to_string()))?;
+    let track_ids: Vec<Id> = track_ids
+        .iter()
+        .copied()
+        .filter(|id| !present.contains(id))
+        .collect();
+    if track_ids.is_empty() {
+        return Ok(());
+    }
+    match playlists::append_tracks(&mut tx, job.user_id, playlist_id, &track_ids).await {
         Ok(_) => {
             tx.commit()
                 .await
@@ -1427,11 +1477,14 @@ async fn import_stage(
     let multi_disc = items.iter().any(|item| item.tags.disc_no > 1);
     let music_dir = state.config.music_dir.clone();
     let total = items.len().max(1);
-    let mut imported_ids = Vec::new();
+    let mut playlist_ids = Vec::new();
     let mut processed = 0usize;
     for item in items.iter_mut() {
         check_cancel(cancel)?;
         if item.duplicate_ref.is_some() {
+            if let Some(DuplicateRef::Existing(id)) = item.duplicate_ref {
+                playlist_ids.push(id);
+            }
             processed += 1;
             progress
                 .stage(IngestStage::Import, ratio(processed, total))
@@ -1495,7 +1548,7 @@ async fn import_stage(
         item.track_id = Some(imported);
         item.record.track_id = Some(imported);
         item.record.status = IngestStatus::Done;
-        imported_ids.push(imported);
+        playlist_ids.push(imported);
         processed += 1;
         progress
             .stage(IngestStage::Import, ratio(processed, total))
@@ -1515,7 +1568,7 @@ async fn import_stage(
                 .map_err(JobError::from)?;
         }
     }
-    append_playlist(state, job, &imported_ids).await?;
+    append_playlist(state, job, &playlist_ids).await?;
     let all_duplicate = !items.is_empty()
         && items
             .iter()

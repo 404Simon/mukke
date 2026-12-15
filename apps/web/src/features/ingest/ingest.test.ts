@@ -56,7 +56,7 @@ beforeEach(() => {
     loaded: false,
     loading: false,
     uploads: [],
-    focusSearchNonce: 0,
+    searchRequest: { nonce: 0 },
   });
 });
 

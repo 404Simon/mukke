@@ -189,7 +189,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               href={item.to}
               aria-current={active ? "page" : undefined}
               data-nav-id={item.id}
-              className="flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground pointer-coarse:h-9"
+              className="flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground pointer-coarse:h-9"
               data-active={active ? "" : undefined}
               onClick={(event) => {
                 if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
@@ -443,7 +443,7 @@ function Topbar() {
         data-testid="search-trigger"
         aria-label="Open search"
         onClick={openPalette}
-        className="ml-1 flex h-8 min-w-0 flex-1 max-w-md cursor-pointer items-center gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-foreground pointer-coarse:h-9"
+        className="ml-1 flex h-8 min-w-0 flex-1 max-w-md cursor-pointer items-center gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-muted-foreground shadow-xs hover:bg-accent hover:text-foreground pointer-coarse:h-9"
       >
         <Search className="size-4 shrink-0" />
         <span className="truncate">Search library, playlists and commands</span>
@@ -673,7 +673,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <footer
             data-slot="player-bar"
             style={{ height: "var(--player-height)" }}
-            className="glass hidden shrink-0 items-center border-t border-border md:flex"
+            className="hidden shrink-0 items-center border-t border-border bg-background md:flex"
           >
             {playerBar.length === 0 ? (
               <span className="px-4 text-sm text-muted-foreground">Nothing playing</span>

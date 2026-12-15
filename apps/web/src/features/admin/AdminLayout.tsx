@@ -47,7 +47,7 @@ export function AdminLayout() {
                 data-testid={`admin-tab-${tab.to.split("/").pop() ?? ""}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-9 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+                  "inline-flex h-9 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground",
                   active && "border-primary text-foreground",
                 )}
                 onClick={(event) => {

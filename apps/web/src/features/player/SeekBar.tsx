@@ -215,7 +215,7 @@ export function SeekBar({
           />
           <div
             ref={thumbRef}
-            className="pointer-events-none absolute top-1/2 left-0 size-3 rounded-full bg-foreground opacity-0 shadow-xs transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            className="pointer-events-none absolute top-1/2 left-0 size-3 rounded-full bg-foreground opacity-0 shadow-xs group-hover:opacity-100 group-focus-visible:opacity-100"
             style={{ transform: "translateX(0px) translateY(-50%)" }}
           />
         </div>

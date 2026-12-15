@@ -64,7 +64,7 @@ export function InlineField({
       }}
       onKeyDown={onKeyDown}
       className={cn(
-        "-mx-1 w-[calc(100%+0.5rem)] rounded-[var(--radius-sm)] border border-transparent bg-transparent px-1 outline-none transition-colors placeholder:text-muted-foreground hover:border-border focus:border-ring",
+        "-mx-1 w-[calc(100%+0.5rem)] rounded-[var(--radius-sm)] border border-transparent bg-transparent px-1 outline-none placeholder:text-muted-foreground hover:border-border focus:border-ring",
         className,
       )}
     />

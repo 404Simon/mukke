@@ -17,7 +17,7 @@ export function SelectTrigger({
     <BaseSelect.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-9",
+        "inline-flex h-8 cursor-pointer items-center justify-between gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64 pointer-coarse:h-9",
         className,
       )}
       {...props}

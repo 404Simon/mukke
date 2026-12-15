@@ -4,11 +4,12 @@ import { toast } from "../../ui/toast";
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   errorMessage,
+  isActiveJob,
   mergeJobs,
   perFileLoaded,
   uploadExtension,
 } from "./helpers";
-import type { IngestJob, IngestSource } from "./types";
+import type { IngestJob, IngestKind, IngestSource } from "./types";
 
 export interface UploadEntry {
   id: string;
@@ -26,9 +27,12 @@ interface IngestState {
   loaded: boolean;
   loading: boolean;
   uploads: UploadEntry[];
-  focusSearchNonce: number;
+  searchRequest: { nonce: number; query?: string; kind?: IngestKind };
   setOwner: (ownerId: string | null) => void;
   upsertJob: (job: IngestJob) => void;
+  removeJob: (id: string) => void;
+  dismissJob: (id: string) => Promise<void>;
+  clearFinished: () => Promise<void>;
   loadJobs: (reset?: boolean) => Promise<void>;
   loadMoreJobs: () => Promise<void>;
   createJob: (
@@ -40,7 +44,7 @@ interface IngestState {
   downloadAnyway: (job: IngestJob) => Promise<IngestJob | null>;
   uploadFiles: (files: File[], playlistId?: string | null) => Promise<void>;
   dismissUpload: (id: string) => void;
-  requestSearchFocus: () => void;
+  requestSearch: (query?: string, kind?: IngestKind) => void;
 }
 
 const PAGE_SIZE = 100;
@@ -72,7 +76,7 @@ export const useIngest = create<IngestState>((set, get) => ({
   loaded: false,
   loading: false,
   uploads: [],
-  focusSearchNonce: 0,
+  searchRequest: { nonce: 0 },
   setOwner: (ownerId) => {
     if (get().ownerId === ownerId) return;
     set({
@@ -94,6 +98,27 @@ export const useIngest = create<IngestState>((set, get) => ({
       jobs[index] = job;
       return { jobs };
     });
+  },
+  removeJob: (id) => {
+    set((state) => ({ jobs: state.jobs.filter((job) => job.id !== id) }));
+  },
+  dismissJob: async (id) => {
+    get().removeJob(id);
+    try {
+      await unwrap(api.DELETE("/api/v1/ingest/jobs/{id}", { params: { path: { id } } }));
+    } catch (error) {
+      toast({ title: "Couldn't dismiss job", description: errorMessage(error) });
+      void get().loadJobs(true);
+    }
+  },
+  clearFinished: async () => {
+    set((state) => ({ jobs: state.jobs.filter(isActiveJob) }));
+    try {
+      await unwrap(api.DELETE("/api/v1/ingest/jobs"));
+    } catch (error) {
+      toast({ title: "Couldn't clear finished jobs", description: errorMessage(error) });
+      void get().loadJobs(true);
+    }
   },
   loadJobs: async (reset = true) => {
     const state = get();
@@ -233,8 +258,8 @@ export const useIngest = create<IngestState>((set, get) => ({
   dismissUpload: (id) => {
     set((state) => ({ uploads: state.uploads.filter((entry) => entry.id !== id) }));
   },
-  requestSearchFocus: () => {
-    set((state) => ({ focusSearchNonce: state.focusSearchNonce + 1 }));
+  requestSearch: (query, kind) => {
+    set((state) => ({ searchRequest: { nonce: state.searchRequest.nonce + 1, query, kind } }));
   },
 }));
 

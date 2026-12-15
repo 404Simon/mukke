@@ -1,11 +1,12 @@
 import { useRouter } from "@tanstack/react-router";
-import { Download } from "lucide-react";
+import { Disc3, Download, Music2 } from "lucide-react";
 import { useEffect, useLayoutEffect } from "react";
 import { useSession } from "../../data/session";
 import { on } from "../../data/ws";
 import { registerCommand, registerKeybinding, useRegistry } from "../../shell/registry";
 import { DOWNLOADS_NAV_ID, downloadsNav } from "./nav";
 import { useIngest } from "./store";
+import type { IngestKind } from "./types";
 
 export function IngestHost() {
   const router = useRouter();
@@ -33,9 +34,12 @@ export function IngestHost() {
     const disposeJob = on("job", (frame) => {
       useIngest.getState().upsertJob(frame.job);
     });
-    const openDownloads = () => {
+    const disposeRemoved = on("jobRemoved", (frame) => {
+      useIngest.getState().removeJob(frame.id);
+    });
+    const openDownloads = (query?: string, kind?: IngestKind) => {
       if (window.location.pathname !== "/downloads") router.history.push("/downloads");
-      useIngest.getState().requestSearchFocus();
+      useIngest.getState().requestSearch(query, kind);
     };
     const disposers = [
       registerCommand({
@@ -45,7 +49,23 @@ export function IngestHost() {
         keywords: ["import", "upload", "youtube", "music"],
         icon: Download,
         shortcut: "d",
-        run: openDownloads,
+        run: () => openDownloads(),
+      }),
+      registerCommand({
+        id: "ingest.download-song",
+        title: "Download song",
+        section: "Download",
+        icon: Music2,
+        withQuery: true,
+        run: (query) => openDownloads(query, "song"),
+      }),
+      registerCommand({
+        id: "ingest.download-album",
+        title: "Download album",
+        section: "Download",
+        icon: Disc3,
+        withQuery: true,
+        run: (query) => openDownloads(query, "album"),
       }),
       registerKeybinding({
         id: "ingest.go-downloads",
@@ -60,6 +80,7 @@ export function IngestHost() {
     }
     return () => {
       disposeJob();
+      disposeRemoved();
       for (const dispose of disposers) dispose();
     };
   }, [allowed, router, userId]);

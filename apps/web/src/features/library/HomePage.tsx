@@ -42,7 +42,7 @@ function RecentTrackCard({
     <div
       data-testid="recent-track-card"
       data-track-id={trackId}
-      className="group relative flex w-36 shrink-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 transition-colors hover:bg-accent/40 focus-within:bg-accent/40 sm:w-40"
+      className="group relative flex w-36 shrink-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 focus-within:bg-accent/40 sm:w-40"
     >
       <div className="relative">
         <Link
@@ -61,7 +61,7 @@ function RecentTrackCard({
         <Button
           size="icon"
           aria-label={`Play ${title}`}
-          className="absolute right-2 bottom-2 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
           onClick={() => playTrackIds(ids, index, "Recently played")}
         >
           <Play className="size-4" />

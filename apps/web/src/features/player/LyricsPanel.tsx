@@ -179,7 +179,7 @@ export function LyricsPanel({ className }: { className?: string }) {
                 onClick={() => {
                   if (line.timeMs !== undefined && line.timeMs !== null) player.seek(line.timeMs);
                 }}
-                className="block w-full max-w-md cursor-pointer rounded-[var(--radius-sm)] px-2 py-1.5 text-center text-sm leading-relaxed text-muted-foreground transition-colors hover:text-foreground data-[active]:font-semibold data-[active]:text-foreground"
+                className="block w-full max-w-md cursor-pointer rounded-[var(--radius-sm)] px-2 py-1.5 text-center text-sm leading-relaxed text-muted-foreground hover:text-foreground data-[active]:font-semibold data-[active]:text-foreground"
               >
                 {line.text}
               </button>

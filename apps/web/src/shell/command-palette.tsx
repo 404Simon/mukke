@@ -134,6 +134,7 @@ export default function CommandPalette() {
     }
 
     const matchedCommands = commands.filter((command) =>
+      command.withQuery !== true &&
       includesTokens(
         [command.title, command.section ?? "", ...(command.keywords ?? [])].join(" "),
         tokens,
@@ -156,6 +157,26 @@ export default function CommandPalette() {
           },
         });
       }
+    }
+    const trimmed = query.trim();
+    const queryCommands =
+      trimmed.length === 0 ? [] : commands.filter((command) => command.withQuery === true);
+    for (const command of queryCommands) {
+      const label = command.section ?? "Actions";
+      if (!result.some((row) => row.type === "header" && row.label === label)) {
+        result.push({ type: "header", key: `header-query-${label}`, label });
+      }
+      const Icon = command.icon ?? CommandIcon;
+      result.push({
+        type: "item",
+        key: `query:${command.id}`,
+        title: `${command.title} “${trimmed}”`,
+        icon: <Icon className="size-4" />,
+        run: () => {
+          closePalette();
+          void command.run(trimmed);
+        },
+      });
     }
     return result;
   }, [query, commands, storeVersion, closePalette, router]);
@@ -281,7 +302,7 @@ export default function CommandPalette() {
                       <span className="shrink-0 text-muted-foreground">{row.icon}</span>
                       <span className="min-w-0 flex-1 truncate">{row.title}</span>
                       {row.subtitle !== undefined && row.subtitle.length > 0 && (
-                        <span className="hidden min-w-0 shrink truncate text-xs text-muted-foreground sm:block">
+                        <span className="hidden min-w-0 max-w-1/2 shrink truncate text-xs text-muted-foreground sm:block">
                           {row.subtitle}
                         </span>
                       )}

@@ -10,7 +10,9 @@ export interface Command {
   keywords?: string[];
   shortcut?: string;
   icon?: ComponentType<{ className?: string }>;
-  run: () => void | Promise<void>;
+  // Shown for any non-empty palette query, which run receives.
+  withQuery?: boolean;
+  run: (query?: string) => void | Promise<void>;
 }
 
 export interface KeyBinding {

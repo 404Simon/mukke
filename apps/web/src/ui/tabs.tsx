@@ -22,7 +22,7 @@ export function TabsTab({ className, ...props }: ComponentPropsWithoutRef<typeof
     <BaseTabs.Tab
       data-slot="tabs-tab"
       className={cn(
-        "inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] hover:text-foreground data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-xs pointer-coarse:h-9 disabled:pointer-events-none disabled:opacity-64",
+        "inline-flex h-7 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] px-3 text-sm font-medium whitespace-nowrap hover:text-foreground data-[active]:bg-background data-[active]:text-foreground data-[active]:shadow-xs pointer-coarse:h-9 disabled:pointer-events-none disabled:opacity-64",
         className,
       )}
       {...props}

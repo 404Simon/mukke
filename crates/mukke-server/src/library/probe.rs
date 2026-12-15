@@ -286,7 +286,10 @@ pub fn probe(path: &Path) -> anyhow::Result<Probed> {
             .unwrap_or("Unknown")
             .to_owned()
     });
-    let artists = list_texts(primary, &[ItemKey::TrackArtist, ItemKey::TrackArtists]);
+    let mut artists = list_texts(primary, &[ItemKey::TrackArtists]);
+    if artists.is_empty() {
+        artists = list_texts(primary, &[ItemKey::TrackArtist]);
+    }
     let album_artist = first_text(primary, ItemKey::AlbumArtist).or_else(|| {
         list_texts(primary, &[ItemKey::AlbumArtists])
             .into_iter()

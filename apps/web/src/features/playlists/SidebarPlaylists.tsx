@@ -18,7 +18,7 @@ function navigateTo(router: ReturnType<typeof useRouter>, to: string) {
 
 function sidebarLinkClass(active: boolean): string {
   return cn(
-    "flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
+    "flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
     active && "bg-accent text-accent-foreground",
   );
 }
@@ -69,7 +69,7 @@ function SidebarPlaylistItem({ playlist }: { playlist: Playlist }) {
         navigateTo(router, `/playlists/${playlist.id}`);
       }}
       className={cn(
-        "flex h-8 items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
+        "flex h-8 items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
         active && "bg-accent text-accent-foreground",
         over && "bg-accent ring-2 ring-primary/60",
       )}

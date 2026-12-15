@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM ingest_jobs\n           WHERE (? IS NULL OR user_id = ?) AND status NOT IN (?, ?)\n           RETURNING id AS \"id!: Id\", user_id AS \"user_id!: Id\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "user_id!: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "5fc80b38d3e5f8c305ac0a2d659acae2731f178e96248f13303917b4e0eda69e"
+}

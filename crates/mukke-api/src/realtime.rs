@@ -188,6 +188,10 @@ pub enum ServerMessage {
         job: IngestJob,
     },
     #[serde(rename_all = "camelCase")]
+    JobRemoved {
+        id: Id,
+    },
+    #[serde(rename_all = "camelCase")]
     Scan {
         status: ScanStatus,
     },

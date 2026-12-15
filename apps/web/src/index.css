@@ -92,7 +92,6 @@
     font-size: 1rem;
     overflow: hidden;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
 
   @media (width >= 40rem) {

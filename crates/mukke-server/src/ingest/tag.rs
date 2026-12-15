@@ -4,7 +4,7 @@ use anyhow::anyhow;
 use lofty::config::WriteOptions;
 use lofty::file::TaggedFileExt;
 use lofty::picture::{MimeType, Picture, PictureType};
-use lofty::tag::{ItemKey, Tag, TagExt};
+use lofty::tag::{ItemKey, ItemValue, Tag, TagExt, TagItem};
 
 #[derive(Clone, Debug, Default)]
 pub struct TrackTags {
@@ -119,6 +119,13 @@ pub fn write_tags(
         Some(tags.artists.join(", "))
     };
     set_text(&mut tag, ItemKey::TrackArtist, artist.as_deref());
+    tag.remove_key(ItemKey::TrackArtists);
+    for name in &tags.artists {
+        tag.push(TagItem::new(
+            ItemKey::TrackArtists,
+            ItemValue::Text(name.clone()),
+        ));
+    }
     let album_artist = tags
         .album_artist
         .as_deref()

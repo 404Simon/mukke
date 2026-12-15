@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Disc3, Download, Play, RotateCcw } from "lucide-react";
+import { Disc3, Download, Play, RotateCcw, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { player } from "../../audio";
 import { useTrack } from "../../data/store";
@@ -110,6 +110,7 @@ function DoneActions({ job }: { job: IngestJob }) {
 function JobCard({ job }: { job: IngestJob }) {
   const retryJob = useIngest((state) => state.retryJob);
   const downloadAnyway = useIngest((state) => state.downloadAnyway);
+  const dismissJob = useIngest((state) => state.dismissJob);
   const [busy, setBusy] = useState(false);
   const active = job.status === "queued" || job.status === "running";
   const progress = clampProgress(job.progress);
@@ -211,6 +212,18 @@ function JobCard({ job }: { job: IngestJob }) {
             </Button>
           )}
           {job.status === "done" && <DoneActions job={job} />}
+          {!active && (
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={`Dismiss ${job.title}`}
+              title="Dismiss"
+              className="size-7 text-muted-foreground"
+              onClick={() => void dismissJob(job.id)}
+            >
+              <X className="size-4" />
+            </Button>
+          )}
         </div>
       </div>
     </div>
@@ -228,11 +241,19 @@ export function JobsPanel() {
   const nextCursor = useIngest((state) => state.nextCursor);
   const loadJobs = useIngest((state) => state.loadJobs);
   const loadMoreJobs = useIngest((state) => state.loadMoreJobs);
+  const clearFinished = useIngest((state) => state.clearFinished);
   const parentRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!loaded && !loading) void loadJobs(true);
   }, [loaded, loading, loadJobs]);
+
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (!loaded) return;
+    const frame = requestAnimationFrame(() => setSettled(true));
+    return () => cancelAnimationFrame(frame);
+  }, [loaded]);
 
   const rows = useMemo<JobRow[]>(() => {
     const { active, finished } = splitJobs(jobs);
@@ -302,12 +323,25 @@ export function JobsPanel() {
                 key={row.key}
                 data-index={virtualRow.index}
                 ref={virtualizer.measureElement}
-                className="absolute top-0 left-0 w-full px-4 sm:px-6"
+                className={cn(
+                  "absolute top-0 left-0 w-full px-4 sm:px-6",
+                  settled && "transition-transform duration-300 ease-out",
+                )}
                 style={{ transform: `translateY(${virtualRow.start}px)` }}
               >
                 {row.type === "header" ? (
-                  <div className="flex h-8 items-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  <div className="flex h-8 items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {row.label}
+                    {row.key === "header-finished" && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 normal-case tracking-normal"
+                        onClick={() => void clearFinished()}
+                      >
+                        Clear finished
+                      </Button>
+                    )}
                   </div>
                 ) : (
                   <div className="pb-2">

@@ -212,6 +212,12 @@ struct YtMusicAlbumTrackPayload {
     track_number: Option<i64>,
 }
 
+#[derive(Clone, Debug)]
+pub struct YtMusicSong {
+    pub artists: Vec<String>,
+    pub thumbnail_url: Option<String>,
+}
+
 pub trait YtMusic: Send + Sync {
     fn search_songs<'a>(
         &'a self,
@@ -226,6 +232,19 @@ pub trait YtMusic: Send + Sync {
         browse_id: &'a str,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<YtMusicAlbum>>;
+    fn song<'a>(
+        &'a self,
+        video_id: &'a str,
+        cancel: &'a Cancel,
+    ) -> BoxFuture<'a, anyhow::Result<YtMusicSong>>;
+}
+
+#[derive(Deserialize)]
+struct YtMusicSongPayload {
+    #[serde(default)]
+    artists: Vec<String>,
+    #[serde(rename = "thumbnailUrl")]
+    thumbnail_url: Option<String>,
 }
 
 pub trait YtDlp: Send + Sync {
@@ -414,6 +433,27 @@ impl YtMusic for CliYtMusic {
             })
         })
     }
+
+    fn song<'a>(
+        &'a self,
+        video_id: &'a str,
+        cancel: &'a Cancel,
+    ) -> BoxFuture<'a, anyhow::Result<YtMusicSong>> {
+        Box::pin(async move {
+            let output = run_cli(
+                &self.program,
+                &[OsString::from("song"), OsString::from(video_id)],
+                cancel,
+            )
+            .await?;
+            let payload: YtMusicSongPayload = serde_json::from_str(output.stdout.trim())
+                .context("parse ytm-search song output")?;
+            Ok(YtMusicSong {
+                artists: payload.artists,
+                thumbnail_url: payload.thumbnail_url,
+            })
+        })
+    }
 }
 
 struct CliYtDlp {
@@ -467,6 +507,7 @@ impl YtDlp for CliYtDlp {
                 OsString::from("bestaudio"),
                 OsString::from("--no-playlist"),
                 OsString::from("--no-progress"),
+                OsString::from("--continue"),
                 OsString::from("-o"),
                 OsString::from(template),
                 OsString::from(url),

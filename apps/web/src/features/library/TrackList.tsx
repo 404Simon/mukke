@@ -203,7 +203,7 @@ const TrackRow = memo(function TrackRow({
         onDoubleClick={onRowDoubleClick}
         onFocus={() => onFocusRow(trackIndex)}
         className={cn(
-          "grid h-12 w-full cursor-default items-center gap-2 border-b border-border/60 px-3 text-sm outline-none transition-colors hover:bg-accent/40 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4",
+          "grid h-12 w-full cursor-default items-center gap-2 border-b border-border/60 px-3 text-sm outline-none hover:bg-accent/40 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4",
         )}
         style={{ gridTemplateColumns: gridColumns }}
       >

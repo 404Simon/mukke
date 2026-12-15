@@ -141,8 +141,13 @@ export default function PlayerBar() {
         {trackId !== null && <TrackLikeButton trackId={trackId} title={title} />}
       </div>
 
-      <div className="flex min-w-0 flex-col items-center justify-center gap-0.5">
-        <div className="flex items-center gap-1">
+      <div className="flex min-w-0 flex-col items-center justify-center">
+        <SeekBar
+          className="w-full max-w-2xl"
+          fallbackDurationMs={track?.durationMs ?? 0}
+          disabled={trackId === null}
+        />
+        <div className="-mt-3 flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
@@ -177,7 +182,6 @@ export default function PlayerBar() {
             <SkipForward className="size-4" />
           </Button>
         </div>
-        <SeekBar fallbackDurationMs={track?.durationMs ?? 0} disabled={trackId === null} />
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-0.5">
