@@ -17,6 +17,8 @@ dev:
     export MUKKE_MUSIC_DIR=dev-data/music
     export MUKKE_COOKIE_SECURE=false
     export MUKKE_YTDLP_AUTO_UPDATE=false
+    uv sync --project tools/ytm-search --frozen
+    export PATH="$PWD/tools/ytm-search/.venv/bin:$PWD/tools/ytm-search:$PATH"
     pnpm -C apps/web install --frozen-lockfile
     cargo run -q -p mukke-server -- dev-seed
     cargo run -q -p mukke-server -- serve &
