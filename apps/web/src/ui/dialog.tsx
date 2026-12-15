@@ -1,31 +1,98 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import type { ComponentPropsWithoutRef } from "react";
+import { useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { useSwipeDismiss } from "./swipe-dismiss";
+import {
+  OverlayCloseContext,
+  overlayCloseDetails,
+  useBackDismiss,
+  useOverlayClose,
+} from "./use-back-dismiss";
 import { cn } from "./utils";
 
-export const Dialog = BaseDialog.Root;
 export const DialogTrigger = BaseDialog.Trigger;
 export const DialogClose = BaseDialog.Close;
+
+type OpenChangeDetails = ReturnType<typeof overlayCloseDetails>;
+
+export function Dialog(props: ComponentPropsWithoutRef<typeof BaseDialog.Root>) {
+  const { open, defaultOpen, onOpenChange } = props;
+  const [internalOpen, setInternalOpen] = useState(defaultOpen ?? false);
+  const handleOpenChange = (next: boolean, details: OpenChangeDetails): void => {
+    setInternalOpen(next);
+    onOpenChange?.(next, details);
+  };
+  const close = (): void => {
+    setInternalOpen(false);
+    onOpenChange?.(false, overlayCloseDetails());
+  };
+  useBackDismiss(open ?? internalOpen, close);
+  return (
+    <OverlayCloseContext.Provider value={close}>
+      <BaseDialog.Root
+        {...props}
+        open={open ?? internalOpen}
+        onOpenChange={handleOpenChange}
+      />
+    </OverlayCloseContext.Provider>
+  );
+}
 
 export function DialogContent({
   className,
   children,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
   ...props
 }: ComponentPropsWithoutRef<typeof BaseDialog.Popup>) {
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const close = useOverlayClose();
+  const swipe = useSwipeDismiss({
+    axis: "y",
+    direction: 1,
+    targetRef: popupRef,
+    onClose: close,
+    accept: (event) =>
+      popupRef.current !== null &&
+      event.clientY - popupRef.current.getBoundingClientRect().top <= 48,
+  });
   return (
     <BaseDialog.Portal>
       <BaseDialog.Backdrop
         data-slot="dialog-backdrop"
         className="fixed inset-0 z-50 bg-black/50"
       />
-      <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
         <BaseDialog.Popup
+          ref={popupRef}
           data-slot="dialog-content"
           className={cn(
-            "glass relative max-h-[85vh] w-full max-w-lg overflow-auto rounded-[var(--radius-lg)] border border-border bg-card p-5 text-card-foreground shadow-lg outline-none",
+            "relative max-h-[90dvh] w-full max-w-none overflow-auto rounded-t-[var(--radius-xl)] rounded-b-none border border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-card-foreground shadow-lg outline-none sm:max-h-[85dvh] sm:max-w-lg sm:rounded-[var(--radius-lg)] sm:pb-5",
             className,
           )}
           {...props}
+          onPointerDown={(event) => {
+            onPointerDown?.(event);
+            swipe.onPointerDown(event);
+          }}
+          onPointerMove={(event) => {
+            onPointerMove?.(event);
+            swipe.onPointerMove(event);
+          }}
+          onPointerUp={(event) => {
+            onPointerUp?.(event);
+            swipe.onPointerUp(event);
+          }}
+          onPointerCancel={(event) => {
+            onPointerCancel?.(event);
+            swipe.onPointerCancel(event);
+          }}
         >
+          <div
+            data-slot="dialog-handle"
+            className="mx-auto mb-4 h-1 w-9 touch-none rounded-full bg-muted-foreground/30 sm:hidden"
+          />
           {children}
         </BaseDialog.Popup>
       </BaseDialog.Viewport>
