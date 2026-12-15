@@ -766,19 +766,7 @@ async fn downloaded_track_is_added_to_playlist() {
     let app = IngestApp::spawn(fake.clients()).await;
     let (_user, token) = app.create_user(UserRole::User).await;
     let client = app.client(&token);
-    let response = client
-        .post(app.url("/api/v1/playlists"))
-        .json(&json!({"name": "Downloads"}))
-        .send()
-        .await
-        .expect("create playlist");
-    assert_eq!(response.status(), StatusCode::OK);
-    let playlist: Value = response.json().await.expect("playlist json");
-    let playlist_id: Id = playlist["id"]
-        .as_str()
-        .expect("playlist id")
-        .parse()
-        .expect("parse playlist id");
+    let playlist_id = create_playlist(&client, &app).await;
     let job = create_job(
         &client,
         &app,
@@ -805,6 +793,141 @@ async fn downloaded_track_is_added_to_playlist() {
             && matches!(&change.data, Some(ChangeData::PlaylistItem(item)) if item.track_id == track_id && item.playlist_id == playlist_id)
     });
     assert!(found, "playlist item change missing");
+}
+
+async fn create_playlist(client: &reqwest::Client, app: &IngestApp) -> Id {
+    let response = client
+        .post(app.url("/api/v1/playlists"))
+        .json(&json!({"name": "Downloads"}))
+        .send()
+        .await
+        .expect("create playlist");
+    assert_eq!(response.status(), StatusCode::OK);
+    let playlist: Value = response.json().await.expect("playlist json");
+    playlist["id"]
+        .as_str()
+        .expect("playlist id")
+        .parse()
+        .expect("parse playlist id")
+}
+
+fn fake_song() -> IngestSource {
+    IngestSource::Ytmusic {
+        kind: IngestKind::Song,
+        source_id: "fake-song".to_owned(),
+    }
+}
+
+#[tokio::test]
+async fn duplicate_song_is_added_to_target_playlist_once() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let first = create_job(&client, &app, fake_song(), None, None).await;
+    let first = wait_job(&client, &app, first.id, 60).await;
+    assert_eq!(first.status, IngestStatus::Done, "{:?}", first.error);
+    let track_id = first.items[0].track_id.expect("track id");
+    let playlist_id = create_playlist(&client, &app).await;
+    for _ in 0..2 {
+        let job = create_job(&client, &app, fake_song(), Some(playlist_id), None).await;
+        let job = wait_job(&client, &app, job.id, 60).await;
+        assert_eq!(job.status, IngestStatus::Duplicate, "{:?}", job.error);
+    }
+    let items: Vec<Id> =
+        sqlx::query_scalar("SELECT track_id FROM playlist_items WHERE playlist_id = ?")
+            .bind(playlist_id)
+            .fetch_all(&app.state.db.reader)
+            .await
+            .expect("playlist items");
+    assert_eq!(items, vec![track_id]);
+}
+
+#[tokio::test]
+async fn song_artists_come_from_youtube_music() {
+    let fake = FakeEnv::start().await;
+    fake.write_script(
+        "ytm-search",
+        r#"#!/usr/bin/env bash
+echo '{"title":"Morning","artists":["The Testers","Guest"]}'
+"#,
+    );
+    let mb_server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"recordings": []})))
+        .mount(&mb_server)
+        .await;
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = mb_server.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(&client, &app, fake_song(), None, None).await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let names: Vec<String> = sqlx::query_scalar(
+        "SELECT a.name FROM track_artists ta JOIN artists a ON a.id = ta.artist_id
+         WHERE ta.track_id = ? ORDER BY ta.position",
+    )
+    .bind(job.items[0].track_id.expect("track id"))
+    .fetch_all(&app.state.db.reader)
+    .await
+    .expect("artists");
+    assert_eq!(names, vec!["The Testers".to_owned(), "Guest".to_owned()]);
+}
+
+#[tokio::test]
+async fn finished_jobs_can_be_dismissed() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (owner, token) = app.create_user(UserRole::User).await;
+    let (_other, other_token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let other = app.client(&other_token);
+    let mut events = app.state.bus.subscribe();
+
+    let job = create_job(&client, &app, fake_song(), None, None).await;
+    wait_job(&client, &app, job.id, 60).await;
+    let response = client
+        .delete(app.url(&format!("/api/v1/ingest/jobs/{}", job.id)))
+        .send()
+        .await
+        .expect("dismiss");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = client
+        .get(app.url(&format!("/api/v1/ingest/jobs/{}", job.id)))
+        .send()
+        .await
+        .expect("get dismissed");
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let removed = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(Event::JobRemoved { user_id, id }) = events.recv().await {
+                return (user_id, id);
+            }
+        }
+    })
+    .await
+    .expect("removed event");
+    assert_eq!(removed, (owner, job.id));
+
+    let mine = create_job(&client, &app, fake_song(), None, None).await;
+    wait_job(&client, &app, mine.id, 60).await;
+    let theirs = create_job(&other, &app, fake_song(), None, None).await;
+    wait_job(&other, &app, theirs.id, 60).await;
+    let response = client
+        .delete(app.url("/api/v1/ingest/jobs"))
+        .send()
+        .await
+        .expect("clear finished");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let response = client
+        .get(app.url(&format!("/api/v1/ingest/jobs/{}", mine.id)))
+        .send()
+        .await
+        .expect("get cleared");
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    get_job(&other, &app, theirs.id).await;
 }
 
 #[tokio::test]

@@ -735,6 +735,14 @@ impl UserActor {
         }
     }
 
+    fn push_job(&mut self, user_id: Id, message: ServerMessage) {
+        if matches!(self.owner, Owner::User(owner) if owner == user_id) {
+            self.actions.push_back(Action::All(message));
+        } else {
+            self.actions.push_back(Action::Admins(message));
+        }
+    }
+
     fn handle_bus(&mut self, event: Event) {
         match event {
             Event::Changed { seq, user_id } => {
@@ -747,13 +755,9 @@ impl UserActor {
                         .push_back(Action::All(ServerMessage::Changed { seq }));
                 }
             }
-            Event::Job { user_id, job } => {
-                let message = ServerMessage::Job { job };
-                if matches!(self.owner, Owner::User(owner) if owner == user_id) {
-                    self.actions.push_back(Action::All(message));
-                } else {
-                    self.actions.push_back(Action::Admins(message));
-                }
+            Event::Job { user_id, job } => self.push_job(user_id, ServerMessage::Job { job }),
+            Event::JobRemoved { user_id, id } => {
+                self.push_job(user_id, ServerMessage::JobRemoved { id });
             }
             Event::Scan { status } => {
                 if self.session.is_some() {

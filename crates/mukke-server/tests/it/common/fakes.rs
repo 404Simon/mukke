@@ -182,6 +182,10 @@ fi
             "ytm-search",
             r#"#!/usr/bin/env bash
 set -euo pipefail
+if [ "$1" = "song" ]; then
+  echo '{"title":"Morning","artists":["The Testers"]}'
+  exit 0
+fi
 echo '[{"kind":"song","sourceId":"fake-song","title":"Morning","artists":["The Testers"],"album":"First Light","year":2024,"durationMs":2000}]'
 "#,
         ),

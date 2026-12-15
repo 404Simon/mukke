@@ -383,8 +383,25 @@ async fn resolve(
                 let dump = map_result(runtime.clients.ytdlp.dump(&url, cancel).await, cancel)?;
                 let value: Value = serde_json::from_str(dump.trim())
                     .map_err(|error| JobError::Failed(format!("parse yt-dlp json: {error}")))?;
-                let (title, source_url, tags, thumbnail) =
+                let (title, source_url, mut tags, thumbnail) =
                     entry_to_item(&value, &url, None, 0, false);
+                // yt-dlp lists songwriters as artists; YouTube Music has the performers.
+                match runtime
+                    .clients
+                    .ytmusic
+                    .song_artists(source_id, cancel)
+                    .await
+                {
+                    Ok(artists) if !artists.is_empty() => {
+                        tags.album_artist = artists.first().cloned();
+                        tags.artists = artists;
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        check_cancel(cancel)?;
+                        tracing::warn!(%error, "ytmusic song lookup failed");
+                    }
+                }
                 let records = store::replace_job_items(state, job.id, std::slice::from_ref(&title))
                     .await
                     .map_err(JobError::from)?;
@@ -1385,7 +1402,22 @@ async fn append_playlist(
         .begin()
         .await
         .map_err(|error| JobError::Failed(error.to_string()))?;
-    match playlists::append_tracks(&mut tx, job.user_id, playlist_id, track_ids).await {
+    let present = sqlx::query_scalar!(
+        r#"SELECT track_id AS "track_id!: Id" FROM playlist_items WHERE playlist_id = ?"#,
+        playlist_id
+    )
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|error| JobError::Failed(error.to_string()))?;
+    let track_ids: Vec<Id> = track_ids
+        .iter()
+        .copied()
+        .filter(|id| !present.contains(id))
+        .collect();
+    if track_ids.is_empty() {
+        return Ok(());
+    }
+    match playlists::append_tracks(&mut tx, job.user_id, playlist_id, &track_ids).await {
         Ok(_) => {
             tx.commit()
                 .await
@@ -1427,11 +1459,14 @@ async fn import_stage(
     let multi_disc = items.iter().any(|item| item.tags.disc_no > 1);
     let music_dir = state.config.music_dir.clone();
     let total = items.len().max(1);
-    let mut imported_ids = Vec::new();
+    let mut playlist_ids = Vec::new();
     let mut processed = 0usize;
     for item in items.iter_mut() {
         check_cancel(cancel)?;
         if item.duplicate_ref.is_some() {
+            if let Some(DuplicateRef::Existing(id)) = item.duplicate_ref {
+                playlist_ids.push(id);
+            }
             processed += 1;
             progress
                 .stage(IngestStage::Import, ratio(processed, total))
@@ -1495,7 +1530,7 @@ async fn import_stage(
         item.track_id = Some(imported);
         item.record.track_id = Some(imported);
         item.record.status = IngestStatus::Done;
-        imported_ids.push(imported);
+        playlist_ids.push(imported);
         processed += 1;
         progress
             .stage(IngestStage::Import, ratio(processed, total))
@@ -1515,7 +1550,7 @@ async fn import_stage(
                 .map_err(JobError::from)?;
         }
     }
-    append_playlist(state, job, &imported_ids).await?;
+    append_playlist(state, job, &playlist_ids).await?;
     let all_duplicate = !items.is_empty()
         && items
             .iter()

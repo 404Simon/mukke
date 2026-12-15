@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT track_id AS \"track_id!: Id\" FROM playlist_items WHERE playlist_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "track_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f14161f22a3da1e6e04d5c2238f68589187496cb61674f0c930daa9cf66a936b"
+}

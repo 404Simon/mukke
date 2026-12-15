@@ -153,10 +153,18 @@ def album_details(browse_id: str) -> dict[str, Any]:
     }
 
 
+def song_details(video_id: str) -> dict[str, Any]:
+    tracks = YTMusic().get_watch_playlist(video_id, limit=1).get("tracks", [])
+    track = next((t for t in tracks if t.get("videoId") == video_id), None)
+    if track is None:
+        raise SystemExit(f"song not found: {video_id}")
+    return {"title": str(track.get("title") or ""), "artists": artist_names(track)}
+
+
 def main() -> None:
     args = sys.argv[1:]
     if len(args) < 2:
-        raise SystemExit("usage: ytm-search songs|albums <query> | album <browseId>")
+        raise SystemExit("usage: ytm-search songs|albums <query> | album <browseId> | song <videoId>")
     command, value = args[0], args[1]
     if command == "songs":
         print(json.dumps(search_songs(value)))
@@ -164,6 +172,8 @@ def main() -> None:
         print(json.dumps(search_albums(value)))
     elif command == "album":
         print(json.dumps(album_details(value)))
+    elif command == "song":
+        print(json.dumps(song_details(value)))
     else:
         raise SystemExit(f"unknown command: {command}")
 

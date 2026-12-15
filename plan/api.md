@@ -126,7 +126,8 @@ Playlists and items belong to the caller. Another user's playlist returns 404.
 | `GET /ingest/jobs?status=&limit=&cursor=` | U | none | page of `IngestJob` |
 | `GET /ingest/jobs/{id}` | U | none | `IngestJob` |
 | `POST /ingest/jobs/{id}/retry` | U | `{ force? }` | `IngestJob` |
-| `DELETE /ingest/jobs/{id}` | U | none | 204. Cancels a queued or running job. |
+| `DELETE /ingest/jobs/{id}` | U | none | 204. Cancels a queued or running job. Deletes a finished job. |
+| `DELETE /ingest/jobs` | U | none | 204. Deletes every finished job the caller can see: their own, or all for an admin. |
 
 ```ts
 IngestSearchResult { kind: "song" | "album", sourceId, title, artists: string[], album?, year?,
@@ -137,6 +138,8 @@ IngestSource = { type: "ytmusic", kind: "song" | "album", sourceId }
 IngestJob { id, source, title, status, stage?, progress, error?, playlistId?,
             items: [{ id, title, status, trackId?, duplicateOf?, error? }], createdAt, updatedAt }
 ```
+
+A song job takes its artists from YouTube Music, because yt-dlp lists songwriters as artists. A job with a target playlist also adds tracks it skipped as duplicates of library tracks, unless the playlist already has them.
 
 `status` is one of `queued`, `running`, `done`, `failed`, `duplicate`, `cancelled`. `stage` is one of `resolve`, `download`, `match`, `tag`, `lyrics`, `replaygain`, `dedup`, `import`. A user sees only their own jobs. An admin sees all jobs.
 
@@ -177,6 +180,7 @@ Server to client:
 { t: "conflict", session }                 // a queue op had a stale baseVersion
 { t: "changed", seq }                      // call /sync
 { t: "job", job: IngestJob }               // own jobs
+{ t: "jobRemoved", id }                    // own jobs, after a delete
 { t: "scan", status: ScanStatus }          // admins only
 { t: "logout" }                            // the device was revoked
 ```
