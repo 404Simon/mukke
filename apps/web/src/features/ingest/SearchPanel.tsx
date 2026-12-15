@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { Check, Download, Link2, Music2, Search } from "lucide-react";
+import { Check, Download, Link2, Music2, Search, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import { useTrack } from "../../data/store";
@@ -298,10 +298,23 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
               placeholder={
                 kind === "song" ? "Search songs on YouTube Music" : "Search albums on YouTube Music"
               }
-              className="pl-8"
+              className="pr-8 pl-8"
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
             />
+            {query.length > 0 && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+                onClick={() => {
+                  setQuery("");
+                  document.getElementById("ingest-search-input")?.focus();
+                }}
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
         </form>
       ) : (
