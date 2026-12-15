@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, AudioLines, ChevronDown, ListMusic, MicVocal } from "lucide-react";
-import { useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import { useAlbum, useTrack } from "../../data/store";
 import { useRegistry } from "../../shell/registry";
 import { useMediaQuery } from "../../shell/media";
@@ -45,7 +45,7 @@ export function NowPlayingPage() {
   const topbarRight = useRegistry((state) => state.topbarRight);
   const showVolume = useMediaQuery("(hover: hover) and (pointer: fine)");
   const [tab, setTab] = useState<NowPlayingTab>(initialTab);
-  const [tone, setTone] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const ActivePanel = tabs.find((candidate) => candidate.name === tab)?.component ?? LyricsTab;
 
   const selectTab = (next: NowPlayingTab) => {
@@ -66,14 +66,13 @@ export function NowPlayingPage() {
 
   return (
     <div
+      ref={rootRef}
       data-testid="now-playing"
       className="relative flex h-full min-h-0 flex-col overflow-hidden"
       style={{
         backgroundColor: "var(--background)",
         backgroundImage:
-          tone === null
-            ? undefined
-            : `radial-gradient(85% 85% at 28% 12%, color-mix(in srgb, ${tone} 40%, transparent), transparent 72%)`,
+          "radial-gradient(85% 85% at 28% 12%, color-mix(in srgb, var(--np-tone, transparent) 40%, transparent), transparent 72%)",
       }}
     >
       <div className="flex shrink-0 items-center gap-2 px-3 py-2 sm:px-5 [@media(vertical-viewport-segments:2)]:hidden">
@@ -139,7 +138,12 @@ export function NowPlayingPage() {
               className="aspect-square w-full max-w-[min(38dvh,420px)] rounded-[var(--radius-xl)] shadow-2xl"
               sizes="(max-width: 768px) 80vw, 420px"
               eager
-              tone={setTone}
+              tone={(color) => {
+                const element = rootRef.current;
+                if (element === null) return;
+                if (color === null) element.style.removeProperty("--np-tone");
+                else element.style.setProperty("--np-tone", color);
+              }}
               transitionName="player-cover"
             />
             <div className="w-full max-w-[min(38dvh,420px)] text-center">
