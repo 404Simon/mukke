@@ -1,3 +1,4 @@
+import { store } from "../data/store";
 import { HttpAudioApi, type AudioApi } from "./api";
 import { prepareEternal } from "./eternal/analysis";
 import { createPlanner, type EternalPlanner } from "./eternal/planner";
@@ -74,6 +75,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(value, max));
 }
 
+function boundMap<K, V>(map: Map<K, V>, limit = 500): void {
+  while (map.size > limit) {
+    const oldest = map.keys().next().value as K | undefined;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -129,7 +138,6 @@ export class Engine implements PlayerController {
   private eternalToken = 0;
   private eternalAbort: AbortController | undefined;
   private decodeAbort: AbortController | undefined;
-  private albumModeToken = 0;
   private albumMode: boolean | undefined;
   private plannedNextIndex: number | null | undefined;
   private prefetchingItemId: Id | undefined;
@@ -137,6 +145,7 @@ export class Engine implements PlayerController {
   private retryCounts = new Map<Id, number>();
   private shuffleHistory: number[] = [];
   private tracks = new Map<Id, Promise<Track>>();
+  private trackCache = new Map<Id, Track>();
   private albumDetails = new Map<Id, Promise<AlbumDetail | null>>();
   private buffers = new Map<Id, AudioBuffer>();
   private decoding = new Map<Id, Promise<AudioBuffer>>();
@@ -770,20 +779,36 @@ export class Engine implements PlayerController {
 
   private async resolveTrack(id: Id): Promise<Track> {
     const existing = this.tracks.get(id);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      this.tracks.delete(id);
+      this.tracks.set(id, existing);
+      return existing;
+    }
     const pending = this.api.fetchTrack(id);
     this.tracks.set(id, pending);
-    void pending.catch(() => {
-      if (this.tracks.get(id) === pending) this.tracks.delete(id);
-    });
+    boundMap(this.tracks);
+    void pending.then(
+      (track) => {
+        this.trackCache.set(id, track);
+        boundMap(this.trackCache);
+      },
+      () => {
+        if (this.tracks.get(id) === pending) this.tracks.delete(id);
+      },
+    );
     return pending;
   }
 
   private resolveAlbum(id: Id): Promise<AlbumDetail | null> {
     const existing = this.albumDetails.get(id);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      this.albumDetails.delete(id);
+      this.albumDetails.set(id, existing);
+      return existing;
+    }
     const pending = this.api.fetchAlbum(id).catch(() => null);
     this.albumDetails.set(id, pending);
+    boundMap(this.albumDetails);
     return pending;
   }
 
@@ -1569,38 +1594,22 @@ export class Engine implements PlayerController {
   }
 
   private refreshAlbumMode(): void {
-    const token = ++this.albumModeToken;
     const chain = this.current;
     if (chain === undefined) return;
-    const items = this.state.queue.items.slice();
+    const items = this.state.queue.items;
     const track = chain.track;
     if (items.length <= 1) {
       this.albumMode = false;
       this.applyAlbumMode(false);
       return;
     }
-    void (async () => {
-      for (const item of items) {
-        if (item.trackId === track.id) continue;
-        try {
-          const other = await this.resolveTrack(item.trackId);
-          if (token !== this.albumModeToken) return;
-          if (other.albumId !== track.albumId) {
-            this.albumMode = false;
-            this.applyAlbumMode(false);
-            return;
-          }
-        } catch {
-          if (token !== this.albumModeToken) return;
-          this.albumMode = false;
-          this.applyAlbumMode(false);
-          return;
-        }
-      }
-      if (token !== this.albumModeToken) return;
-      this.albumMode = true;
-      this.applyAlbumMode(true);
-    })();
+    const albumMode = items.every((item) => {
+      if (item.trackId === track.id) return true;
+      const other = this.trackCache.get(item.trackId) ?? store.getTrack(item.trackId);
+      return other?.albumId === track.albumId;
+    });
+    this.albumMode = albumMode;
+    this.applyAlbumMode(albumMode);
   }
 
   private applyAlbumMode(albumMode: boolean): void {

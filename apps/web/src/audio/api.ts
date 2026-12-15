@@ -1,3 +1,4 @@
+import { store } from "../data/store";
 import type { AlbumDetail, Id, MeResponse, PlayReport, PreparedTrack, Track } from "./types";
 
 export interface AudioApi {
@@ -30,6 +31,8 @@ export class HttpAudioApi implements AudioApi {
   }
 
   fetchTrack(id: Id): Promise<Track> {
+    const local = store.getTrack(id);
+    if (local !== undefined) return Promise.resolve(local);
     return this.json<Track>(`/tracks/${encodeURIComponent(id)}`);
   }
 

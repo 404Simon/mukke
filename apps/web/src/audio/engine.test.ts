@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { AudioApi } from "./api";
+import { HttpAudioApi, type AudioApi } from "./api";
+import { store } from "../data/store";
 import { Engine, type EngineOptions } from "./engine";
 import type { AlbumDetail, Track } from "./types";
 
@@ -321,5 +322,55 @@ describe("abort superseded decodes", () => {
     await vi.waitFor(() => expect(fetchAudio).toHaveBeenCalledTimes(2));
     expect(signals[0]?.aborted).toBe(true);
     expect(signals[1]?.aborted).toBe(false);
+  });
+});
+
+describe("local track metadata", () => {
+  afterEach(() => {
+    store.clear();
+  });
+
+  test("fetchTrack returns the store track without a network request", async () => {
+    const seeded = makeTrack("stored");
+    store.loadAll({
+      artists: [],
+      albums: [],
+      tracks: [seeded],
+      playlists: [],
+      playlistItems: [],
+      likes: [],
+    });
+    const fetchImpl = vi.fn(() => Promise.reject(new Error("network must not be used")));
+    const api = new HttpAudioApi("/api/v1", fetchImpl as unknown as typeof fetch);
+    await expect(api.fetchTrack("stored")).resolves.toEqual(seeded);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test("fetchTrack falls back to GET /tracks/{id} when the store has no track", async () => {
+    const remote = makeTrack("remote");
+    const fetchImpl = vi.fn(() =>
+      Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(remote) }),
+    );
+    const api = new HttpAudioApi("/api/v1", fetchImpl as unknown as typeof fetch);
+    await expect(api.fetchTrack("remote")).resolves.toEqual(remote);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0]?.[0])).toContain("/tracks/remote");
+  });
+
+  test("track promise cache stays bounded at 500 entries", async () => {
+    const api = makeApi(new Map());
+    api.fetchTrack = (id) => Promise.resolve(makeTrack(id));
+    const { engine } = makeEngine(api);
+    interface ResolveInternals {
+      tracks: Map<string, Promise<Track>>;
+      resolveTrack(id: string): Promise<Track>;
+    }
+    const inner = engine as unknown as ResolveInternals;
+    for (let index = 0; index < 505; index++) {
+      await inner.resolveTrack(`t${index}`);
+    }
+    expect(inner.tracks.size).toBe(500);
+    expect(inner.tracks.has("t0")).toBe(false);
+    expect(inner.tracks.has("t504")).toBe(true);
   });
 });
