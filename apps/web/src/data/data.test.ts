@@ -188,6 +188,48 @@ describe("library store", () => {
     expect(likesCalls).toBe(1);
   });
 
+  test("sorted tracks, counts, playlists and summaries keep stable references until inputs change", () => {
+    const store = seedStore();
+    const sorted = store.getSortedTracks("title", "asc");
+    expect(sorted.map((item) => item.id)).toEqual(["t5", "t3", "t1", "t4", "t2"]);
+    const counts = store.artistCounts("ar1");
+    expect(counts).toEqual({ tracks: 5, albums: 2 });
+    expect(store.artistCounts("ar2")).toEqual({ tracks: 1, albums: 1 });
+    const playlists = store.getPlaylists();
+    const items = store.getPlaylistItems("p1");
+    const summary = store.playlistSummary("p1");
+    expect(summary).toEqual({ count: 3, durationMs: 540_000, artworkId: null });
+
+    store.applyChanges([change("like", "upsert", likeKey("track", "t4"), like("track", "t4", 50))]);
+    expect(store.getSortedTracks("title", "asc")).toBe(sorted);
+    expect(store.artistCounts("ar1")).toBe(counts);
+    expect(store.getPlaylists()).toBe(playlists);
+    expect(store.getPlaylistItems("p1")).toBe(items);
+    expect(store.playlistSummary("p1")).toBe(summary);
+
+    store.applyChanges([change("track", "upsert", "t1", { ...track("t1", "Morning", "al1", ["ar1"]), durationMs: 1000 })]);
+    expect(store.getSortedTracks("title", "asc")).not.toBe(sorted);
+    const nextSummary = store.playlistSummary("p1");
+    expect(nextSummary).not.toBe(summary);
+    expect(nextSummary.durationMs).toBe(1000 + 360_000);
+
+    store.applyChanges([change("track", "upsert", "t5", { ...track("t5", "Dawn", "al2", ["ar1"]), durationMs: 999 })]);
+    expect(store.playlistSummary("p1")).toBe(nextSummary);
+  });
+
+  test("playlist summary takes the first track artwork and updates on item changes", () => {
+    const store = seedStore();
+    store.applyChanges([
+      change("track", "upsert", "t1", { ...track("t1", "Morning", "al1", ["ar1"]), artworkId: "art-1" }),
+    ]);
+    expect(store.playlistSummary("p1").artworkId).toBe("art-1");
+    const before = store.playlistSummary("p1");
+    store.applyChanges([change("playlistItem", "upsert", "pi9", playlistItem("pi9", "p1", "t2", "0"))]);
+    const after = store.playlistSummary("p1");
+    expect(after).not.toBe(before);
+    expect(after.count).toBe(4);
+  });
+
   test("optimistic patch rolls back only until a sync change replaces it", () => {
     const store = seedStore();
     const rollbackRename = store.applyOptimistic({
