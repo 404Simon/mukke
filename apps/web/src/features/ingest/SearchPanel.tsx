@@ -63,7 +63,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
 
 function modeButtonClass(active: boolean): string {
   return cn(
-    "inline-flex h-7 cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium pointer-coarse:h-9",
+    "inline-flex h-(--control-h) cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium",
     active
       ? "bg-background text-foreground shadow-xs"
       : "text-muted-foreground hover:text-foreground",
@@ -243,7 +243,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
         <div
           role="group"
           aria-label="Ingest mode"
-          className="inline-flex h-8 items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
+          className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
         >
           <button
             type="button"
@@ -266,7 +266,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
           <div
             role="group"
             aria-label="Search kind"
-            className="inline-flex h-8 items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
+            className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
           >
             <button
               type="button"
@@ -298,7 +298,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
               placeholder={
                 kind === "song" ? "Search songs on YouTube Music" : "Search albums on YouTube Music"
               }
-              className="pr-8 pl-8"
+              className="pr-11 pl-8"
               value={query}
               onChange={(event) => handleQueryChange(event.target.value)}
             />
@@ -306,7 +306,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
               <button
                 type="button"
                 aria-label="Clear search"
-                className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="absolute top-1/2 right-1 inline-flex min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
                 onClick={() => {
                   setQuery("");
                   document.getElementById("ingest-search-input")?.focus();
@@ -392,7 +392,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       : `Preview ${result.title}`
                   }
                   disabled={busy || queued}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default"
+                  className="relative flex min-h-(--control-h) min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
                   onClick={() => void startSearchResult(result)}
                 >
                   <Thumbnail

@@ -218,7 +218,7 @@ function JobCard({ job }: { job: IngestJob }) {
               variant="ghost"
               aria-label={`Dismiss ${job.title}`}
               title="Dismiss"
-              className="size-7 text-muted-foreground"
+              className="text-muted-foreground"
               onClick={() => void dismissJob(job.id)}
             >
               <X className="size-4" />
@@ -336,7 +336,7 @@ export function JobsPanel() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 normal-case tracking-normal"
+                        className="normal-case tracking-normal"
                         onClick={() => void clearFinished()}
                       >
                         Clear finished

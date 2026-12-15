@@ -26,7 +26,7 @@ function NavLink({
       data-testid={`nav-${id}`}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex h-8 items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
+        "relative flex min-h-(--control-h) items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']",
         active && "bg-accent text-accent-foreground",
       )}
       onClick={(event) => {
