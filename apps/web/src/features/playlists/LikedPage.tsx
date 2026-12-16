@@ -102,7 +102,7 @@ function LikedTracks() {
   }
   return (
     <ContextMenu>
-      <ContextMenuTrigger
+      <ContextMenuTrigger className="flex h-full min-h-0 flex-col"
         onContextMenu={(event) => {
           const element = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
           if (element?.dataset.itemId === undefined) {
@@ -188,7 +188,7 @@ function LikedAlbums() {
   const menuTitle = menuId === null ? "" : (store.getAlbum(menuId)?.title ?? "Unknown album");
   return (
     <ContextMenu>
-      <ContextMenuTrigger
+      <ContextMenuTrigger className="flex h-full min-h-0 flex-col"
         onContextMenu={(event) => {
           const element = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
           if (element?.dataset.itemId === undefined) {
@@ -269,7 +269,7 @@ function LikedArtists() {
   const menuTitle = menuId === null ? "" : (store.getArtist(menuId)?.name ?? "Unknown artist");
   return (
     <ContextMenu>
-      <ContextMenuTrigger
+      <ContextMenuTrigger className="flex h-full min-h-0 flex-col"
         onContextMenu={(event) => {
           const element = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
           if (element?.dataset.itemId === undefined) {

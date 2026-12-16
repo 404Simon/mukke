@@ -668,11 +668,14 @@ export function TrackList({
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger onContextMenu={onListContextMenu}>
+      <ContextMenuTrigger
+        className={cn("flex min-h-0 flex-col", className)}
+        onContextMenu={onListContextMenu}
+      >
         <div
           ref={wrapperRef}
           data-testid={external ? (testId ?? "track-list") : undefined}
-          className={cn("flex min-h-0 flex-col", className)}
+          className="flex min-h-0 flex-1 flex-col"
         >
           {sortable && (
             <div

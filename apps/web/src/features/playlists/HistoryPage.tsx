@@ -167,7 +167,7 @@ function HistoryPanel() {
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger
+      <ContextMenuTrigger className="flex h-full min-h-0 flex-col"
         onContextMenu={(event) => {
           const element = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
           if (element?.dataset.trackId === undefined) {

@@ -521,6 +521,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
       )}
       <ContextMenu>
         <ContextMenuTrigger
+          className="flex min-h-0 flex-1 flex-col"
           onContextMenu={(event) => {
             const element = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
             if (element?.dataset.itemId === undefined) {

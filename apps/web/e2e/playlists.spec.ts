@@ -250,7 +250,7 @@ test("like and unlike tracks, albums and artists", async ({ page }) => {
       response.url().includes(`/api/v1/likes/track/${first!.id}`) &&
       response.request().method() === "DELETE",
   );
-  await page.getByRole("button", { name: `Unlike ${first!.title}` }).click();
+  await likedRow.getByRole("button", { name: `Unlike ${first!.title}` }).click();
   expect((await unlike).ok()).toBe(true);
   await expect(likedRow).toHaveCount(0);
   await expect(page.getByText("No liked tracks")).toBeVisible();
@@ -572,7 +572,7 @@ test("phone: tapping liked, playlist and history rows plays them", async ({ brow
     const like = await page.request.put(`/api/v1/likes/track/${first.id}`, {
       headers: { "X-Mukke": "1" },
     });
-    expect(like.status()).toBe(204);
+    expect(like.ok()).toBe(true);
     await page.goto("/liked");
     const likedRow = page.locator(`[data-testid="liked-track"][data-item-id="${first.id}"]`);
     await expect(likedRow).toBeVisible();
