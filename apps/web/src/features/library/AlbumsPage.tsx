@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Disc3, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { store, useAlbums, type AlbumSort } from "../../data/store";
 import { EmptyState } from "../../ui/empty-state";
 import { Input } from "../../ui/input";
@@ -14,6 +14,7 @@ import {
 import { formatCount } from "../playlists/format";
 import { AlbumCard } from "./AlbumCard";
 import { filterAlbums } from "./logic";
+import { useScrollRestore } from "./use-scroll-restore";
 
 const COLUMN_GAP = 12;
 const CARD_MIN = 160;
@@ -30,52 +31,91 @@ function isAlbumSort(value: string): value is AlbumSort {
   return SORT_OPTIONS.some((option) => option.value === value);
 }
 
+function columnsForWidth(width: number): number {
+  const contentWidth = Math.max(width - SIDE_PADDING * 2, CARD_MIN);
+  return Math.max(2, Math.floor((contentWidth + COLUMN_GAP) / (CARD_MIN + COLUMN_GAP)));
+}
+
 export function AlbumsPage() {
   const [sort, setSort] = useState<AlbumSort>("title");
   const [filter, setFilter] = useState("");
+  const deferredFilter = useDeferredValue(filter);
   const albums = useAlbums(sort);
   const parentRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  const columnsRef = useRef(2);
+  const rowHeightRef = useRef(216);
+  const anchorIndexRef = useRef<number | null>(null);
+  const firstResetRef = useRef(true);
+
+  const filtered = useMemo(
+    () => filterAlbums(albums, deferredFilter, (artistId) => store.getArtist(artistId)?.name ?? ""),
+    [albums, deferredFilter],
+  );
+  const hasGrid = albums.length > 0 && filtered.length > 0;
+
+  useLayoutEffect(() => {
+    const element = parentRef.current;
+    if (element !== null) setWidth(element.clientWidth);
+  }, []);
 
   useEffect(() => {
     const element = parentRef.current;
-    if (element === null) return;
-    const update = () => setWidth(element.clientWidth);
-    update();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(update);
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    setWidth(element.clientWidth);
+    let raf = 0;
+    const observer = new ResizeObserver(() => {
+      if (raf !== 0) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const nextWidth = element.clientWidth;
+        const nextColumns = columnsForWidth(nextWidth);
+        if (nextColumns !== columnsRef.current) {
+          anchorIndexRef.current =
+            Math.floor(element.scrollTop / rowHeightRef.current) * columnsRef.current;
+        }
+        setWidth((previous) => (previous === nextWidth ? previous : nextWidth));
+      });
+    });
     observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const filtered = useMemo(
-    () => filterAlbums(albums, filter, (artistId) => store.getArtist(artistId)?.name ?? ""),
-    [albums, filter],
-  );
+    return () => {
+      observer.disconnect();
+      if (raf !== 0) cancelAnimationFrame(raf);
+    };
+  }, [hasGrid]);
 
   const contentWidth = Math.max(width - SIDE_PADDING * 2, CARD_MIN);
-  const columns = Math.max(
-    2,
-    Math.floor((contentWidth + COLUMN_GAP) / (CARD_MIN + COLUMN_GAP)),
-  );
+  const columns = columnsForWidth(width);
   const cardWidth = (contentWidth - COLUMN_GAP * (columns - 1)) / columns;
   const rowHeight = cardWidth + 56;
   const rowCount = filtered.length === 0 ? 0 : Math.ceil(filtered.length / columns);
+  columnsRef.current = columns;
+  rowHeightRef.current = rowHeight;
 
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
-    overscan: 4,
+    overscan: 6,
   });
+  useScrollRestore("album-grid", parentRef, virtualizer);
 
   useEffect(() => {
     virtualizer.measure();
+    if (anchorIndexRef.current !== null) {
+      const index = Math.floor(anchorIndexRef.current / columns);
+      anchorIndexRef.current = null;
+      virtualizer.scrollToIndex(index);
+    }
   }, [rowHeight, columns, virtualizer]);
 
   useEffect(() => {
+    if (firstResetRef.current) {
+      firstResetRef.current = false;
+      return;
+    }
     if (parentRef.current !== null) parentRef.current.scrollTop = 0;
-  }, [sort, filter]);
+  }, [sort, deferredFilter]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -83,7 +123,7 @@ export function AlbumsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Albums</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            {filter.trim().length > 0
+            {deferredFilter.trim().length > 0
               ? `${formatCount(filtered.length, "album")} of ${formatCount(albums.length, "album")}`
               : formatCount(albums.length, "album")}
           </p>
@@ -136,14 +176,14 @@ export function AlbumsPage() {
           <EmptyState
             icon={<Search className="size-5" />}
             title="No albums match"
-            description={`Nothing matches “${filter}”.`}
+            description={`Nothing matches “${deferredFilter}”.`}
           />
         </div>
       ) : (
         <div
           ref={parentRef}
           data-testid="album-grid"
-          className="min-h-0 flex-1 overflow-auto"
+          className="min-h-0 flex-1 overflow-auto overscroll-contain"
         >
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -168,7 +208,11 @@ export function AlbumsPage() {
                     style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
                   >
                     {rowAlbums.map((album) => (
-                      <AlbumCard key={album.id} album={album} />
+                      <AlbumCard
+                        key={album.id}
+                        album={album}
+                        sizes={`${Math.ceil(cardWidth)}px`}
+                      />
                     ))}
                   </div>
                 </div>

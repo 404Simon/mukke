@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { Album, Track } from "../../api/types";
 import type { SearchHit } from "../../data/search";
+import { sortTracks } from "../../data/sort";
 import {
   filterAlbums,
   groupArtistAlbums,
   sampleAlbums,
-  sortTracks,
   splitSearchHits,
   uniqueIds,
   updateSelection,

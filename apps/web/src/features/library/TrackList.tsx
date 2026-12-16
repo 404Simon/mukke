@@ -49,7 +49,8 @@ import { playNextIds, playTrackIds, queueIds, toggleLikeIds } from "./actions";
 import { showContextMenuAt } from "./context-menu";
 import { useCurrentTrackId, useEntityVersion, useIsPlaying } from "./hooks";
 import { setActiveList, type ListCommand, type ListController } from "./list-control";
-import type { SelectionMods, SortDir, TrackSort } from "./logic";
+import type { SortDir, TrackSort } from "../../data/sort";
+import type { SelectionMods } from "./logic";
 import { useScrollRestore } from "./use-scroll-restore";
 
 // Read once: the coarse token is fixed for the session, HTML5 drag is mouse-only.
