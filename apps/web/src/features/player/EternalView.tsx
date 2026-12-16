@@ -169,6 +169,7 @@ function drawStaticLayer(
 }
 
 function BeatMap({ prepared }: { prepared: PreparedTrack }) {
+  const playing = usePlayerSelector((state) => state.playing);
   const [mode, setMode] = useState<BeatMapMode>("ring");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -330,11 +331,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
       }
     };
 
-    const tick = (now: number) => {
-      if (document.hidden) {
-        frame = requestAnimationFrame(tick);
-        return;
-      }
+    const paint = (now: number) => {
       if (needsStatic) {
         needsStatic = false;
         rebuildStatic();
@@ -345,27 +342,59 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
         lastSignature = signature;
         drawFrame(now);
       }
+    };
+
+    const tick = (now: number) => {
+      frame = 0;
+      if (!playing || document.hidden) return;
+      paint(now);
       frame = requestAnimationFrame(tick);
+    };
+
+    const requestPaint = () => {
+      if (frame !== 0 || document.hidden) return;
+      if (playing) {
+        frame = requestAnimationFrame(tick);
+      } else {
+        paint(performance.now());
+      }
     };
 
     resize();
     const resizeObserver =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(resize);
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(() => {
+            resize();
+            requestPaint();
+          });
     resizeObserver?.observe(container);
     const themeObserver = new MutationObserver(() => {
       needsStatic = true;
+      requestPaint();
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class"],
     });
-    frame = requestAnimationFrame(tick);
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else {
+        requestPaint();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    requestPaint();
     return () => {
       cancelAnimationFrame(frame);
+      frame = 0;
       resizeObserver?.disconnect();
       themeObserver.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [beats, graph, mode, trackLabel]);
+  }, [beats, graph, mode, trackLabel, playing]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">

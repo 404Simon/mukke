@@ -30,6 +30,20 @@ export function averageColor(image: HTMLImageElement): string | null {
   }
 }
 
+const toneCache = new Map<string, string | null>();
+const TONE_CACHE_LIMIT = 200;
+
+function cachedAverageColor(artworkId: string, image: HTMLImageElement): string | null {
+  if (toneCache.has(artworkId)) return toneCache.get(artworkId) ?? null;
+  const color = averageColor(image);
+  toneCache.set(artworkId, color);
+  if (toneCache.size > TONE_CACHE_LIMIT) {
+    const oldest = toneCache.keys().next().value;
+    if (oldest !== undefined) toneCache.delete(oldest);
+  }
+  return color;
+}
+
 export function PlayerCover({
   artworkId,
   alt,
@@ -99,9 +113,10 @@ export function PlayerCover({
         }
         className="size-full object-cover"
         onLoad={(event) => {
-          const color = averageColor(event.currentTarget);
+          if (onToneRef.current === undefined) return;
+          const color = cachedAverageColor(artworkId, event.currentTarget);
           setTone(color);
-          onToneRef.current?.(color);
+          onToneRef.current(color);
         }}
         onError={() => {
           setFailed(true);

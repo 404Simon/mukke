@@ -191,7 +191,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   expect(errors).toEqual([]);
 });
 
-test("phone full player: transport, seek, queue tab and device picker", async ({
+test("phone full player: art, bottom controls, toggles, seek, full-screen queue and device picker", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -215,8 +215,17 @@ test("phone full player: transport, seek, queue tab and device picker", async ({
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Night");
     await setRepeatOne(page, nowPlaying.getByTestId("player-repeat"));
 
+    const stage = nowPlaying.getByTestId("now-playing-stage");
+    await expect(stage.getByRole("img", { name: "Night" })).toBeVisible();
+    await expect(nowPlaying.getByTestId("lyrics-panel")).toHaveCount(0);
+
     const toggle = nowPlaying.getByTestId("player-toggle");
     await expect(toggle).toHaveAttribute("aria-label", "Pause");
+    const toggleBox = await toggle.boundingBox();
+    expect(toggleBox).not.toBeNull();
+    if (toggleBox === null) return;
+    expect(toggleBox.y + toggleBox.height).toBeGreaterThan(850);
+
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-label", "Play");
     await toggle.click();
@@ -238,6 +247,40 @@ test("phone full player: transport, seek, queue tab and device picker", async ({
     await nowPlaying.getByTestId("player-next").click();
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Morning");
 
+    const lyricsToggle = nowPlaying.getByTestId("now-playing-lyrics");
+    const eternalToggle = nowPlaying.getByTestId("now-playing-eternal");
+    const eternalMode = nowPlaying.getByTestId("player-eternal");
+    await expect(lyricsToggle).toBeVisible();
+    await expect(eternalToggle).toBeVisible();
+    await expect(nowPlaying.getByTestId("player-shuffle")).toBeVisible();
+    await expect(nowPlaying.getByTestId("player-repeat")).toBeVisible();
+    await expect(eternalMode).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+
+    await expect(lyricsToggle).toHaveAttribute("aria-pressed", "false");
+    await lyricsToggle.click();
+    await expect(lyricsToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(nowPlaying.getByTestId("lyrics-panel")).toBeVisible();
+    await expect(stage.getByRole("img")).toHaveCount(0);
+
+    await eternalToggle.click();
+    await expect(eternalToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(lyricsToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(nowPlaying.getByTestId("lyrics-panel")).toHaveCount(0);
+    await expect(nowPlaying.getByTestId("eternal-panel")).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+    await eternalToggle.click();
+    await expect(eternalToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(nowPlaying.getByTestId("eternal-panel")).toHaveCount(0);
+    await expect(stage.locator('img, [data-slot="cover-fallback"]').first()).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+
+    await eternalMode.click();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "true");
+    await expect(eternalToggle).toHaveAttribute("aria-pressed", "false");
+    await eternalMode.click();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+
     const picker = nowPlaying.getByTestId("connect-device-picker");
     await expect(picker).toBeVisible({ timeout: 15_000 });
     await picker.click();
@@ -246,10 +289,116 @@ test("phone full player: transport, seek, queue tab and device picker", async ({
     });
     await page.keyboard.press("Escape");
 
-    await nowPlaying.getByRole("button", { name: "Queue" }).click();
+    await nowPlaying.getByRole("button", { name: "Queue", exact: true }).click();
     const queue = page.getByTestId("queue-panel");
     await expect(queue).toBeVisible();
+    const queueBox = await queue.boundingBox();
+    expect(queueBox).not.toBeNull();
+    if (queueBox === null) return;
+    expect(queueBox.height).toBeGreaterThan(850);
+    expect(queueBox.width).toBeGreaterThan(400);
+    await expect(nowPlaying.getByTestId("player-toggle")).toHaveCount(0);
+    await expect(nowPlaying.getByTestId("player-eternal")).toHaveCount(0);
     await expect(queue.getByTestId("queue-current")).toContainText("Morning");
+
+    const duskRow = queue.getByTestId("queue-item").filter({ hasText: "Dusk" });
+    await duskRow.getByTestId("queue-drag-handle").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
+
+    const session = await context.newCDPSession(page);
+    const headerTitle = queue.locator("p").filter({ hasText: "Queue" }).first();
+    const headerBox = await headerTitle.boundingBox();
+    expect(headerBox).not.toBeNull();
+    if (headerBox === null) return;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: headerBox.x + headerBox.width / 2, y: headerBox.y + headerBox.height / 2, id: 8 },
+      ],
+    });
+    await page.waitForTimeout(650);
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    const dawnRow = queue.getByTestId("queue-item").filter({ hasText: "Dawn" });
+    const dawnBox = await dawnRow.boundingBox();
+    expect(dawnBox).not.toBeNull();
+    if (dawnBox === null) return;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: dawnBox.x + dawnBox.width / 2, y: dawnBox.y + dawnBox.height / 2, id: 9 },
+      ],
+    });
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
+
+    const eveningRow = queue.getByTestId("queue-item").filter({ hasText: "Evening" });
+    const rowBox = await eveningRow.boundingBox();
+    expect(rowBox).not.toBeNull();
+    if (rowBox === null) return;
+    const y = rowBox.y + rowBox.height / 2;
+    const startX = rowBox.x + rowBox.width * 0.8;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: startX, y, id: 1 }],
+    });
+    for (let step = 1; step <= 8; step += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: startX - (130 * step) / 8, y, id: 1 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(eveningRow).toHaveCount(0);
+    await expect
+      .poll(() =>
+        queue.getByTestId("queue-item").locator("p.font-medium").allTextContents(),
+      )
+      .not.toContain("Evening");
+
+    const morningRow = queue.getByTestId("queue-item").filter({ hasText: "Morning" });
+    const noonRow = queue.getByTestId("queue-item").filter({ hasText: "Noon" });
+    const gripBox = await morningRow.getByTestId("queue-drag-handle").boundingBox();
+    const targetBox = await noonRow.boundingBox();
+    expect(gripBox).not.toBeNull();
+    expect(targetBox).not.toBeNull();
+    if (gripBox === null || targetBox === null) return;
+    const gripX = gripBox.x + gripBox.width / 2;
+    const gripY = gripBox.y + gripBox.height / 2;
+    const targetY = targetBox.y + targetBox.height - 4;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: gripX, y: gripY, id: 2 }],
+    });
+    for (let step = 1; step <= 10; step += 1) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: gripX, y: gripY + ((targetY - gripY) * step) / 10, id: 2 }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect
+      .poll(() =>
+        queue.getByTestId("queue-item").locator("p.font-medium").allTextContents(),
+      )
+      .toEqual(["Night", "Noon", "Morning", "Dawn", "Dusk"]);
+    await expect(queue.getByTestId("queue-current")).toContainText("Morning");
+
+    await noonRow.click();
+    await expect(queue.getByTestId("queue-current")).toContainText("Noon", {
+      timeout: 15_000,
+    });
+
+    await queue.getByTestId("queue-back").click();
+    await expect(queue).toHaveCount(0);
+    await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Noon");
+    await expect(nowPlaying.getByTestId("player-toggle")).toBeVisible();
 
     expect(errors).toEqual([]);
   } finally {

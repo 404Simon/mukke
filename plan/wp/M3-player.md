@@ -36,3 +36,14 @@ M0. Runs next to M2, which renders the `playerBar` slot in one footer at every w
 ## Verify
 
 `python3 scripts/wp-check M3` passes.
+
+## Phone full player update
+
+These decisions replace the phone tab layout from task 2.
+
+- Phone only. Desktop and rail keep the side-by-side layout and panels.
+- Phone layout has a header with close, device picker and queue buttons plus small ghost icon toggles for Lyrics and Eternal view; a stage with album art; title and artist; and a bottom dock with seek, transport, shuffle, repeat and Eternal mode. The dock pads for the bottom safe area.
+- Lyrics and Eternal view are exclusive display toggles. Both start off on every player open. The active toggle returns to album art when tapped. The toggles live in the header and never change Eternal mode.
+- Eternal mode has its own mode button in the bottom dock like shuffle and repeat. The Eternal view toggle only shows or hides the beat map.
+- Queue opens full screen over the player and its bottom dock. All queue rows are listed in order, including the playing track. Every row has a visible 44 px grip; the playing track can be reordered like any other row. Swipe left past the threshold removes a row on release; deleting the playing track advances to the next. The remove button, shared context menu and row tap remain.
+- Queue rows mount one shared context menu instead of one root per row, are memoized, and look up drop targets through cached layout offsets or direct index math. Only active stage mounts. Cover tone extraction runs only when a tone callback is passed and caches by artwork id. EternalView stops its animation loop while paused or hidden. Position paint loops share one rAF scheduler.

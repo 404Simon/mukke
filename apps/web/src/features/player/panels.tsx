@@ -13,10 +13,16 @@ function PanelFallback() {
   );
 }
 
-export function QueueTab() {
+export function QueueTab({
+  fullscreen = false,
+  onClose,
+}: {
+  fullscreen?: boolean;
+  onClose?: () => void;
+} = {}) {
   return (
     <Suspense fallback={<PanelFallback />}>
-      <QueuePanel />
+      <QueuePanel fullscreen={fullscreen} onClose={onClose} />
     </Suspense>
   );
 }
