@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Disc3, Play, RefreshCw, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, unwrap } from "../../api/client";
 import type { Album } from "../../api/types";
 import { useSession } from "../../data/session";
@@ -20,11 +20,11 @@ import { Cover } from "../playlists/Cover";
 import { formatCount } from "../playlists/format";
 import { playTrackIds } from "./actions";
 import { AlbumRow } from "./AlbumCard";
-import { useStoreVersion } from "./hooks";
+import { useEntityVersion } from "./hooks";
 import { sampleAlbums, uniqueIds } from "./logic";
 import { useRegisterCommands } from "./use-register-commands";
 
-function RecentTrackCard({
+const RecentTrackCard = memo(function RecentTrackCard({
   trackId,
   index,
   ids,
@@ -61,7 +61,7 @@ function RecentTrackCard({
         <Button
           size="icon"
           aria-label={`Play ${title}`}
-          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
           onClick={() => playTrackIds(ids, index, "Recently played")}
         >
           <Play className="size-4" />
@@ -81,7 +81,7 @@ function RecentTrackCard({
       </div>
     </div>
   );
-}
+});
 
 function RecentTracks({ ids }: { ids: readonly string[] }) {
   return (
@@ -120,7 +120,7 @@ export function HomePage() {
   const counts = useLibraryCounts();
   const recentAdded = useAlbums("added").slice(0, 12);
   const likedIds = useLiked("album");
-  const storeVersion = useStoreVersion();
+  const storeVersion = useEntityVersion("albums", "likes");
   const allAlbums = useAlbums("title");
   const [seed, setSeed] = useState(0);
   const [recentIds, setRecentIds] = useState<string[] | null>(null);
@@ -177,7 +177,7 @@ export function HomePage() {
   const emptyLibrary = counts.albums === 0 && counts.tracks === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-auto">
+    <div className="flex flex-col">
       <header className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
         <h1 className="text-xl font-semibold tracking-tight">Home</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
