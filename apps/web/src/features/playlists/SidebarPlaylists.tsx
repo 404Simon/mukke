@@ -1,9 +1,9 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { Heart, History, ListMusic, Plus } from "lucide-react";
-import { useState, type DragEvent } from "react";
+import { memo, useState, type DragEvent } from "react";
 import type { Playlist } from "../../api/types";
 import { useSession } from "../../data/session";
-import { usePlaylistItems, usePlaylists } from "../../data/store";
+import { usePlaylistSummary, usePlaylists } from "../../data/store";
 import { useShellUi } from "../../shell/ui-state";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/utils";
@@ -18,15 +18,15 @@ function navigateTo(router: ReturnType<typeof useRouter>, to: string) {
 
 function sidebarLinkClass(active: boolean): string {
   return cn(
-    "flex h-8 items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
+    "flex h-(--control-h) items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground",
     active && "bg-accent text-accent-foreground",
   );
 }
 
-function SidebarPlaylistItem({ playlist }: { playlist: Playlist }) {
+const SidebarPlaylistItem = memo(function SidebarPlaylistItem({ playlist }: { playlist: Playlist }) {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const items = usePlaylistItems(playlist.id);
+  const summary = usePlaylistSummary(playlist.id);
   const [over, setOver] = useState(false);
   const active = pathname === `/playlists/${playlist.id}`;
 
@@ -69,7 +69,7 @@ function SidebarPlaylistItem({ playlist }: { playlist: Playlist }) {
         navigateTo(router, `/playlists/${playlist.id}`);
       }}
       className={cn(
-        "flex h-8 items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground pointer-coarse:h-9",
+        "flex h-(--control-h) items-center gap-2 rounded-[var(--control-radius)] px-2.5 text-sm text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground",
         active && "bg-accent text-accent-foreground",
         over && "bg-accent ring-2 ring-primary/60",
       )}
@@ -77,11 +77,11 @@ function SidebarPlaylistItem({ playlist }: { playlist: Playlist }) {
       <ListMusic className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
       <span aria-hidden="true" className="hidden text-xs text-muted-foreground tabular sm:inline">
-        {items.length}
+        {summary.count}
       </span>
     </a>
   );
-}
+});
 
 export function PlaylistsSidebar() {
   const router = useRouter();
@@ -100,7 +100,7 @@ export function PlaylistsSidebar() {
         <Button
           variant="ghost"
           size="icon"
-          className="size-6 pointer-coarse:size-9"
+          className="size-(--control-h)"
           aria-label="New playlist"
           title="New playlist"
           onClick={() =>
