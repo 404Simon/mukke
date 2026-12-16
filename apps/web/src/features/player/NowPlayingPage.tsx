@@ -2,13 +2,14 @@ import { useRouter } from "@tanstack/react-router";
 import { ArrowLeft, AudioLines, ChevronDown, ListMusic, MicVocal } from "lucide-react";
 import { useRef, useState, type ComponentType } from "react";
 import { useAlbum, useTrack } from "../../data/store";
+import { useLayoutMode, useMediaQuery } from "../../shell/media";
 import { useRegistry } from "../../shell/registry";
-import { useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
 import { PlayerCover } from "./Cover";
 import { ModeButtons } from "./ModeButtons";
+import { PhoneNowPlaying } from "./PhoneNowPlaying";
 import { transitionNavigate } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import { SeekBar } from "./SeekBar";
@@ -39,31 +40,20 @@ function initialTab(): NowPlayingTab {
 
 export function NowPlayingPage() {
   const router = useRouter();
-  const trackId = usePlayerSelector((state) => state.trackId);
-  const track = useTrack(trackId ?? "");
-  const album = useAlbum(track?.albumId ?? "");
-  const topbarRight = useRegistry((state) => state.topbarRight);
-  const showVolume = useMediaQuery("(hover: hover) and (pointer: fine)");
-  const [tab, setTab] = useState<NowPlayingTab>(initialTab);
+  const mode = useLayoutMode();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const ActivePanel = tabs.find((candidate) => candidate.name === tab)?.component ?? LyricsTab;
-
-  const selectTab = (next: NowPlayingTab) => {
-    setTab(next);
-    try {
-      localStorage.setItem(NOW_PLAYING_TAB_KEY, next);
-    } catch {
-      // Storage may be unavailable.
-    }
-  };
-
   const goBack = () => {
     transitionNavigate(() => {
       if (router.history.canGoBack()) router.history.back();
       else router.history.push("/");
     });
   };
-
+  const onTone = (color: string | null) => {
+    const element = rootRef.current;
+    if (element === null) return;
+    if (color === null) element.style.removeProperty("--np-tone");
+    else element.style.setProperty("--np-tone", color);
+  };
   return (
     <div
       ref={rootRef}
@@ -75,6 +65,42 @@ export function NowPlayingPage() {
           "radial-gradient(85% 85% at 28% 12%, color-mix(in srgb, var(--np-tone, transparent) 40%, transparent), transparent 72%)",
       }}
     >
+      {mode === "phone" ? (
+        <PhoneNowPlaying goBack={goBack} onTone={onTone} />
+      ) : (
+        <WideNowPlaying goBack={goBack} onTone={onTone} />
+      )}
+    </div>
+  );
+}
+
+function WideNowPlaying({
+  goBack,
+  onTone,
+}: {
+  goBack: () => void;
+  onTone: (color: string | null) => void;
+}) {
+  const router = useRouter();
+  const trackId = usePlayerSelector((state) => state.trackId);
+  const track = useTrack(trackId ?? "");
+  const album = useAlbum(track?.albumId ?? "");
+  const topbarRight = useRegistry((state) => state.topbarRight);
+  const showVolume = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const [tab, setTab] = useState<NowPlayingTab>(initialTab);
+  const ActivePanel = tabs.find((candidate) => candidate.name === tab)?.component ?? LyricsTab;
+
+  const selectTab = (next: NowPlayingTab) => {
+    setTab(next);
+    try {
+      localStorage.setItem(NOW_PLAYING_TAB_KEY, next);
+    } catch {
+      // Storage may be unavailable.
+    }
+  };
+
+  return (
+    <>
       <div className="flex shrink-0 items-center gap-2 px-3 py-2 sm:px-5 [@media(vertical-viewport-segments:2)]:hidden">
         <Button
           variant="ghost"
@@ -138,12 +164,7 @@ export function NowPlayingPage() {
               className="aspect-square w-full max-w-[min(38dvh,420px)] rounded-[var(--radius-xl)] shadow-2xl"
               sizes="(max-width: 768px) 80vw, 420px"
               eager
-              tone={(color) => {
-                const element = rootRef.current;
-                if (element === null) return;
-                if (color === null) element.style.removeProperty("--np-tone");
-                else element.style.setProperty("--np-tone", color);
-              }}
+              tone={onTone}
               transitionName="player-cover"
             />
             <div className="w-full max-w-[min(38dvh,420px)] text-center">
@@ -179,6 +200,6 @@ export function NowPlayingPage() {
           </section>
         </div>
       )}
-    </div>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { GripVertical, ListMusic, X } from "lucide-react";
+import { ArrowLeft, GripVertical, ListMusic, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { player, type QueueItem } from "../../audio";
 import { useTrack } from "../../data/store";
@@ -29,6 +29,9 @@ const HEADER_HEIGHT = 28;
 const ITEM_HEIGHT = 56;
 const AUTOSCROLL_EDGE_PX = 56;
 const AUTOSCROLL_STEP_PX = 12;
+const SWIPE_START_PX = 8;
+const SWIPE_DELETE_PX = 88;
+const SWIPE_MAX_PX = 140;
 
 function CurrentItem({
   item,
@@ -70,6 +73,7 @@ interface ItemRowProps {
   row: Extract<QueueRow, { type: "item" }>;
   dragging: boolean;
   dropEdge: DropEdge | null;
+  isCurrent: boolean;
   onGripPointerDown: (event: PointerEvent<HTMLButtonElement>, item: QueueItem, queueIndex: number) => void;
   onGripPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
   onGripPointerUp: (event: PointerEvent<HTMLButtonElement>) => void;
@@ -82,6 +86,7 @@ function QueueItemRow({
   row,
   dragging,
   dropEdge,
+  isCurrent,
   onGripPointerDown,
   onGripPointerMove,
   onGripPointerUp,
@@ -92,6 +97,23 @@ function QueueItemRow({
   const { item, queueIndex } = row;
   const track = useTrack(item.trackId);
   const title = track?.title ?? "Unknown track";
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const swipeRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const resetSwipe = () => {
+    swipeRef.current = null;
+    if (contentRef.current !== null) {
+      contentRef.current.style.transform = "";
+      contentRef.current.style.transition = "";
+    }
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter") {
@@ -108,6 +130,75 @@ function QueueItemRow({
       onMove(item, 1);
     }
   };
+
+  const onSwipePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("button") !== null) return;
+    swipeRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false,
+    };
+  };
+
+  const onSwipePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const swipe = swipeRef.current;
+    if (swipe === null || swipe.pointerId !== event.pointerId) return;
+    const dx = event.clientX - swipe.startX;
+    const dy = event.clientY - swipe.startY;
+    if (!swipe.active) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_START_PX) {
+        swipeRef.current = null;
+        return;
+      }
+      if (Math.abs(dx) <= SWIPE_START_PX || Math.abs(dx) <= Math.abs(dy)) return;
+      if (dx > 0) {
+        swipeRef.current = null;
+        return;
+      }
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        return;
+      }
+      swipe.active = true;
+      if (contentRef.current !== null) contentRef.current.style.transition = "none";
+    }
+    const offset = Math.min(0, Math.max(-SWIPE_MAX_PX, dx));
+    if (contentRef.current !== null) {
+      contentRef.current.style.transform = `translateX(${offset}px)`;
+    }
+  };
+
+  const onSwipePointerEnd = (event: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const swipe = swipeRef.current;
+    if (swipe === null || swipe.pointerId !== event.pointerId) return;
+    if (!swipe.active) {
+      swipeRef.current = null;
+      return;
+    }
+    try {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+    } catch {
+      // Capture may already be released.
+    }
+    const dx = event.clientX - swipe.startX;
+    if (!cancelled && dx <= -SWIPE_DELETE_PX) {
+      suppressClickRef.current = true;
+      onRemove(item);
+      return;
+    }
+    suppressClickRef.current = true;
+    window.setTimeout(() => {
+      suppressClickRef.current = false;
+    }, 100);
+    resetSwipe();
+  };
+
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -115,62 +206,88 @@ function QueueItemRow({
         data-item-id={item.id}
         data-track-id={item.trackId}
         data-queue-index={queueIndex}
+        data-current={isCurrent ? "true" : undefined}
         tabIndex={0}
         onKeyDown={onKeyDown}
+        onPointerDown={onSwipePointerDown}
+        onPointerMove={onSwipePointerMove}
+        onPointerUp={(event) => onSwipePointerEnd(event, false)}
+        onPointerCancel={(event) => onSwipePointerEnd(event, true)}
         onClick={(event) => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+          }
           if ((event.target as HTMLElement).closest("button") !== null) return;
           player.jump(queueIndex);
         }}
         className={cn(
-          "relative flex h-14 items-center gap-2 border-b border-border/60 px-2 outline-none hover:bg-accent/40 focus-visible:bg-accent/60",
+          "group relative h-14 touch-pan-y overflow-hidden border-b border-border/60 outline-none",
           dragging && "opacity-50",
         )}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 flex w-28 items-center justify-end bg-red-600 pr-5 text-white"
+        >
+          <Trash2 className="size-5" />
+        </div>
+        <div
+          ref={contentRef}
+          className={cn(
+            "relative flex h-full items-center gap-2 bg-background px-2 transition-transform duration-150 ease-out group-hover:bg-accent/40 group-focus-visible:bg-accent/60",
+            isCurrent && "bg-accent/30",
+          )}
+        >
+          <button
+            type="button"
+            aria-label={`Drag ${title}`}
+            title="Drag to reorder"
+            data-testid="queue-drag-handle"
+            onPointerDown={(event) => onGripPointerDown(event, item, queueIndex)}
+            onPointerMove={onGripPointerMove}
+            onPointerUp={onGripPointerUp}
+            onPointerCancel={onGripPointerCancel}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <GripVertical className="size-4" />
+          </button>
+          <PlayerCover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
+          <div
+            data-testid={isCurrent ? "queue-current" : undefined}
+            className="min-w-0 flex-1"
+          >
+            <p className="truncate text-sm font-medium">{title}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              <ArtistNames ids={track?.artistIds ?? []} />
+            </p>
+          </div>
+          <span className="hidden w-10 shrink-0 text-right text-xs text-muted-foreground tabular sm:block">
+            {track === undefined ? "" : formatTime(track.durationMs)}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            aria-label={`Remove ${title} from queue`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemove(item);
+            }}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
         {dropEdge !== null && (
           <span
             aria-hidden="true"
             className={cn(
-              "pointer-events-none absolute inset-x-0 h-0.5 bg-primary",
+              "pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary",
               dropEdge === "before" ? "top-0" : "bottom-0",
             )}
           />
         )}
-        <button
-          type="button"
-          aria-label={`Drag ${title}`}
-          title="Drag to reorder"
-          data-testid="queue-drag-handle"
-          onPointerDown={(event) => onGripPointerDown(event, item, queueIndex)}
-          onPointerMove={onGripPointerMove}
-          onPointerUp={onGripPointerUp}
-          onPointerCancel={onGripPointerCancel}
-          onClick={(event) => event.stopPropagation()}
-          className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <GripVertical className="size-4" />
-        </button>
-        <PlayerCover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            <ArtistNames ids={track?.artistIds ?? []} />
-          </p>
-        </div>
-        <span className="hidden w-10 shrink-0 text-right text-xs text-muted-foreground tabular sm:block">
-          {track === undefined ? "" : formatTime(track.durationMs)}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 text-muted-foreground"
-          aria-label={`Remove ${title} from queue`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove(item);
-          }}
-        >
-          <X className="size-4" />
-        </Button>
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onClick={() => player.jump(queueIndex)}>Play</ContextMenuItem>
@@ -182,7 +299,13 @@ function QueueItemRow({
   );
 }
 
-export default function QueuePanel() {
+export default function QueuePanel({
+  fullscreen = false,
+  onClose,
+}: {
+  fullscreen?: boolean;
+  onClose?: () => void;
+} = {}) {
   const queue = usePlayerSelector((state) => state.queue);
   const parentRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
@@ -196,7 +319,15 @@ export default function QueuePanel() {
   const [dropTarget, setDropTarget] = useState<{ queueIndex: number; edge: DropEdge } | null>(
     null,
   );
-  const rows = useMemo(() => buildQueueRows(queue.items, queue.index), [queue]);
+  const rows = useMemo<QueueRow[]>(() => {
+    if (!fullscreen) return buildQueueRows(queue.items, queue.index);
+    return queue.items.map((item, queueIndex) => ({
+      type: "item",
+      key: `item:${item.id}`,
+      item,
+      queueIndex,
+    }));
+  }, [fullscreen, queue]);
   const currentItem = queue.items[queue.index];
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -328,13 +459,30 @@ export default function QueuePanel() {
     player.moveQueueItem(item.id, target);
   };
 
+  const countLabel = queue.items.length === 1 ? "1 track" : `${queue.items.length} tracks`;
   return (
     <div data-testid="queue-panel" className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+        {onClose !== undefined && (
+          <Button
+            variant="ghost"
+            size="icon"
+            data-testid="queue-back"
+            aria-label="Back to player"
+            className="shrink-0"
+            onClick={onClose}
+          >
+            <ArrowLeft className="size-5" />
+          </Button>
+        )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{queue.contextLabel ?? "Queue"}</p>
+          <p className="truncate text-sm font-medium">
+            {fullscreen ? "Queue" : queue.contextLabel ?? "Queue"}
+          </p>
           <p className="text-xs text-muted-foreground">
-            {queue.items.length === 1 ? "1 track" : `${queue.items.length} tracks`}
+            {fullscreen && queue.contextLabel !== null
+              ? `${queue.contextLabel} · ${countLabel}`
+              : countLabel}
           </p>
         </div>
         <Button
@@ -357,7 +505,7 @@ export default function QueuePanel() {
         </div>
       ) : (
         <>
-          {currentItem !== undefined && (
+          {!fullscreen && currentItem !== undefined && (
             <CurrentItem item={currentItem} contextLabel={queue.contextLabel} />
           )}
           <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
@@ -390,6 +538,7 @@ export default function QueuePanel() {
                           dropEdge={
                             dropTarget?.queueIndex === row.queueIndex ? dropTarget.edge : null
                           }
+                          isCurrent={fullscreen && row.queueIndex === queue.index}
                           onGripPointerDown={onGripPointerDown}
                           onGripPointerMove={onGripPointerMove}
                           onGripPointerUp={onGripPointerUp}

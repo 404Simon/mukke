@@ -16,6 +16,31 @@ function ratioFromPointer(element: HTMLElement, clientX: number): number {
   return clampRatio((clientX - rect.left) / rect.width);
 }
 
+const positionPainters = new Set<() => void>();
+let positionFrame = 0;
+
+function runPositionPainters() {
+  positionFrame = 0;
+  for (const painter of Array.from(positionPainters)) painter();
+  if (positionPainters.size > 0) {
+    positionFrame = requestAnimationFrame(runPositionPainters);
+  }
+}
+
+function subscribePositionPaint(painter: () => void): () => void {
+  positionPainters.add(painter);
+  if (positionFrame === 0) {
+    positionFrame = requestAnimationFrame(runPositionPainters);
+  }
+  return () => {
+    positionPainters.delete(painter);
+    if (positionPainters.size === 0 && positionFrame !== 0) {
+      cancelAnimationFrame(positionFrame);
+      positionFrame = 0;
+    }
+  };
+}
+
 // Paused: paint once synchronously, no rAF loop.
 export function usePositionPaint(
   playing: boolean,
@@ -29,13 +54,7 @@ export function usePositionPaint(
       paintRef.current();
       return;
     }
-    let frame = 0;
-    const tick = () => {
-      paintRef.current();
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    return subscribePositionPaint(() => paintRef.current());
   }, [playing, ...deps]);
 }
 
