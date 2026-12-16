@@ -1,14 +1,14 @@
 import { useRouter } from "@tanstack/react-router";
 import { AudioLines, ChevronDown, ListMusic, MicVocal } from "lucide-react";
 import { useState } from "react";
-import { player } from "../../audio";
 import { useAlbum, useTrack } from "../../data/store";
 import { useRegistry } from "../../shell/registry";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
+import { cn } from "../../ui/utils";
 import { PlayerCover } from "./Cover";
-import { RepeatButton, ShuffleButton } from "./ModeButtons";
+import { ModeButtons } from "./ModeButtons";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import { SeekBar } from "./SeekBar";
 import { ArtistNames } from "./TrackInfo";
@@ -26,27 +26,18 @@ export function PhoneNowPlaying({
 }) {
   const router = useRouter();
   const trackId = usePlayerSelector((state) => state.trackId);
-  const eternalEnabled = usePlayerSelector((state) => state.eternal.enabled);
-  const eternalStatus = usePlayerSelector((state) => state.eternal.status);
   const track = useTrack(trackId ?? "");
   const album = useAlbum(track?.albumId ?? "");
   const topbarRight = useRegistry((state) => state.topbarRight);
   const [activeView, setActiveView] = useState<ActiveView>("cover");
   const [queueOpen, setQueueOpen] = useState(false);
-  const eternalBusy = eternalStatus === "loading" || eternalStatus === "analysing";
 
   const toggleLyrics = () => {
     setActiveView((current) => (current === "lyrics" ? "cover" : "lyrics"));
   };
 
   const toggleEternal = () => {
-    if (activeView === "eternal") {
-      setActiveView("cover");
-      if (eternalEnabled) player.setEternal(false);
-      return;
-    }
-    if (!eternalEnabled) player.setEternal(true);
-    setActiveView("eternal");
+    setActiveView((current) => (current === "eternal" ? "cover" : "eternal"));
   };
 
   if (queueOpen) {
@@ -74,6 +65,36 @@ export function PhoneNowPlaying({
       <span className="min-w-0 flex-1 truncate text-center text-xs font-medium tracking-wide text-muted-foreground uppercase">
         Now playing
       </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        data-testid="now-playing-lyrics"
+        aria-label="Lyrics"
+        title="Lyrics"
+        aria-pressed={activeView === "lyrics"}
+        className={cn(
+          "text-muted-foreground",
+          activeView === "lyrics" && "bg-accent text-foreground",
+        )}
+        onClick={toggleLyrics}
+      >
+        <MicVocal />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        data-testid="now-playing-eternal"
+        aria-label="Eternal view"
+        title="Eternal view"
+        aria-pressed={activeView === "eternal"}
+        className={cn(
+          "text-muted-foreground",
+          activeView === "eternal" && "bg-accent text-foreground",
+        )}
+        onClick={toggleEternal}
+      >
+        <AudioLines />
+      </Button>
       <Button
         variant="ghost"
         size="icon"
@@ -150,37 +171,6 @@ export function PhoneNowPlaying({
         >
           {stage}
         </div>
-        <div
-          role="group"
-          aria-label="Player view"
-          className="mt-3 flex shrink-0 items-center justify-center gap-2"
-        >
-          <Button
-            variant={activeView === "lyrics" ? "default" : "outline"}
-            data-testid="now-playing-lyrics"
-            aria-pressed={activeView === "lyrics"}
-            className="gap-1.5"
-            onClick={toggleLyrics}
-          >
-            <MicVocal className="size-4" />
-            Lyrics
-          </Button>
-          <Button
-            variant={activeView === "eternal" ? "default" : "outline"}
-            data-testid="now-playing-eternal"
-            aria-label="Eternal"
-            aria-pressed={activeView === "eternal"}
-            className="gap-1.5"
-            onClick={toggleEternal}
-          >
-            {eternalBusy ? (
-              <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : (
-              <AudioLines className="size-4" />
-            )}
-            Eternal
-          </Button>
-        </div>
         <div className="mt-3 shrink-0 text-center">
           <h1
             data-testid="now-playing-title"
@@ -204,14 +194,11 @@ export function PhoneNowPlaying({
         className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
       >
         <SeekBar className="w-full" fallbackDurationMs={track.durationMs} />
-        <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <div className="justify-self-start">
-            <ShuffleButton />
-          </div>
+        <div className="mt-1 flex items-center justify-center">
           <Transport size="lg" />
-          <div className="justify-self-end">
-            <RepeatButton />
-          </div>
+        </div>
+        <div className="mt-1 flex items-center justify-center">
+          <ModeButtons />
         </div>
       </section>
     </div>

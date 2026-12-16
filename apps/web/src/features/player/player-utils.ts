@@ -56,6 +56,25 @@ export function findActiveLine(
 
 export type DropEdge = "before" | "after";
 
+export interface DropTarget {
+  queueIndex: number;
+  edge: DropEdge;
+}
+
+export interface QueueDropEntry {
+  start: number;
+  height: number;
+  queueIndex: number | null;
+  isItem: boolean;
+}
+
+export interface QueueDropLayout {
+  entries: QueueDropEntry[];
+  total: number;
+  firstQueueIndex: number | null;
+  lastQueueIndex: number | null;
+}
+
 export function moveTargetIndex(
   sourceIndex: number,
   targetIndex: number,
@@ -98,4 +117,104 @@ export function buildQueueRows(items: readonly QueueItem[], currentIndex: number
     }
   }
   return rows;
+}
+
+export function buildQueueDropLayout(
+  rows: readonly QueueRow[],
+  headerHeight: number,
+  itemHeight: number,
+): QueueDropLayout {
+  const nextQueueIndexes: (number | null)[] = Array.from({ length: rows.length }, () => null);
+  let nextItem: number | null = null;
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row === undefined) continue;
+    if (row.type === "item") nextItem = row.queueIndex;
+    nextQueueIndexes[index] = nextItem;
+  }
+  const entries: QueueDropEntry[] = [];
+  let offset = 0;
+  let lastQueueIndex: number | null = null;
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (row === undefined) continue;
+    const height = row.type === "header" ? headerHeight : itemHeight;
+    if (row.type === "item") {
+      lastQueueIndex = row.queueIndex;
+      entries.push({ start: offset, height, queueIndex: row.queueIndex, isItem: true });
+    } else {
+      entries.push({
+        start: offset,
+        height,
+        queueIndex: nextQueueIndexes[index] ?? null,
+        isItem: false,
+      });
+    }
+    offset += height;
+  }
+  return {
+    entries,
+    total: offset,
+    firstQueueIndex: entries[0]?.queueIndex ?? null,
+    lastQueueIndex,
+  };
+}
+
+export function findDropTarget(
+  layout: QueueDropLayout,
+  y: number,
+  out: DropTarget,
+): DropTarget | null {
+  const { entries, total, firstQueueIndex, lastQueueIndex } = layout;
+  if (y < 0) {
+    if (firstQueueIndex === null) return null;
+    out.queueIndex = firstQueueIndex;
+    out.edge = "before";
+    return out;
+  }
+  if (y < total && entries.length > 0) {
+    let low = 0;
+    let high = entries.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      const entry = entries[middle];
+      if (entry !== undefined && entry.start <= y) low = middle;
+      else high = middle - 1;
+    }
+    const entry = entries[low];
+    if (entry !== undefined && y >= entry.start && y < entry.start + entry.height) {
+      if (entry.queueIndex !== null) {
+        out.queueIndex = entry.queueIndex;
+        out.edge = entry.isItem && y - entry.start >= entry.height / 2 ? "after" : "before";
+        return out;
+      }
+    }
+  }
+  if (lastQueueIndex === null) return null;
+  out.queueIndex = lastQueueIndex;
+  out.edge = "after";
+  return out;
+}
+
+export function findFullscreenDropTarget(
+  itemCount: number,
+  y: number,
+  itemHeight: number,
+  out: DropTarget,
+): DropTarget | null {
+  if (itemCount <= 0) return null;
+  if (y < 0) {
+    out.queueIndex = 0;
+    out.edge = "before";
+    return out;
+  }
+  if (y < itemCount * itemHeight) {
+    const queueIndex = Math.floor(y / itemHeight);
+    out.queueIndex = queueIndex;
+    out.edge = y - queueIndex * itemHeight < itemHeight / 2 ? "before" : "after";
+    return out;
+  }
+  out.queueIndex = itemCount - 1;
+  out.edge = "after";
+  return out;
 }

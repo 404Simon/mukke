@@ -249,6 +249,14 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
 
     const lyricsToggle = nowPlaying.getByTestId("now-playing-lyrics");
     const eternalToggle = nowPlaying.getByTestId("now-playing-eternal");
+    const eternalMode = nowPlaying.getByTestId("player-eternal");
+    await expect(lyricsToggle).toBeVisible();
+    await expect(eternalToggle).toBeVisible();
+    await expect(nowPlaying.getByTestId("player-shuffle")).toBeVisible();
+    await expect(nowPlaying.getByTestId("player-repeat")).toBeVisible();
+    await expect(eternalMode).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+
     await expect(lyricsToggle).toHaveAttribute("aria-pressed", "false");
     await lyricsToggle.click();
     await expect(lyricsToggle).toHaveAttribute("aria-pressed", "true");
@@ -260,10 +268,18 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
     await expect(lyricsToggle).toHaveAttribute("aria-pressed", "false");
     await expect(nowPlaying.getByTestId("lyrics-panel")).toHaveCount(0);
     await expect(nowPlaying.getByTestId("eternal-panel")).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
     await eternalToggle.click();
     await expect(eternalToggle).toHaveAttribute("aria-pressed", "false");
     await expect(nowPlaying.getByTestId("eternal-panel")).toHaveCount(0);
     await expect(stage.locator('img, [data-slot="cover-fallback"]').first()).toBeVisible();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
+
+    await eternalMode.click();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "true");
+    await expect(eternalToggle).toHaveAttribute("aria-pressed", "false");
+    await eternalMode.click();
+    await expect(eternalMode).toHaveAttribute("aria-pressed", "false");
 
     const picker = nowPlaying.getByTestId("connect-device-picker");
     await expect(picker).toBeVisible({ timeout: 15_000 });
@@ -282,13 +298,50 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
     expect(queueBox.height).toBeGreaterThan(850);
     expect(queueBox.width).toBeGreaterThan(400);
     await expect(nowPlaying.getByTestId("player-toggle")).toHaveCount(0);
+    await expect(nowPlaying.getByTestId("player-eternal")).toHaveCount(0);
     await expect(queue.getByTestId("queue-current")).toContainText("Morning");
+
+    const duskRow = queue.getByTestId("queue-item").filter({ hasText: "Dusk" });
+    await duskRow.getByTestId("queue-drag-handle").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
+
+    const session = await context.newCDPSession(page);
+    const headerTitle = queue.locator("p").filter({ hasText: "Queue" }).first();
+    const headerBox = await headerTitle.boundingBox();
+    expect(headerBox).not.toBeNull();
+    if (headerBox === null) return;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: headerBox.x + headerBox.width / 2, y: headerBox.y + headerBox.height / 2, id: 8 },
+      ],
+    });
+    await page.waitForTimeout(650);
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    const dawnRow = queue.getByTestId("queue-item").filter({ hasText: "Dawn" });
+    const dawnBox = await dawnRow.boundingBox();
+    expect(dawnBox).not.toBeNull();
+    if (dawnBox === null) return;
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [
+        { x: dawnBox.x + dawnBox.width / 2, y: dawnBox.y + dawnBox.height / 2, id: 9 },
+      ],
+    });
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
 
     const eveningRow = queue.getByTestId("queue-item").filter({ hasText: "Evening" });
     const rowBox = await eveningRow.boundingBox();
     expect(rowBox).not.toBeNull();
     if (rowBox === null) return;
-    const session = await context.newCDPSession(page);
     const y = rowBox.y + rowBox.height / 2;
     const startX = rowBox.x + rowBox.width * 0.8;
     await session.send("Input.dispatchTouchEvent", {
