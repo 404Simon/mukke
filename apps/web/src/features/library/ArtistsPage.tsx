@@ -1,15 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Users } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import type { Artist } from "../../api/types";
-import {
-  store,
-  useArtistAlbums,
-  useArtistTracks,
-  useArtists,
-  type ArtistSort,
-} from "../../data/store";
+import { useArtistCounts, useArtists, type ArtistSort } from "../../data/store";
 import { EmptyState } from "../../ui/empty-state";
 import {
   Select,
@@ -20,7 +14,6 @@ import {
 } from "../../ui/select";
 import { Cover } from "../playlists/Cover";
 import { formatCount } from "../playlists/format";
-import { useStoreVersion } from "./hooks";
 
 const ROW_HEIGHT = 64;
 
@@ -33,9 +26,8 @@ function isArtistSort(value: string): value is ArtistSort {
   return SORT_OPTIONS.some((option) => option.value === value);
 }
 
-function ArtistRow({ artist }: { artist: Artist }) {
-  const tracks = useArtistTracks(artist.id);
-  const albums = useArtistAlbums(artist.id);
+const ArtistRow = memo(function ArtistRow({ artist }: { artist: Artist }) {
+  const counts = useArtistCounts(artist.id);
   return (
     <Link
       to="/artists/$id"
@@ -53,34 +45,23 @@ function ArtistRow({ artist }: { artist: Artist }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{artist.name}</p>
         <p className="truncate text-xs text-muted-foreground tabular">
-          {formatCount(tracks.length, "track")} · {formatCount(albums.length, "album")}
+          {formatCount(counts.tracks, "track")} · {formatCount(counts.albums, "album")}
         </p>
       </div>
     </Link>
   );
-}
+});
 
 export function ArtistsPage() {
   const [sort, setSort] = useState<ArtistSort>("name");
-  const version = useStoreVersion();
-  const named = useArtists("name");
-  const artists = useMemo(() => {
-    void version;
-    if (sort === "name") return named;
-    return [...named].sort((a, b) => {
-      const countDiff = store.getArtistTracks(b.id).length - store.getArtistTracks(a.id).length;
-      if (countDiff !== 0) return countDiff;
-      if (a.sortName !== b.sortName) return a.sortName < b.sortName ? -1 : 1;
-      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    });
-  }, [named, sort, version]);
+  const artists = useArtists(sort);
   const parentRef = useRef<HTMLDivElement | null>(null);
   const virtualizer = useVirtualizer({
     count: artists.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => ROW_HEIGHT,
     getItemKey: (index) => artists[index]?.id ?? index,
-    overscan: 8,
+    overscan: 6,
   });
 
   return (
@@ -119,7 +100,7 @@ export function ArtistsPage() {
           />
         </div>
       ) : (
-        <div ref={parentRef} data-testid="artists-list" className="min-h-0 flex-1 overflow-auto">
+        <div ref={parentRef} data-testid="artists-list" className="min-h-0 flex-1 overflow-auto overscroll-contain">
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const artist = artists[virtualRow.index];

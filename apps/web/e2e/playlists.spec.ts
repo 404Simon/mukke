@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
@@ -250,7 +250,7 @@ test("like and unlike tracks, albums and artists", async ({ page }) => {
       response.url().includes(`/api/v1/likes/track/${first!.id}`) &&
       response.request().method() === "DELETE",
   );
-  await page.getByRole("button", { name: `Unlike ${first!.title}` }).click();
+  await likedRow.getByRole("button", { name: `Unlike ${first!.title}` }).click();
   expect((await unlike).ok()).toBe(true);
   await expect(likedRow).toHaveCount(0);
   await expect(page.getByText("No liked tracks")).toBeVisible();
@@ -539,4 +539,141 @@ test("two browsers logged in as the same user sync playlist changes within 1 s",
     await pageA.context.close();
     await contextB.close();
   }
+});
+
+async function loginPhone(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("main [data-slot='spinner']")).toHaveCount(0);
+}
+
+test("phone: tapping liked, playlist and history rows plays them", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  let playlistId = "";
+  let trackId = "";
+  try {
+    await loginPhone(page);
+    const library = await fetchLibrary(page);
+    const first = library.tracks[0]!;
+    const second = library.tracks[1]!;
+    trackId = first.id;
+    expect(second).toBeDefined();
+
+    const like = await page.request.put(`/api/v1/likes/track/${first.id}`, {
+      headers: { "X-Mukke": "1" },
+    });
+    expect(like.ok()).toBe(true);
+    await page.goto("/liked");
+    const likedRow = page.locator(`[data-testid="liked-track"][data-item-id="${first.id}"]`);
+    await expect(likedRow).toBeVisible();
+    await expect(
+      likedRow.getByRole("button", { name: `Actions for ${first.title}` }),
+    ).toBeVisible();
+    const likedMedia = page.waitForRequest((request) =>
+      request.url().includes(`/api/v1/media/tracks/${first.id}/original`),
+    );
+    await likedRow.tap();
+    await likedMedia;
+
+    const created = await page.request.post("/api/v1/playlists", {
+      headers: { "X-Mukke": "1" },
+      data: { name: `Phone ${Date.now()}` },
+    });
+    expect(created.ok()).toBe(true);
+    playlistId = ((await created.json()) as { id: string }).id;
+    const added = await page.request.post(`/api/v1/playlists/${playlistId}/items`, {
+      headers: { "X-Mukke": "1" },
+      data: { trackIds: [first.id] },
+    });
+    expect(added.ok()).toBe(true);
+    await page.goto(`/playlists/${playlistId}`);
+    const playlistRow = page.getByTestId("playlist-item");
+    await expect(playlistRow).toBeVisible();
+    await expect(
+      playlistRow.getByRole("button", { name: `Actions for ${first.title}` }),
+    ).toBeVisible();
+    const playlistMedia = page.waitForRequest((request) =>
+      request.url().includes(`/api/v1/media/tracks/${first.id}/original`),
+    );
+    await playlistRow.tap();
+    await playlistMedia;
+    await playlistRow.getByTestId("playlist-select").tap();
+    await expect(page.getByText("1 selected")).toBeVisible();
+
+    const seeded = await page.request.post("/api/v1/plays", {
+      headers: { "X-Mukke": "1" },
+      data: { trackId: second.id, startedAt: Date.now(), playedMs: 1000, completed: false },
+    });
+    expect(seeded.status()).toBe(204);
+    await page.goto("/history");
+    const historyRow = page.getByTestId("history-item").first();
+    await expect(historyRow).toContainText(second.title);
+    await expect(
+      historyRow.getByRole("button", { name: `Actions for ${second.title}` }),
+    ).toBeVisible();
+    const historyMedia = page.waitForRequest((request) =>
+      request.url().includes(`/api/v1/media/tracks/${second.id}/original`),
+    );
+    await historyRow.tap();
+    await historyMedia;
+    expect(errors).toEqual([]);
+  } finally {
+    if (playlistId.length > 0) {
+      await page.request.delete(`/api/v1/playlists/${playlistId}`, {
+        headers: { "X-Mukke": "1" },
+      });
+    }
+    if (trackId.length > 0) {
+      await page.request.delete(`/api/v1/likes/track/${trackId}`, {
+        headers: { "X-Mukke": "1" },
+      });
+    }
+    await context.close();
+  }
+});
+
+test("history scroll position is restored after navigating away and back", async ({ page }) => {
+  const errors = watchErrors(page);
+  await login(page, true);
+  const library = await fetchLibrary(page);
+  const track = library.tracks[0]!;
+  const now = Date.now();
+  for (let i = 0; i < 60; i += 1) {
+    const response = await page.request.post("/api/v1/plays", {
+      headers: { "X-Mukke": "1" },
+      data: { trackId: track.id, startedAt: now - i * 1000, playedMs: 1000, completed: false },
+    });
+    expect(response.status()).toBe(204);
+  }
+  await page.goto("/history");
+  await expect(page.getByTestId("history-item").first()).toBeVisible();
+  await page.getByTestId("history-list").evaluate((element) => {
+    element.scrollTop = 900;
+  });
+  await expect
+    .poll(() =>
+      page.getByTestId("history-list").evaluate((element) => element.scrollTop > 500),
+    )
+    .toBe(true);
+  await sidebar(page).getByRole("link", { name: "Tracks", exact: true }).click();
+  await expect(page).toHaveURL(/\/tracks$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/history$/);
+  await expect(page.getByTestId("history-item").first()).toBeVisible();
+  await expect
+    .poll(() =>
+      page.getByTestId("history-list").evaluate((element) => element.scrollTop > 500),
+    )
+    .toBe(true);
+  expect(errors).toEqual([]);
 });

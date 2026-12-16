@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
+import { memo } from "react";
 import type { Album } from "../../api/types";
 import { useAlbumTracks, useArtist } from "../../data/store";
 import { Button } from "../../ui/button";
@@ -7,7 +8,15 @@ import { cn } from "../../ui/utils";
 import { Cover } from "../playlists/Cover";
 import { playTrackIds } from "./actions";
 
-export function AlbumCard({ album, className }: { album: Album; className?: string }) {
+export const AlbumCard = memo(function AlbumCard({
+  album,
+  className,
+  sizes = "(min-width: 640px) 168px, 148px",
+}: {
+  album: Album;
+  className?: string;
+  sizes?: string;
+}) {
   const artist = useArtist(album.artistId);
   const tracks = useAlbumTracks(album.id);
   return (
@@ -30,13 +39,13 @@ export function AlbumCard({ album, className }: { album: Album; className?: stri
             artworkId={album.artworkId}
             alt={album.title}
             className="aspect-square w-full rounded-[var(--radius-md)]"
-            sizes="(min-width: 640px) 168px, 148px"
+            sizes={sizes}
           />
         </Link>
         <Button
           size="icon"
           aria-label={`Play ${album.title}`}
-          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
           disabled={tracks.length === 0}
           onClick={(event) => {
             event.preventDefault();
@@ -66,7 +75,7 @@ export function AlbumCard({ album, className }: { album: Album; className?: stri
       </div>
     </div>
   );
-}
+});
 
 export function AlbumRow({
   albums,
@@ -81,7 +90,10 @@ export function AlbumRow({
       className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]"
     >
       {albums.map((album) => (
-        <div key={album.id} className="w-36 shrink-0 sm:w-40">
+        <div
+          key={album.id}
+          className="w-36 shrink-0 [content-visibility:auto] [contain-intrinsic-size:160px_220px] sm:w-40"
+        >
           <AlbumCard album={album} />
         </div>
       ))}

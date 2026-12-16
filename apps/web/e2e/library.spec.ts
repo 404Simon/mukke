@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
@@ -209,9 +209,15 @@ test("tracks table sorts, multi-selects and uses the context menu", async ({ pag
   await page.getByRole("button", { name: "Sort by title" }).click();
   await expect(rows.first()).toContainText(ascOrder[0]!.title);
 
+  const playRequest = page.waitForRequest((request) =>
+    request.url().includes(`/api/v1/media/tracks/${ascOrder[0]!.id}/original`),
+  );
+  await rows.nth(0).click({ position: { x: 200, y: 20 } });
+  await playRequest;
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+  await page.keyboard.down("Control");
   await rows.nth(0).click({ position: { x: 200, y: 20 } });
   await expect(page.getByTestId("selection-bar")).toContainText("1 selected");
-  await page.keyboard.down("Control");
   await rows.nth(2).click({ position: { x: 200, y: 20 } });
   await page.keyboard.up("Control");
   await expect(page.getByTestId("selection-bar")).toContainText("2 selected");
@@ -354,6 +360,8 @@ test("keyboard list navigation and palette commands", async ({ page }) => {
   );
   await page.keyboard.press("Enter");
   await mediaRequest;
+  await page.keyboard.press(" ");
+  await expect(page.getByTestId("selection-bar")).toContainText("1 selected");
 
   await page.keyboard.press("Control+k");
   const palette = page.getByLabel("Search library, playlists and commands");
@@ -416,4 +424,101 @@ test("guests browse without like and playlist actions", async ({ page, request }
   await palette.fill("Like or unlike selection");
   await expect(page.getByRole("option", { name: /^Like or unlike selection/ })).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+async function loginPhone(page: Page): Promise<void> {
+  await page.goto("/login");
+  await page.getByLabel("Username").fill(E2E_USERNAME);
+  await page.getByLabel("Password").fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator("main [data-slot='spinner']")).toHaveCount(0);
+}
+
+async function phoneContext(browser: Browser) {
+  return browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+}
+
+test("phone: tapping a track row plays it, actions and checkbox are visible", async ({
+  browser,
+}) => {
+  const context = await phoneContext(browser);
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await loginPhone(page);
+    const library = await fetchLibrary(page);
+    expect(library.tracks.length).toBeGreaterThan(0);
+    await page.goto("/tracks");
+    const rows = page.getByTestId("track-row");
+    await expect(rows.first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sort by album" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sort by added" })).toHaveCount(0);
+    const firstId = await rows.first().getAttribute("data-track-id");
+    expect(firstId).toBeTruthy();
+    const mediaRequest = page.waitForRequest((request) =>
+      request.url().includes(`/api/v1/media/tracks/${firstId}/original`),
+    );
+    await rows.first().tap();
+    await mediaRequest;
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+    const actions = page.getByTestId("track-actions").first();
+    await expect(actions).toBeVisible();
+    await actions.tap();
+    await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toHaveCount(0);
+    await rows.first().getByTestId("track-select").tap();
+    await expect(page.getByTestId("selection-bar")).toContainText("1 selected");
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("phone: back from an album returns to the grid and unfolding keeps the first album visible", async ({
+  browser,
+}) => {
+  const context = await phoneContext(browser);
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await loginPhone(page);
+    await page.goto("/albums");
+    await expect(page.getByRole("heading", { name: "Albums" })).toBeVisible();
+    const grid = page.getByTestId("album-grid");
+    const firstCard = page.getByTestId("album-card").first();
+    await expect(firstCard).toBeVisible();
+    const firstId = await firstCard.getAttribute("data-album-id");
+    expect(firstId).toBeTruthy();
+    const firstAfter = page.locator(
+      `[data-testid="album-card"][data-album-id="${firstId}"]`,
+    );
+    await firstCard.locator("a").first().tap();
+    await expect(page).toHaveURL(new RegExp(`/albums/${firstId}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/albums$/);
+    await expect(firstAfter).toBeVisible();
+    await page.setViewportSize({ width: 840, height: 880 });
+    await expect
+      .poll(async () => {
+        const gridBox = await grid.boundingBox();
+        const cardBox = await firstAfter.boundingBox();
+        return (
+          gridBox !== null &&
+          cardBox !== null &&
+          cardBox.y >= gridBox.y - 1 &&
+          cardBox.y < gridBox.y + gridBox.height
+        );
+      })
+      .toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });

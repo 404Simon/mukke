@@ -1,24 +1,16 @@
 import { ListEnd, ListPlus, Music2, Play, X } from "lucide-react";
-import { useMemo, useState } from "react";
-import { store } from "../../data/store";
+import { useCallback, useMemo, useState } from "react";
+import type { SortDir, TrackSort } from "../../data/sort";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { formatCount } from "../playlists/format";
 import { playNextIds, playTrackIds, queueIds } from "./actions";
-import { useStoreVersion } from "./hooks";
-import {
-  sortTracks,
-  updateSelection,
-  type SelectionMods,
-  type SelectionState,
-  type SortDir,
-  type TrackSort,
-} from "./logic";
+import { useSortedTracks } from "./hooks";
+import { updateSelection, type SelectionMods, type SelectionState } from "./logic";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
 
 export function TracksPage() {
-  const version = useStoreVersion();
   const [sort, setSort] = useState<TrackSort>("title");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [selection, setSelection] = useState<SelectionState>({
@@ -26,17 +18,8 @@ export function TracksPage() {
     anchor: null,
   });
 
-  const sortedIds = useMemo(() => {
-    void version;
-    const tracks = sortTracks(
-      store.snapshot().tracks,
-      sort,
-      sortDir,
-      (artistId) => store.getArtist(artistId)?.name ?? "",
-      (albumId) => store.getAlbum(albumId)?.title ?? "",
-    );
-    return tracks.map((track) => track.id);
-  }, [version, sort, sortDir]);
+  const sortedTracks = useSortedTracks(sort, sortDir);
+  const sortedIds = useMemo(() => sortedTracks.map((track) => track.id), [sortedTracks]);
 
   const selectedIds = useMemo(
     () => sortedIds.filter((id) => selection.selected.has(id)),
@@ -52,9 +35,12 @@ export function TracksPage() {
     }
   }
 
-  function onSelectTrack(trackId: string, mods: SelectionMods) {
-    setSelection((current) => updateSelection(current, trackId, sortedIds, mods));
-  }
+  const onSelectTrack = useCallback(
+    (trackId: string, mods: SelectionMods) => {
+      setSelection((current) => updateSelection(current, trackId, sortedIds, mods));
+    },
+    [sortedIds],
+  );
 
   useRegisterCommands(
     () =>

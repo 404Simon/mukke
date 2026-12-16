@@ -1,7 +1,8 @@
-import { ChartBar, Clock, History as HistoryIcon, Play } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChartBar, Clock, Ellipsis, History as HistoryIcon, Play } from "lucide-react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import { useArtist, useAlbum, useTrack } from "../../data/store";
+import { cssPx } from "../../shell/media";
 import { Button } from "../../ui/button";
 import {
   ContextMenu,
@@ -12,6 +13,7 @@ import {
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "../../ui/tabs";
+import { showContextMenuAt } from "../library/context-menu";
 import { AddToPlaylistMenuItems } from "./AddToPlaylistMenuItems";
 import type { HistoryItem, StatsRange, TopKind, TopStat } from "./api-types";
 import { ArtistNames } from "./Artists";
@@ -24,62 +26,70 @@ import { playTracks } from "./playback";
 import { VirtualList } from "./VirtualList";
 
 const HISTORY_PAGE_SIZE = 100;
-const ROW_HEIGHT = 56;
+const ROW_HEIGHT = cssPx("--row-h", 48);
 const DAY_HEADER_HEIGHT = 32;
 
-function HistoryTrackRow({ item }: { item: HistoryItem }) {
+const HistoryTrackRow = memo(function HistoryTrackRow({ item }: { item: HistoryItem }) {
   const track = useTrack(item.trackId);
   const title = track?.title ?? "Unknown track";
   return (
-    <ContextMenu>
-      <ContextMenuTrigger
-        data-testid="history-item"
-        data-item-id={item.id}
-        data-track-id={item.trackId}
-        onDoubleClick={() => playTracks([item.trackId], 0, "History")}
-        className="flex h-14 items-center gap-3 border-b border-border/60 px-3 hover:bg-accent/40 sm:px-4"
+    <div
+      data-testid="history-item"
+      data-item-id={item.id}
+      data-track-id={item.trackId}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("button, a") !== null) return;
+        playTracks([item.trackId], 0, "History");
+      }}
+      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 sm:px-4"
+    >
+      <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          <ArtistNames ids={track?.artistIds ?? []} />
+        </p>
+      </div>
+      <div className="hidden shrink-0 flex-col items-end text-right text-xs text-muted-foreground tabular sm:flex">
+        <span>
+          {new Date(item.startedAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </span>
+        <span>
+          {item.completed ? "Played" : "Skipped"} {formatDuration(item.playedMs)}
+        </span>
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-muted-foreground"
+        aria-label={`Play ${title}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          playTracks([item.trackId], 0, "History");
+        }}
       >
-        <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            <ArtistNames ids={track?.artistIds ?? []} />
-          </p>
-        </div>
-        <div className="hidden shrink-0 flex-col items-end text-right text-xs text-muted-foreground tabular sm:flex">
-          <span>
-            {new Date(item.startedAt).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-          </span>
-          <span>
-            {item.completed ? "Played" : "Skipped"} {formatDuration(item.playedMs)}
-          </span>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground"
-          aria-label={`Play ${title}`}
-          onClick={(event) => {
-            event.stopPropagation();
-            playTracks([item.trackId], 0, "History");
-          }}
-        >
-          <Play className="size-4" />
-        </Button>
-        <LikeButton kind="track" itemId={item.trackId} label={title} />
-      </ContextMenuTrigger>
-      <ContextMenuContent>
-        <ContextMenuItem onClick={() => playTracks([item.trackId], 0, "History")}>
-          Play
-        </ContextMenuItem>
-        <AddToPlaylistMenuItems trackIds={[item.trackId]} />
-      </ContextMenuContent>
-    </ContextMenu>
+        <Play className="size-4" />
+      </Button>
+      <LikeButton kind="track" itemId={item.trackId} label={title} />
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Actions for ${title}`}
+        title="Actions"
+        className="text-muted-foreground"
+        onClick={(event) => {
+          event.stopPropagation();
+          showContextMenuAt(event.currentTarget);
+        }}
+      >
+        <Ellipsis className="size-4" />
+      </Button>
+    </div>
   );
-}
+});
 
 function HistoryPanel() {
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -120,6 +130,7 @@ function HistoryPanel() {
   }, [cursor, loadPage]);
 
   const rows = useMemo<HistoryRow[]>(() => groupHistory(items), [items]);
+  const [menuTrackId, setMenuTrackId] = useState<string | null>(null);
 
   if (cursor === undefined && loading) {
     return (
@@ -155,6 +166,18 @@ function HistoryPanel() {
   }
 
   return (
+    <ContextMenu>
+      <ContextMenuTrigger className="flex h-full min-h-0 flex-col"
+        onContextMenu={(event) => {
+          const element = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+          if (element?.dataset.trackId === undefined) {
+            event.preventDefault();
+            return;
+          }
+          setMenuTrackId(element.dataset.trackId);
+        }}
+      >
+        <div className="flex h-full min-h-0 flex-col">
     <VirtualList
       items={rows}
       estimateSize={(index) => (rows[index]?.type === "header" ? DAY_HEADER_HEIGHT : ROW_HEIGHT)}
@@ -188,6 +211,19 @@ function HistoryPanel() {
         )
       }
     />
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        {menuTrackId !== null && (
+          <>
+            <ContextMenuItem onClick={() => playTracks([menuTrackId], 0, "History")}>
+              Play
+            </ContextMenuItem>
+            <AddToPlaylistMenuItems trackIds={[menuTrackId]} />
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -198,7 +234,7 @@ const RANGES: { value: StatsRange; label: string }[] = [
   { value: "all", label: "All time" },
 ];
 
-function TrackStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
+const TrackStatRow = memo(function TrackStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
   const track = useTrack(stat.id);
   const title = track?.title ?? "Unknown track";
   return (
@@ -217,9 +253,9 @@ function TrackStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
       </div>
     </div>
   );
-}
+});
 
-function AlbumStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
+const AlbumStatRow = memo(function AlbumStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
   const album = useAlbum(stat.id);
   const artist = useArtist(album?.artistId ?? "");
   const title = album?.title ?? "Unknown album";
@@ -237,9 +273,9 @@ function AlbumStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
       </div>
     </div>
   );
-}
+});
 
-function ArtistStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
+const ArtistStatRow = memo(function ArtistStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
   const artist = useArtist(stat.id);
   const title = artist?.name ?? "Unknown artist";
   return (
@@ -256,7 +292,7 @@ function ArtistStatRow({ stat, rank }: { stat: TopStat; rank: number }) {
       </div>
     </div>
   );
-}
+});
 
 function StatsSection({
   title,

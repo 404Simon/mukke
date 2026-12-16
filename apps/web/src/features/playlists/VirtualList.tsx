@@ -1,6 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../ui/utils";
+import { useScrollRestore } from "../library/use-scroll-restore";
 
 export interface VirtualListProps<T> {
   items: readonly T[];
@@ -30,8 +31,9 @@ export function VirtualList<T>({
     count: items.length,
     getScrollElement: () => parentRef.current,
     estimateSize,
-    overscan: 8,
+    overscan: 6,
   });
+  useScrollRestore(testId ?? "virtual-list", parentRef, virtualizer);
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems.at(-1)?.index ?? -1;
 
@@ -44,7 +46,7 @@ export function VirtualList<T>({
     <div
       ref={parentRef}
       data-testid={testId}
-      className={cn("h-full overflow-auto", className)}
+      className={cn("h-full overflow-auto overscroll-contain", className)}
     >
       <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
         {virtualItems.map((virtualRow) => {

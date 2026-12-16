@@ -115,13 +115,14 @@ export function AlbumPage({ albumId }: { albumId: string }) {
       <ContextMenu>
         <ContextMenuTrigger
           data-testid="album-header"
-          className="flex shrink-0 flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-end sm:gap-6 sm:p-6"
+          className="flex shrink-0 items-center gap-4 border-b border-border p-4 sm:gap-6 sm:p-6"
         >
           <Cover
             artworkId={album.artworkId}
             alt={album.title}
-            className="size-40 shrink-0 rounded-[var(--radius-lg)] shadow-md sm:size-52"
-            sizes="(min-width: 640px) 208px, 160px"
+            eager
+            className="size-24 shrink-0 rounded-[var(--radius-lg)] shadow-md sm:size-52"
+            sizes="(min-width: 640px) 208px, 96px"
           />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <div className="min-w-0">
@@ -130,7 +131,7 @@ export function AlbumPage({ albumId }: { albumId: string }) {
               </p>
               <h1
                 data-testid="album-title"
-                className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl"
+                className="mt-1 truncate text-2xl font-semibold tracking-tight sm:text-3xl"
               >
                 {album.title}
               </h1>

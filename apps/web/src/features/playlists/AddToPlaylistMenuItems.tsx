@@ -6,7 +6,7 @@ import { addTracksToPlaylist } from "./mutations";
 import { usePlaylistDialogs } from "./playlist-dialogs";
 
 const itemClass =
-  "relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64 pointer-coarse:h-9";
+  "relative flex h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64";
 
 export function AddToPlaylistMenuItems({
   trackIds,

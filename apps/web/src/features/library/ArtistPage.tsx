@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { Heart, Play, Shuffle, UserRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { Album } from "../../api/types";
 import { useSession } from "../../data/session";
@@ -33,6 +33,7 @@ function AlbumSection({ title, albums }: { title: string; albums: readonly Album
 
 export function ArtistPage({ artistId }: { artistId: string }) {
   const router = useRouter();
+  const pageRef = useRef<HTMLDivElement | null>(null);
   const artist = useArtist(artistId);
   const albums = useArtistAlbums(artistId);
   const tracks = useArtistTracks(artistId);
@@ -113,13 +114,14 @@ export function ArtistPage({ artistId }: { artistId: string }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 flex-col gap-4 border-b border-border p-4 sm:flex-row sm:items-end sm:gap-6 sm:p-6">
+    <div ref={pageRef} className="h-full min-h-0 overflow-auto overscroll-contain">
+      <header className="flex items-center gap-4 border-b border-border p-4 sm:gap-6 sm:p-6">
         <Cover
           artworkId={artist.artworkId}
           alt={artist.name}
-          className="size-32 shrink-0 rounded-full shadow-md sm:size-40"
-          sizes="(min-width: 640px) 160px, 128px"
+          eager
+          className="size-20 shrink-0 rounded-full shadow-md sm:size-40"
+          sizes="(min-width: 640px) 160px, 80px"
         />
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="min-w-0">
@@ -158,17 +160,17 @@ export function ArtistPage({ artistId }: { artistId: string }) {
           </div>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6">
+      <div className="flex flex-col gap-4 p-4 sm:p-6">
         {(groups.albums.length > 0 ||
           groups.singlesAndEps.length > 0 ||
           appearsOn.length > 0) && (
-          <div className="flex max-h-[42%] shrink-0 flex-col gap-4 overflow-auto pr-1">
+          <div className="flex flex-col gap-4">
             <AlbumSection title="Albums" albums={groups.albums} />
             <AlbumSection title="Singles and EPs" albums={groups.singlesAndEps} />
             <AlbumSection title="Appears on" albums={appearsOn} />
           </div>
         )}
-        <section className="flex min-h-0 flex-1 flex-col gap-2">
+        <section className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-base font-semibold tracking-tight">Tracks</h2>
             <span className="text-xs text-muted-foreground tabular">
@@ -181,7 +183,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
             <TrackList
               trackIds={trackIds}
               contextLabel={name}
-              className="min-h-0 flex-1"
+              scrollElement={pageRef}
               testId="artist-tracks"
             />
           )}

@@ -18,15 +18,19 @@ import {
   memo,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
+  type RefObject,
 } from "react";
 import { useSession } from "../../data/session";
-import { store, useAlbum, useIsLiked, useTrack } from "../../data/store";
+import { store, useAlbum, useLiked, useTrack } from "../../data/store";
 import { activateScope } from "../../shell/registry";
+import { cssPx } from "../../shell/media";
 import { Button } from "../../ui/button";
 import {
   ContextMenu,
@@ -43,11 +47,17 @@ import { formatDuration } from "../playlists/format";
 import { LikeButton } from "../playlists/LikeButton";
 import { playNextIds, playTrackIds, queueIds, toggleLikeIds } from "./actions";
 import { showContextMenuAt } from "./context-menu";
-import { useCurrentTrackId, useIsPlaying, useStoreVersion } from "./hooks";
+import { useCurrentTrackId, useEntityVersion, useIsPlaying } from "./hooks";
 import { setActiveList, type ListCommand, type ListController } from "./list-control";
-import type { SelectionMods, SortDir, TrackSort } from "./logic";
+import type { SortDir, TrackSort } from "../../data/sort";
+import type { SelectionMods } from "./logic";
+import { useScrollRestore } from "./use-scroll-restore";
 
-export const TRACK_ROW_HEIGHT = 48;
+// Read once: the coarse token is fixed for the session, HTML5 drag is mouse-only.
+const FINE_POINTER =
+  typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
+
+export const TRACK_ROW_HEIGHT = cssPx("--row-h", 48);
 export const TRACK_HEADER_HEIGHT = 32;
 
 type DisplayRow =
@@ -66,6 +76,7 @@ export interface TrackListProps {
   onSortChange?: (sort: TrackSort) => void;
   className?: string;
   testId?: string;
+  scrollElement?: RefObject<HTMLElement | null>;
 }
 
 function formatAdded(ms: number): string {
@@ -104,7 +115,7 @@ function SortHeader({
         onClick={() => onSortChange(column)}
         aria-label={`Sort by ${label.toLowerCase()}`}
         className={cn(
-          "flex h-7 w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
+          "flex h-(--control-h) w-full cursor-pointer items-center gap-1 rounded-[var(--radius-sm)] px-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
           align === "right" && "justify-end",
         )}
       >
@@ -120,17 +131,19 @@ interface TrackRowProps {
   trackIndex: number;
   trackIds: readonly string[];
   variant: "compact" | "table";
+  narrow: boolean;
   gridColumns: string;
   selectedIds?: ReadonlySet<string>;
   selected: boolean;
   selectable: boolean;
   focused: boolean;
   guest: boolean;
+  isCurrent: boolean;
+  playing: boolean;
+  liked: boolean;
   onSelectTrack?: (trackId: string, mods: SelectionMods) => void;
   onFocusRow: (index: number) => void;
   onPlayFrom: (index: number) => void;
-  onGoAlbum: (albumId: string) => void;
-  onGoArtist: (artistId: string) => void;
 }
 
 const TrackRow = memo(function TrackRow({
@@ -138,36 +151,31 @@ const TrackRow = memo(function TrackRow({
   trackIndex,
   trackIds,
   variant,
+  narrow,
   gridColumns,
   selectedIds,
   selected,
   selectable,
   focused,
   guest,
+  isCurrent,
+  playing,
+  liked,
   onSelectTrack,
   onFocusRow,
   onPlayFrom,
-  onGoAlbum,
-  onGoArtist,
 }: TrackRowProps) {
   const track = useTrack(trackId);
   const album = useAlbum(track?.albumId ?? "");
-  const currentTrackId = useCurrentTrackId();
-  const playing = useIsPlaying();
-  const rowLiked = useIsLiked("track", trackId);
   const title = track?.title ?? "Unknown track";
-  const isCurrent = currentTrackId === trackId;
   const contextIds =
     selectedIds !== undefined && selectedIds.size > 0 && selectedIds.has(trackId)
       ? trackIds.filter((id) => selectedIds.has(id))
       : [trackId];
 
   if (track === undefined) {
-    return <div className="h-12 border-b border-border/60" />;
+    return <div className="h-(--row-h) border-b border-border/60" />;
   }
-
-  const firstArtist = track.artistIds[0];
-  const allLiked = contextIds.every((id) => (id === trackId ? rowLiked : store.isLiked("track", id)));
 
   function onDragStart(event: DragEvent<HTMLDivElement>) {
     writeTrackDrag(event.dataTransfer, contextIds);
@@ -175,96 +183,101 @@ const TrackRow = memo(function TrackRow({
 
   function onRowClick(event: ReactMouseEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest("button, a") !== null) return;
-    onSelectTrack?.(trackId, {
-      shiftKey: event.shiftKey,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-    });
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      onSelectTrack?.(trackId, {
+        shiftKey: event.shiftKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+      });
+    } else {
+      onPlayFrom(trackIndex);
+    }
     event.currentTarget.focus({ preventScroll: true });
   }
 
-  function onRowDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
-    if ((event.target as HTMLElement).closest("button, a") !== null) return;
-    onPlayFrom(trackIndex);
+  function onRowKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== " " || event.target !== event.currentTarget) return;
+    if (!selectable) return;
+    event.preventDefault();
+    onSelectTrack?.(trackId, { shiftKey: false, ctrlKey: true, metaKey: false });
   }
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger
-        data-testid="track-row"
-        data-track-id={trackId}
-        data-track-index={trackIndex}
-        data-current={isCurrent ? "" : undefined}
-        data-selected={selected ? "" : undefined}
-        tabIndex={focused ? 0 : -1}
-        draggable
-        onDragStart={onDragStart}
-        onClick={onRowClick}
-        onDoubleClick={onRowDoubleClick}
-        onFocus={() => onFocusRow(trackIndex)}
-        className={cn(
-          "grid h-12 w-full cursor-default items-center gap-2 border-b border-border/60 px-3 text-sm outline-none hover:bg-accent/40 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4",
-        )}
-        style={{ gridTemplateColumns: gridColumns }}
-      >
-        {selectable && (
-          <button
-            type="button"
-            data-testid="track-select"
-            aria-label={selected ? `Deselect ${title}` : `Select ${title}`}
-            aria-pressed={selected}
-            onClick={(event) => {
-              event.stopPropagation();
-              onSelectTrack?.(trackId, {
-                shiftKey: event.shiftKey,
-                ctrlKey: event.ctrlKey,
-                metaKey: event.metaKey,
-              });
-            }}
-            className="inline-flex size-7 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "grid size-4 place-items-center rounded-[3px] border border-border",
-                selected && "border-primary bg-primary text-primary-foreground",
-              )}
-            >
-              {selected && <Check className="size-3" />}
-            </span>
-          </button>
-        )}
+    <div
+      data-testid="track-row"
+      data-track-id={trackId}
+      data-track-index={trackIndex}
+      data-current={isCurrent ? "" : undefined}
+      data-selected={selected ? "" : undefined}
+      data-liked={liked ? "" : undefined}
+      tabIndex={focused ? 0 : -1}
+      draggable={FINE_POINTER}
+      onDragStart={onDragStart}
+      onClick={onRowClick}
+      onKeyDown={onRowKeyDown}
+      onFocus={() => onFocusRow(trackIndex)}
+      className="group/row grid h-(--row-h) w-full cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-3 text-sm outline-none select-none hover:bg-accent/40 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4"
+      style={{ gridTemplateColumns: gridColumns }}
+    >
+      {selectable && (
         <button
           type="button"
+          data-testid="track-select"
+          aria-label={selected ? `Deselect ${title}` : `Select ${title}`}
+          aria-pressed={selected}
           onClick={(event) => {
             event.stopPropagation();
-            onPlayFrom(trackIndex);
+            onSelectTrack?.(trackId, {
+              shiftKey: event.shiftKey,
+              ctrlKey: event.ctrlKey,
+              metaKey: event.metaKey,
+            });
           }}
-          aria-label={`Play ${title}`}
-          title="Play"
-          className="group/play inline-flex h-8 w-7 items-center justify-center rounded-[var(--radius-sm)] text-xs text-muted-foreground tabular hover:bg-accent hover:text-foreground"
+          className="inline-flex size-(--control-h) items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
         >
-          {isCurrent ? (
-            <AudioLines
-              className={cn("size-4 text-primary", playing && "animate-pulse")}
-              aria-label={playing ? "Now playing" : "Current track"}
-            />
-          ) : (
-            <>
-              <span className="group-hover/play:hidden">{trackIndex + 1}</span>
-              <Play className="hidden size-3.5 group-hover/play:block" />
-            </>
-          )}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "grid size-4 place-items-center rounded-[3px] border border-border",
+              selected && "border-primary bg-primary text-primary-foreground",
+            )}
+          >
+            {selected && <Check className="size-3" />}
+          </span>
         </button>
-        <Cover artworkId={track.artworkId} alt={title} className="size-8" sizes="32px" />
-        {variant === "table" ? (
+      )}
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onPlayFrom(trackIndex);
+        }}
+        aria-label={`Play ${title}`}
+        title="Play"
+        className="inline-flex size-(--control-h) items-center justify-center rounded-[var(--radius-sm)] text-xs text-muted-foreground tabular hover:bg-accent hover:text-foreground"
+      >
+        {isCurrent ? (
+          <AudioLines
+            className={cn("size-4 text-primary", playing && "animate-pulse")}
+            aria-label={playing ? "Now playing" : "Current track"}
+          />
+        ) : (
           <>
-            <span className="min-w-0 truncate text-sm font-medium" title={title}>
-              {title}
-            </span>
-            <span className="min-w-0 truncate text-xs text-muted-foreground sm:text-sm">
-              <ArtistNames ids={track.artistIds} />
-            </span>
+            <span className="group-hover/row:hidden">{trackIndex + 1}</span>
+            <Play className="hidden size-3.5 group-hover/row:block" />
+          </>
+        )}
+      </button>
+      <Cover artworkId={track.artworkId} alt={title} className="size-8" sizes="32px" />
+      {variant === "table" ? (
+        <>
+          <span className="min-w-0 truncate text-sm font-medium" title={title}>
+            {title}
+          </span>
+          <span className="min-w-0 truncate text-xs text-muted-foreground sm:text-sm">
+            <ArtistNames ids={track.artistIds} />
+          </span>
+          {!narrow && (
             <Link
               to="/albums/$id"
               params={{ id: track.albumId }}
@@ -273,74 +286,42 @@ const TrackRow = memo(function TrackRow({
             >
               {album?.title ?? "Unknown album"}
             </Link>
-          </>
-        ) : (
-          <div className="min-w-0">
-            <p className="truncate text-sm font-medium" title={title}>
-              {title}
-            </p>
-            <p className="truncate text-xs text-muted-foreground">
-              <ArtistNames ids={track.artistIds} />
-            </p>
-          </div>
-        )}
-        <span className="text-right text-xs text-muted-foreground tabular">
-          {formatDuration(track.durationMs)}
+          )}
+        </>
+      ) : (
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium" title={title}>
+            {title}
+          </p>
+          <p className="truncate text-xs text-muted-foreground">
+            <ArtistNames ids={track.artistIds} />
+          </p>
+        </div>
+      )}
+      <span className="text-right text-xs text-muted-foreground tabular">
+        {formatDuration(track.durationMs)}
+      </span>
+      {variant === "table" && !narrow && (
+        <span className="truncate text-xs text-muted-foreground tabular">
+          {formatAdded(track.addedAt)}
         </span>
-        {variant === "table" && (
-          <span className="truncate text-xs text-muted-foreground tabular">
-            {formatAdded(track.addedAt)}
-          </span>
-        )}
-        {!guest && <LikeButton kind="track" itemId={trackId} label={title} />}
-        <Button
-          variant="ghost"
-          size="icon"
-          data-testid="track-actions"
-          aria-label={`Actions for ${title}`}
-          title="Actions"
-          className="text-muted-foreground"
-          onClick={(event) => {
-            event.stopPropagation();
-            showContextMenuAt(event.currentTarget);
-          }}
-        >
-          <Ellipsis className="size-4" />
-        </Button>
-      </ContextMenuTrigger>
-      <ContextMenuContent>
-        <ContextMenuItem onClick={() => onPlayFrom(trackIndex)}>
-          <Play className="size-4" />
-          Play
-        </ContextMenuItem>
-        <ContextMenuItem onClick={() => playNextIds(contextIds)}>
-          <ListPlus className="size-4" />
-          Play next
-        </ContextMenuItem>
-        <ContextMenuItem onClick={() => queueIds(contextIds)}>
-          <ListEnd className="size-4" />
-          Add to queue
-        </ContextMenuItem>
-        {!guest && <AddToPlaylistMenuItems trackIds={contextIds} />}
-        <ContextMenuSeparator />
-        {!guest && (
-          <ContextMenuItem onClick={() => toggleLikeIds("track", contextIds)}>
-            <Heart className="size-4" />
-            {allLiked ? "Unlike" : "Like"}
-          </ContextMenuItem>
-        )}
-        <ContextMenuItem onClick={() => onGoAlbum(track.albumId)}>
-          <Disc3 className="size-4" />
-          Go to album
-        </ContextMenuItem>
-        {firstArtist !== undefined && (
-          <ContextMenuItem onClick={() => onGoArtist(firstArtist)}>
-            <UserRound className="size-4" />
-            Go to artist
-          </ContextMenuItem>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
+      )}
+      {!guest && <LikeButton kind="track" itemId={trackId} label={title} />}
+      <Button
+        variant="ghost"
+        size="icon"
+        data-testid="track-actions"
+        aria-label={`Actions for ${title}`}
+        title="Actions"
+        className="text-muted-foreground"
+        onClick={(event) => {
+          event.stopPropagation();
+          showContextMenuAt(event.currentTarget);
+        }}
+      >
+        <Ellipsis className="size-4" />
+      </Button>
+    </div>
   );
 });
 
@@ -356,17 +337,27 @@ export function TrackList({
   onSortChange,
   className,
   testId,
+  scrollElement,
 }: TrackListProps) {
   const router = useRouter();
   const role = useSession((state) => state.user?.role);
   const guest = role === "guest";
-  const storeVersion = useStoreVersion();
+  const tracksVersion = useEntityVersion("tracks");
+  const currentTrackId = useCurrentTrackId();
+  const playing = useIsPlaying();
+  const likedIds = useLiked("track");
+  const likedSet = useMemo(() => new Set(likedIds), [likedIds]);
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const rowsRef = useRef<HTMLDivElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(0);
   const focusedIndexRef = useRef(0);
+  const [narrow, setNarrow] = useState(false);
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const [menu, setMenu] = useState<{ trackId: string; index: number } | null>(null);
 
   const rows = useMemo<DisplayRow[]>(() => {
-    void storeVersion;
+    void tracksVersion;
     if (!discHeaders) {
       return trackIds.map((id, index) => ({ type: "track", id, trackIndex: index }));
     }
@@ -390,7 +381,7 @@ export function TrackList({
       result.push({ type: "track", id, trackIndex: index });
     });
     return result;
-  }, [trackIds, discHeaders, storeVersion]);
+  }, [trackIds, discHeaders, tracksVersion]);
 
   const displayIndexByTrack = useMemo(() => {
     const map = new Map<number, number>();
@@ -402,19 +393,57 @@ export function TrackList({
   const displayIndexRef = useRef(displayIndexByTrack);
   displayIndexRef.current = displayIndexByTrack;
 
+  const external = scrollElement !== undefined;
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => parentRef.current,
+    getScrollElement: () => scrollElement?.current ?? parentRef.current,
     estimateSize: (index) => (rows[index]?.type === "disc" ? TRACK_HEADER_HEIGHT : TRACK_ROW_HEIGHT),
     getItemKey: (index) => {
       const row = rows[index];
       if (row === undefined) return index;
       return row.type === "disc" ? `disc-${row.discNo}` : row.id;
     },
-    overscan: 8,
+    overscan: 6,
+    scrollMargin: external ? scrollMargin : 0,
   });
   const virtualizerRef = useRef(virtualizer);
   virtualizerRef.current = virtualizer;
+  useScrollRestore(testId ?? "track-list", scrollElement ?? parentRef, virtualizer);
+
+  useLayoutEffect(() => {
+    const element = wrapperRef.current;
+    if (element !== null) setNarrow(element.clientWidth < 640);
+  }, []);
+
+  useEffect(() => {
+    const element = wrapperRef.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    const observer = new ResizeObserver(() => {
+      if (raf !== 0) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        setNarrow(element.clientWidth < 640);
+      });
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      if (raf !== 0) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!external) return;
+    const listElement = rowsRef.current;
+    const scroller = scrollElement?.current;
+    if (listElement === null || scroller === null || scroller === undefined) return;
+    const margin =
+      listElement.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top +
+      scroller.scrollTop;
+    setScrollMargin((previous) => (Math.abs(previous - margin) > 0.5 ? margin : previous));
+  });
 
   useEffect(() => activateScope("list"), []);
 
@@ -442,7 +471,7 @@ export function TrackList({
         virtualizerRef.current.scrollToIndex(displayIndex, { align: "auto" });
       }
       requestAnimationFrame(() => {
-        const element = parentRef.current?.querySelector<HTMLElement>(
+        const element = (rowsRef.current ?? parentRef.current)?.querySelector<HTMLElement>(
           `[data-track-index="${index}"]`,
         );
         element?.focus({ preventScroll: true });
@@ -529,7 +558,7 @@ export function TrackList({
         }
       },
       openMenu: () => {
-        const container = parentRef.current;
+        const container = rowsRef.current ?? parentRef.current;
         const row = container?.querySelector<HTMLElement>(
           `[data-track-index="${focusedIndexRef.current}"]`,
         );
@@ -543,128 +572,223 @@ export function TrackList({
 
   const selectable = selectedIds !== undefined && onSelectTrack !== undefined;
   const table = variant === "table";
+  const showAlbumColumn = table && !narrow;
+  const showAddedColumn = table && !narrow;
   const gridColumns = [
-    selectable ? "32px" : null,
-    "28px",
+    selectable ? "var(--control-h)" : null,
+    "var(--control-h)",
     "36px",
     table ? "minmax(0,1.5fr)" : "minmax(0,1fr)",
     table ? "minmax(0,1fr)" : null,
-    table ? "minmax(0,1fr)" : null,
+    showAlbumColumn ? "minmax(0,1fr)" : null,
     "52px",
-    table ? "96px" : null,
-    !guest ? "32px" : null,
-    "32px",
+    showAddedColumn ? "96px" : null,
+    !guest ? "var(--control-h)" : null,
+    "var(--control-h)",
   ]
     .filter((value): value is string => value !== null)
     .join(" ");
   const sortable = table && onSortChange !== undefined && sort !== undefined;
 
-  return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
-      {sortable && (
-        <div
-          data-testid="track-table-header"
-          role="row"
-          className="grid h-8 shrink-0 items-center gap-2 border-b border-border bg-background px-3 text-xs font-medium text-muted-foreground sm:px-4"
-          style={{ gridTemplateColumns: gridColumns }}
-        >
-          {selectable && <span aria-hidden="true" />}
-          <span aria-hidden="true" />
-          <span aria-hidden="true" />
-          <SortHeader
-            label="Title"
-            column="title"
-            sort={sort}
-            sortDir={sortDir}
-            onSortChange={onSortChange}
-          />
-          <SortHeader
-            label="Artist"
-            column="artist"
-            sort={sort}
-            sortDir={sortDir}
-            onSortChange={onSortChange}
-          />
-          <SortHeader
-            label="Album"
-            column="album"
-            sort={sort}
-            sortDir={sortDir}
-            onSortChange={onSortChange}
-          />
-          <SortHeader
-            label="Duration"
-            column="duration"
-            sort={sort}
-            sortDir={sortDir}
-            onSortChange={onSortChange}
-            align="right"
-          />
-          <SortHeader
-            label="Added"
-            column="added"
-            sort={sort}
-            sortDir={sortDir}
-            onSortChange={onSortChange}
-          />
-          {!guest && <span aria-hidden="true" />}
-          <span aria-hidden="true" />
-        </div>
-      )}
-      <div
-        ref={parentRef}
-        data-testid={testId ?? "track-list"}
-        role="rowgroup"
-        className="min-h-0 flex-1 overflow-auto"
-      >
-        {rows.length === 0 ? (
-          <div className="p-6 text-sm text-muted-foreground">No tracks.</div>
-        ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((virtualRow) => {
-              const row = rows[virtualRow.index];
-              if (row === undefined) return null;
-              return (
-                <div
-                  key={virtualRow.key}
-                  className="absolute top-0 left-0 w-full"
-                  style={{
-                    height: virtualRow.size,
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
-                >
-                  {row.type === "disc" ? (
-                    <div
-                      data-testid="disc-header"
-                      className="flex h-8 items-center border-b border-border bg-muted/40 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-4"
-                    >
-                      Disc {row.discNo}
-                    </div>
-                  ) : (
-                    <TrackRow
-                      trackId={row.id}
-                      trackIndex={row.trackIndex}
-                      trackIds={trackIds}
-                      variant={variant}
-                      gridColumns={gridColumns}
-                      selectedIds={selectedIds}
-                      selected={selectedIds?.has(row.id) ?? false}
-                      selectable={selectable}
-                      focused={focusedIndex === row.trackIndex}
-                      guest={guest}
-                      onSelectTrack={onSelectTrack}
-                      onFocusRow={markFocused}
-                      onPlayFrom={playFrom}
-                      onGoAlbum={goAlbum}
-                      onGoArtist={goArtist}
-                    />
-                  )}
-                </div>
-              );
-            })}
+  function onListContextMenu(event: ReactMouseEvent) {
+    const rowElement = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+    const trackId = rowElement?.dataset.trackId;
+    if (trackId === undefined) {
+      event.preventDefault();
+      return;
+    }
+    const indexAttr = Number(rowElement?.dataset.trackIndex);
+    setMenu({
+      trackId,
+      index: Number.isFinite(indexAttr) ? indexAttr : trackIds.indexOf(trackId),
+    });
+  }
+
+  const menuTrack = menu === null ? undefined : store.getTrack(menu.trackId);
+  const menuContextIds =
+    menu === null
+      ? []
+      : selectedIds !== undefined && selectedIds.size > 0 && selectedIds.has(menu.trackId)
+        ? trackIds.filter((id) => selectedIds.has(id))
+        : [menu.trackId];
+  const menuAllLiked =
+    menuContextIds.length > 0 &&
+    menuContextIds.every((id) => (id === menu?.trackId ? likedSet.has(id) : store.isLiked("track", id)));
+
+  const rowsElement = (
+    <div
+      ref={rowsRef}
+      style={{ height: virtualizer.getTotalSize(), position: "relative" }}
+    >
+      {virtualizer.getVirtualItems().map((virtualRow) => {
+        const row = rows[virtualRow.index];
+        if (row === undefined) return null;
+        return (
+          <div
+            key={virtualRow.key}
+            className="absolute top-0 left-0 w-full"
+            style={{
+              height: virtualRow.size,
+              transform: `translateY(${virtualRow.start - (external ? scrollMargin : 0)}px)`,
+            }}
+          >
+            {row.type === "disc" ? (
+              <div
+                data-testid="disc-header"
+                className="flex h-8 items-center border-b border-border bg-muted/40 px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:px-4"
+              >
+                Disc {row.discNo}
+              </div>
+            ) : (
+              <TrackRow
+                trackId={row.id}
+                trackIndex={row.trackIndex}
+                trackIds={trackIds}
+                variant={variant}
+                narrow={narrow}
+                gridColumns={gridColumns}
+                selectedIds={selectedIds}
+                selected={selectedIds?.has(row.id) ?? false}
+                selectable={selectable}
+                focused={focusedIndex === row.trackIndex}
+                guest={guest}
+                isCurrent={currentTrackId === row.id}
+                playing={playing}
+                liked={likedSet.has(row.id)}
+                onSelectTrack={onSelectTrack}
+                onFocusRow={markFocused}
+                onPlayFrom={playFrom}
+              />
+            )}
           </div>
-        )}
-      </div>
+        );
+      })}
     </div>
+  );
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger
+        className={cn("flex min-h-0 flex-col", className)}
+        onContextMenu={onListContextMenu}
+      >
+        <div
+          ref={wrapperRef}
+          data-testid={external ? (testId ?? "track-list") : undefined}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {sortable && (
+            <div
+              data-testid="track-table-header"
+              role="row"
+              className="grid h-(--control-h) shrink-0 items-center gap-2 border-b border-border bg-background px-3 text-xs font-medium text-muted-foreground sm:px-4"
+              style={{ gridTemplateColumns: gridColumns }}
+            >
+              {selectable && <span aria-hidden="true" />}
+              <span aria-hidden="true" />
+              <span aria-hidden="true" />
+              <SortHeader
+                label="Title"
+                column="title"
+                sort={sort}
+                sortDir={sortDir}
+                onSortChange={onSortChange}
+              />
+              <SortHeader
+                label="Artist"
+                column="artist"
+                sort={sort}
+                sortDir={sortDir}
+                onSortChange={onSortChange}
+              />
+              {showAlbumColumn && (
+                <SortHeader
+                  label="Album"
+                  column="album"
+                  sort={sort}
+                  sortDir={sortDir}
+                  onSortChange={onSortChange}
+                />
+              )}
+              <SortHeader
+                label="Duration"
+                column="duration"
+                sort={sort}
+                sortDir={sortDir}
+                onSortChange={onSortChange}
+                align="right"
+              />
+              {showAddedColumn && (
+                <SortHeader
+                  label="Added"
+                  column="added"
+                  sort={sort}
+                  sortDir={sortDir}
+                  onSortChange={onSortChange}
+                />
+              )}
+              {!guest && <span aria-hidden="true" />}
+              <span aria-hidden="true" />
+            </div>
+          )}
+          {external ? (
+            rows.length === 0 ? (
+              <div className="p-6 text-sm text-muted-foreground">No tracks.</div>
+            ) : (
+              rowsElement
+            )
+          ) : (
+            <div
+              ref={parentRef}
+              data-testid={testId ?? "track-list"}
+              role="rowgroup"
+              className="min-h-0 flex-1 overflow-auto overscroll-contain"
+            >
+              {rows.length === 0 ? (
+                <div className="p-6 text-sm text-muted-foreground">No tracks.</div>
+              ) : (
+                rowsElement
+              )}
+            </div>
+          )}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        {menu !== null && menuTrack !== undefined && (
+          <>
+            <ContextMenuItem onClick={() => playFrom(menu.index)}>
+              <Play className="size-4" />
+              Play
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => playNextIds(menuContextIds)}>
+              <ListPlus className="size-4" />
+              Play next
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => queueIds(menuContextIds)}>
+              <ListEnd className="size-4" />
+              Add to queue
+            </ContextMenuItem>
+            {!guest && <AddToPlaylistMenuItems trackIds={menuContextIds} />}
+            <ContextMenuSeparator />
+            {!guest && (
+              <ContextMenuItem onClick={() => toggleLikeIds("track", menuContextIds)}>
+                <Heart className="size-4" />
+                {menuAllLiked ? "Unlike" : "Like"}
+              </ContextMenuItem>
+            )}
+            <ContextMenuItem onClick={() => goAlbum(menuTrack.albumId)}>
+              <Disc3 className="size-4" />
+              Go to album
+            </ContextMenuItem>
+            {menuTrack.artistIds[0] !== undefined && (
+              <ContextMenuItem onClick={() => goArtist(menuTrack.artistIds[0]!)}>
+                <UserRound className="size-4" />
+                Go to artist
+              </ContextMenuItem>
+            )}
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

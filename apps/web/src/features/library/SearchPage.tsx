@@ -1,21 +1,33 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { Play, Search, UserRound } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Ellipsis, Play, Search, UserRound } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { Album, Artist, Track } from "../../api/types";
 import { search, type SearchHit } from "../../data/search";
 import { store, useAlbum, useAlbumTracks, useArtist, useArtistTracks, useTrack } from "../../data/store";
 import { Button } from "../../ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
 import { Input } from "../../ui/input";
+import { AddToPlaylistMenuItems } from "../playlists/AddToPlaylistMenuItems";
 import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
 import { formatDuration } from "../playlists/format";
 import { AlbumCard } from "./AlbumCard";
 import { playTrackIds } from "./actions";
-import { useStoreVersion } from "./hooks";
+import { showContextMenuAt } from "./context-menu";
+import { useEntityVersion } from "./hooks";
 import { splitSearchHits } from "./logic";
-import { TRACK_ROW_HEIGHT, TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
+
+// Auto-focus would pop the mobile keyboard over the results.
+const FINE_POINTER =
+  typeof window !== "undefined" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 function TopTrack({
   track,
@@ -37,6 +49,7 @@ function TopTrack({
       <Cover
         artworkId={track.artworkId ?? album?.artworkId}
         alt={track.title}
+        eager
         className="size-16 rounded-[var(--radius-md)]"
         sizes="64px"
       />
@@ -79,6 +92,7 @@ function TopAlbum({ album }: { album: Album }) {
       <Cover
         artworkId={album.artworkId}
         alt={album.title}
+        eager
         className="size-16 rounded-[var(--radius-md)]"
         sizes="64px"
       />
@@ -124,6 +138,7 @@ function TopArtist({ artist }: { artist: Artist }) {
       <Cover
         artworkId={artist.artworkId}
         alt={artist.name}
+        eager
         className="size-16 rounded-full"
         sizes="64px"
       />
@@ -208,21 +223,84 @@ function ArtistResult({ artistId }: { artistId: string }) {
   );
 }
 
+function SearchTrackRow({
+  trackId,
+  allTrackIds,
+  contextLabel,
+}: {
+  trackId: string;
+  allTrackIds: readonly string[];
+  contextLabel: string;
+}) {
+  const track = useTrack(trackId);
+  if (track === undefined) return null;
+  const title = track.title;
+  return (
+    <div
+      data-testid="search-track"
+      data-track-id={trackId}
+      onClick={(event) => {
+        if ((event.target as HTMLElement).closest("button, a") !== null) return;
+        const index = allTrackIds.indexOf(trackId);
+        playTrackIds(allTrackIds, index < 0 ? 0 : index, contextLabel);
+      }}
+      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 last:border-b-0 sm:px-4"
+    >
+      <Cover artworkId={track.artworkId} alt={title} className="size-8" sizes="32px" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{title}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          <ArtistNames ids={track.artistIds} />
+        </p>
+      </div>
+      <span className="text-xs text-muted-foreground tabular">
+        {formatDuration(track.durationMs)}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Actions for ${title}`}
+        title="Actions"
+        className="text-muted-foreground"
+        onClick={(event) => {
+          event.stopPropagation();
+          showContextMenuAt(event.currentTarget);
+        }}
+      >
+        <Ellipsis className="size-4" />
+      </Button>
+    </div>
+  );
+}
+
 export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
   const router = useRouter();
-  const version = useStoreVersion();
+  const version = useEntityVersion("artists", "albums", "tracks");
   const [query, setQuery] = useState(initialQuery);
+  const deferredQuery = useDeferredValue(query);
+  const [menuTrackId, setMenuTrackId] = useState<string | null>(null);
+  const replaceTimerRef = useRef<number | undefined>(undefined);
+
+  useEffect(
+    () => () => {
+      if (replaceTimerRef.current !== undefined) {
+        window.clearTimeout(replaceTimerRef.current);
+      }
+    },
+    [],
+  );
 
   const hits = useMemo(() => {
     void version;
-    return query.trim().length === 0 ? [] : search(query, 50);
-  }, [query, version]);
+    return deferredQuery.trim().length === 0 ? [] : search(deferredQuery, 50);
+  }, [deferredQuery, version]);
   const split = useMemo(() => splitSearchHits(hits), [hits]);
   const allTrackIds = useMemo(
     () => hits.filter((hit) => hit.kind === "track").map((hit) => hit.id),
     [hits],
   );
-  const contextLabel = query.trim().length > 0 ? `Search: ${query.trim()}` : "Search";
+  const contextLabel =
+    deferredQuery.trim().length > 0 ? `Search: ${deferredQuery.trim()}` : "Search";
 
   function playTopResult() {
     const top = split.top;
@@ -266,9 +344,14 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
 
   function onChange(value: string) {
     setQuery(value);
-    router.history.replace(
-      value.trim().length > 0 ? `/search?q=${encodeURIComponent(value)}` : "/search",
-    );
+    if (replaceTimerRef.current !== undefined) {
+      window.clearTimeout(replaceTimerRef.current);
+    }
+    replaceTimerRef.current = window.setTimeout(() => {
+      router.history.replace(
+        value.trim().length > 0 ? `/search?q=${encodeURIComponent(value)}` : "/search",
+      );
+    }, 300);
   }
 
   return (
@@ -278,7 +361,9 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
         <div className="relative mt-3 max-w-xl">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            autoFocus
+            type="search"
+            enterKeyHint="search"
+            autoFocus={FINE_POINTER}
             aria-label="Search library"
             data-testid="search-input"
             placeholder="Search titles, artists and albums"
@@ -288,7 +373,7 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
           />
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-6">
+      <div className="min-h-0 flex-1 overflow-auto overscroll-contain p-4 sm:p-6">
         {query.trim().length === 0 ? (
           <EmptyState
             icon={<Search className="size-5" />}
@@ -329,7 +414,13 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {split.albums.map((hit) => {
                     const album = store.getAlbum(hit.id);
-                    return album === undefined ? null : <AlbumCard key={hit.id} album={album} />;
+                    return album === undefined ? null : (
+                      <AlbumCard
+                        key={hit.id}
+                        album={album}
+                        sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, (min-width: 640px) 30vw, 44vw"
+                      />
+                    );
                   })}
                 </div>
               </section>
@@ -337,22 +428,53 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
             {split.tracks.length > 0 && (
               <section className="flex flex-col gap-2">
                 <h2 className="text-sm font-semibold tracking-tight">Tracks</h2>
-                <div
-                  className="min-h-0 shrink-0 overflow-hidden rounded-[var(--radius-md)] border border-border"
-                  style={{
-                    height: Math.min(
-                      420,
-                      Math.max(TRACK_ROW_HEIGHT, split.tracks.length * TRACK_ROW_HEIGHT),
-                    ),
-                  }}
-                >
-                  <TrackList
-                    trackIds={split.tracks.map((hit) => hit.id)}
-                    contextLabel={contextLabel}
-                    className="h-full"
-                    testId="search-tracks"
-                  />
-                </div>
+                <ContextMenu>
+                  <ContextMenuTrigger
+                    onContextMenu={(event) => {
+                      const element = (event.target as HTMLElement).closest<HTMLElement>(
+                        "[data-track-id]",
+                      );
+                      if (element?.dataset.trackId === undefined) {
+                        event.preventDefault();
+                        return;
+                      }
+                      setMenuTrackId(element.dataset.trackId);
+                    }}
+                  >
+                    <div
+                      data-testid="search-tracks"
+                      className="overflow-hidden rounded-[var(--radius-md)] border border-border"
+                    >
+                      {split.tracks.map((hit) => (
+                        <SearchTrackRow
+                          key={hit.id}
+                          trackId={hit.id}
+                          allTrackIds={allTrackIds}
+                          contextLabel={contextLabel}
+                        />
+                      ))}
+                    </div>
+                  </ContextMenuTrigger>
+                  <ContextMenuContent>
+                    {menuTrackId !== null && (
+                      <>
+                        <ContextMenuItem
+                          onClick={() => {
+                            const index = allTrackIds.indexOf(menuTrackId);
+                            playTrackIds(
+                              allTrackIds,
+                              index < 0 ? 0 : index,
+                              contextLabel,
+                            );
+                          }}
+                        >
+                          Play
+                        </ContextMenuItem>
+                        <AddToPlaylistMenuItems trackIds={[menuTrackId]} />
+                      </>
+                    )}
+                  </ContextMenuContent>
+                </ContextMenu>
               </section>
             )}
           </div>
