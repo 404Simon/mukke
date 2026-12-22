@@ -1,19 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
-import { RouteSkeleton } from "../../shell/route-skeleton";
-
-const HomePage = lazy(() =>
-  import("../../features/library/HomePage").then((module) => ({
-    default: module.HomePage,
-  })),
-);
+import { HomePage } from "../../features/library/HomePage";
 
 export const Route = createFileRoute("/_app/")({
-  component: () => (
-    <Suspense
-      fallback={<RouteSkeleton />}
-    >
-      <HomePage />
-    </Suspense>
-  ),
+  component: HomePage,
 });

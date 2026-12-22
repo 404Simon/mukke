@@ -1,12 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
-import { RouteSkeleton } from "../../shell/route-skeleton";
-
-const SearchPage = lazy(() =>
-  import("../../features/library/SearchPage").then((module) => ({
-    default: module.SearchPage,
-  })),
-);
+import { SearchPage } from "../../features/library/SearchPage";
 
 export const Route = createFileRoute("/_app/search")({
   validateSearch: (search: Record<string, unknown>): { q?: string } =>
@@ -16,11 +9,5 @@ export const Route = createFileRoute("/_app/search")({
 
 function SearchRoute() {
   const { q } = Route.useSearch();
-  return (
-    <Suspense
-      fallback={<RouteSkeleton />}
-    >
-      <SearchPage initialQuery={q ?? ""} />
-    </Suspense>
-  );
+  return <SearchPage initialQuery={q ?? ""} />;
 }

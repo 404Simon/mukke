@@ -33,7 +33,7 @@ function budget(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [tanstackRouter({ target: "react" }), react(), tailwindcss(), budget()],
+  plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss(), budget()],
   server: {
     port: Number(process.env.MUKKE_WEB_PORT ?? 5173),
     strictPort: true,

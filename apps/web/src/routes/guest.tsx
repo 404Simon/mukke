@@ -1,4 +1,5 @@
-import { createFileRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { GuestPage } from "../shell/auth-pages";
 
 export const Route = createFileRoute("/guest")({
   validateSearch: (search: Record<string, unknown>): { next?: string; pin?: string } => {
@@ -7,5 +8,5 @@ export const Route = createFileRoute("/guest")({
     if (typeof search.pin === "string") result.pin = search.pin;
     return result;
   },
-  component: lazyRouteComponent(() => import("../shell/auth-pages"), "GuestPage"),
+  component: GuestPage,
 });
