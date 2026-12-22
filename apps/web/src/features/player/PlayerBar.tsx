@@ -23,6 +23,7 @@ import { VolumeControl } from "./VolumeControl";
 const COMPACT_WIDTH_PX = 740;
 const SWIPE_THRESHOLD_PX = 48;
 const GESTURE_SLOP_PX = 8;
+const SLIDE_MS = 180;
 
 interface Gesture {
   id: number;
@@ -69,10 +70,9 @@ export default function PlayerBar() {
   const suppressClickRef = useRef(false);
   const compact = useCompact(rootRef);
 
-  const clearGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+  const releaseGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = gestureRef.current;
     gestureRef.current = null;
-    if (contentRef.current !== null) contentRef.current.style.transform = "";
     if (gesture !== null && gesture.captured) {
       try {
         if (event.currentTarget.hasPointerCapture(gesture.id)) {
@@ -82,6 +82,31 @@ export default function PlayerBar() {
         // Capture may already be released.
       }
     }
+  };
+
+  const cancelGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (gestureRef.current !== null) void slide(event.clientX - gestureRef.current.startX, 0);
+    releaseGesture(event);
+  };
+
+  const slide = async (from: number, to: number) => {
+    const content = contentRef.current;
+    if (content === null) return;
+    content.style.transform = "";
+    await content
+      .animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }], {
+        duration: SLIDE_MS,
+        easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+      })
+      .finished.catch(() => undefined);
+  };
+
+  const slideToTrack = async (dx: number) => {
+    const edge = Math.sign(dx) * (rootRef.current?.clientWidth ?? 0);
+    await slide(dx, edge);
+    if (dx < 0) player.next();
+    else player.previous();
+    await slide(-edge, 0);
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -119,20 +144,18 @@ export default function PlayerBar() {
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
     const captured = gesture.captured;
-    clearGesture(event);
+    releaseGesture(event);
     if (!captured) return;
     suppressClickRef.current = true;
     window.setTimeout(() => {
       suppressClickRef.current = false;
     }, 100);
     if (Math.abs(dy) > SWIPE_THRESHOLD_PX && Math.abs(dy) >= Math.abs(dx)) {
+      void slide(dx, 0);
       openNowPlayingView();
       return;
     }
-    if (Math.abs(dx) > SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
-      if (dx < 0) player.next();
-      else player.previous();
-    }
+    void (Math.abs(dx) > SWIPE_THRESHOLD_PX ? slideToTrack(dx) : slide(dx, 0));
   };
 
   const onClick = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -158,7 +181,7 @@ export default function PlayerBar() {
         onPointerDown,
         onPointerMove,
         onPointerUp,
-        onPointerCancel: clearGesture,
+        onPointerCancel: cancelGesture,
         onClick,
         onClickCapture: (event: ReactMouseEvent) => {
           if (!suppressClickRef.current) return;

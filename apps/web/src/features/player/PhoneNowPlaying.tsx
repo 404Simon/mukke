@@ -31,7 +31,7 @@ export function PhoneNowPlaying({
     return (
       <div
         data-testid="phone-queue"
-        className="relative h-full bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+        className="appear relative h-full bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
       >
         <QueueTab fullscreen onClose={() => setView("cover")} />
       </div>
@@ -66,14 +66,15 @@ export function PhoneNowPlaying({
       >
         {view === "cover" ? (
           <Cover
+            key={artworkId}
             artworkId={artworkId}
             alt={track?.title ?? "Unknown track"}
-            className="size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
+            className="appear size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
             sizes="92vw"
             eager
           />
         ) : (
-          <div className="size-full overflow-hidden">
+          <div key={view} className="appear size-full overflow-hidden">
             {view === "lyrics" ? <LyricsTab /> : <EternalTab />}
           </div>
         )}

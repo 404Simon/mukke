@@ -36,10 +36,12 @@
   --radius-xl: 1rem;
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
   --font-poster: "Sofia Sans Extra Condensed", "Arial Narrow", "Figtree Variable", sans-serif;
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 :root {
+  --quick: 160ms;
+  --move: 340ms;
   --h: 100;
   --nc: 0.08;
   --pc: 0.18;
@@ -265,8 +267,8 @@
 [data-slot$="-content"]:is([data-slot="menu-content"], [data-slot="context-menu-content"], [data-slot="select-content"], [data-slot="popover-content"]) {
   transform-origin: var(--transform-origin);
   transition:
-    transform 120ms var(--ease-out),
-    opacity 120ms;
+    transform var(--quick) var(--ease-out),
+    opacity var(--quick);
 
   &[data-starting-style],
   &[data-ending-style] {
@@ -275,7 +277,108 @@
   }
 }
 
+.appear {
+  transition:
+    opacity var(--quick),
+    scale var(--move) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--move);
+  animation-timing-function: var(--ease-out);
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(page),
+::view-transition-new(page) {
+  animation: none;
+}
+
+::view-transition-group(topbar) {
+  z-index: 1;
+}
+
+::view-transition-group(cover) {
+  z-index: 2;
+}
+
+::view-transition-image-pair(page) {
+  overflow: clip;
+}
+
+:active-view-transition-type(tab, forward, back) {
+  &::view-transition-old(page) {
+    animation: page-fade-out 80ms both;
+  }
+
+  &::view-transition-new(page) {
+    animation: page-fade-in var(--quick) 80ms both;
+  }
+}
+
+@media (width < 48rem) {
+  :active-view-transition-type(forward) {
+    &::view-transition-old(page) {
+      animation: page-aside var(--move) var(--ease-out) both;
+    }
+
+    &::view-transition-new(page) {
+      animation: page-in var(--move) var(--ease-out) both;
+    }
+  }
+
+  :active-view-transition-type(back) {
+    &::view-transition-old(page) {
+      z-index: 1;
+      animation: page-in var(--move) var(--ease-out) reverse both;
+      animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28);
+    }
+
+    &::view-transition-new(page) {
+      animation: page-aside var(--move) reverse both;
+      animation-timing-function: cubic-bezier(1, 0, 0.68, 0.28);
+    }
+  }
+}
+
+@keyframes page-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes page-aside {
+  to {
+    transform: translateX(-25%);
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

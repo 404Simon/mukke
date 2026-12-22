@@ -19,6 +19,7 @@ import {
   ContextMenuTrigger,
 } from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
+import { useHeroSource } from "../../shell/motion";
 import { Page, PageHeader } from "../../ui/page";
 import { useArtworkTone } from "../../ui/tone";
 import { Cover } from "../playlists/Cover";
@@ -39,20 +40,19 @@ function AlbumTile({ albumId }: { albumId: string }) {
   const album = useAlbum(albumId);
   const artist = useArtist(album?.artistId ?? "");
   const tone = useArtworkTone(album?.artworkId, album?.title);
+  const hero = useHeroSource(`tile:${albumId}`);
   if (album === undefined) return null;
   return (
     <Link
       to="/albums/$id"
       params={{ id: album.id }}
       style={tone}
-      className="toned flex h-16 items-center gap-3 overflow-hidden rounded-lg bg-poster pr-3 transition-transform duration-150 hover:brightness-110 active:scale-[0.98] @2xl:h-24 @2xl:gap-4"
+      onClick={hero.prepare}
+      className="toned flex h-16 items-center gap-3 overflow-hidden rounded-lg bg-poster pr-3 transition-transform duration-(--quick) ease-(--ease-out) hover:brightness-110 active:scale-[0.98] @2xl:h-24 @2xl:gap-4"
     >
-      <Cover
-        artworkId={album.artworkId}
-        alt={album.title}
-        sizes="96px"
-        className="aspect-square h-full rounded-none"
-      />
+      <div ref={hero.ref} className="aspect-square h-full">
+        <Cover artworkId={album.artworkId} alt={album.title} sizes="96px" className="size-full rounded-none" />
+      </div>
       <span className="min-w-0">
         <span className="poster line-clamp-2 text-xl @2xl:text-3xl">{album.title}</span>
         <span className="mt-0.5 hidden truncate text-sm text-foreground/80 @2xl:block">

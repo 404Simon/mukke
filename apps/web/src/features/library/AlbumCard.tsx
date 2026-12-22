@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { memo, use, type ReactNode } from "react";
 import type { Album } from "../../api/types";
 import { useAlbumTracks, useArtist } from "../../data/store";
+import { useHeroSource } from "../../shell/motion";
 import { cn } from "../../ui/utils";
 import { Cover } from "../playlists/Cover";
 import { playTrackIds } from "./actions";
-import { Shelf } from "./Shelf";
+import { Shelf, ShelfContext } from "./Shelf";
 
 export function MediaCard({
   to,
@@ -27,10 +28,19 @@ export function MediaCard({
   trackIds?: () => string[];
   testId: string;
 }) {
+  const hero = useHeroSource(`${use(ShelfContext)}:${to}:${id}`);
   return (
     <div data-testid={testId} data-id={id} className="group relative min-w-0">
-      <Link to={to} params={{ id }} className="block rounded-md" aria-label={title}>
-        {cover}
+      <Link
+        to={to}
+        params={{ id }}
+        onClick={hero.prepare}
+        className="block rounded-md transition-transform duration-(--quick) ease-(--ease-out) active:scale-[0.97]"
+        aria-label={title}
+      >
+        <div ref={hero.ref} className={cn("overflow-hidden", round ? "rounded-full" : "rounded-md")}>
+          {cover}
+        </div>
         <p className={cn("mt-2.5 truncate font-semibold", round && "text-center")}>{title}</p>
         <p className={cn("truncate text-sm text-muted-foreground", round && "text-center")}>{subtitle}</p>
       </Link>

@@ -34,9 +34,9 @@ export function NowPlayingSheet() {
             ref={popupRef}
             initialFocus={popupRef}
             aria-label="Now playing"
-            className="absolute inset-0 z-40 outline-none transition-transform duration-300 ease-out will-change-transform data-[ending-style]:pointer-events-none data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full"
+            className="absolute inset-0 z-40 outline-none transition-transform duration-(--move) ease-(--ease-out) will-change-transform data-[ending-style]:pointer-events-none data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full"
           >
-            <NowPlayingPage onClose={close} />
+            <NowPlayingPage onClose={close} sheetRef={popupRef} />
           </Dialog.Popup>
         </Dialog.Portal>
       </Dialog.Root>

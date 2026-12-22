@@ -312,12 +312,13 @@ describe("compact player bar", () => {
     expect(view.querySelector('[data-testid="player-progress-line"]')).not.toBeNull();
     if (bar === null || bar === undefined) return;
     const content = bar.children[0] as HTMLElement;
+    content.animate = vi.fn(() => ({ finished: Promise.resolve() }) as unknown as Animation);
 
     dispatchPointer(bar, "pointerdown", 200, 30);
     dispatchPointer(bar, "pointermove", 120, 30);
     expect(content.style.transform).toContain("translateX(-80px)");
     dispatchPointer(bar, "pointerup", 120, 30);
-    expect(fake.calls.next).toBe(1);
+    await vi.waitFor(() => expect(fake.calls.next).toBe(1));
     expect(content.style.transform).toBe("");
     dispatchClick(bar);
     expect(fake.calls.push).toEqual([]);

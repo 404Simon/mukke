@@ -61,14 +61,14 @@ export function DialogContent({
     <BaseDialog.Portal>
       <BaseDialog.Backdrop
         data-slot="dialog-backdrop"
-        className="fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+        className="fixed inset-0 z-50 bg-black/60 transition-opacity duration-(--move) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
       />
       <BaseDialog.Viewport className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
         <BaseDialog.Popup
           ref={popupRef}
           data-slot="dialog-content"
           className={cn(
-            "relative max-h-[90dvh] w-full max-w-none overflow-auto rounded-t-2xl rounded-b-none bg-popover p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-foreground shadow-2xl transition-[transform,opacity] duration-200 ease-(--ease-out) data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-4 data-[starting-style]:opacity-0 outline-none sm:max-h-[85dvh] sm:max-w-lg sm:rounded-2xl sm:pb-5",
+            "relative max-h-[90dvh] w-full max-w-none overflow-auto rounded-t-2xl rounded-b-none bg-popover p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-foreground shadow-2xl transition-[transform,opacity] duration-(--move) ease-(--ease-out) data-[ending-style]:translate-y-4 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-4 data-[starting-style]:opacity-0 outline-none sm:max-h-[85dvh] sm:max-w-lg sm:rounded-2xl sm:pb-5",
             className,
           )}
           {...props}

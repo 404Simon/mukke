@@ -39,7 +39,7 @@ export function Sheet(props: ComponentPropsWithoutRef<typeof BaseDialog.Root>) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 bg-popover p-5 text-foreground shadow-xl outline-none transition-transform duration-200",
+  "fixed z-50 flex flex-col gap-4 bg-popover p-5 text-foreground shadow-xl outline-none transition-transform duration-(--move) ease-(--ease-out)",
   {
     variants: {
       side: {
@@ -86,7 +86,7 @@ export function SheetContent({
     <BaseDialog.Portal>
       <BaseDialog.Backdrop
         data-slot="sheet-backdrop"
-        className="fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
+        className="fixed inset-0 z-50 bg-black/60 transition-opacity duration-(--move) data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
       />
       <BaseDialog.Popup
         ref={popupRef}

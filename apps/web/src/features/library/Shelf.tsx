@@ -1,8 +1,10 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Children, useRef, type ReactNode } from "react";
+import { Children, createContext, useRef, type ReactNode } from "react";
 import { Button } from "../../ui/button";
 
 const PAGE_FRACTION = 0.85;
+
+export const ShelfContext = createContext("");
 
 export function SectionTitle({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -47,9 +49,11 @@ export function Shelf({
         data-testid={testId}
         className="no-scrollbar flex snap-x gap-3.5 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 @2xl:scroll-px-7 @2xl:gap-5 @2xl:px-7"
       >
-        {Children.map(children, (child) => (
-          <div className="w-[9.5rem] shrink-0 snap-start @2xl:w-[11.5rem]">{child}</div>
-        ))}
+        <ShelfContext value={title}>
+          {Children.map(children, (child) => (
+            <div className="w-[9.5rem] shrink-0 snap-start @2xl:w-[11.5rem]">{child}</div>
+          ))}
+        </ShelfContext>
       </div>
     </section>
   );
