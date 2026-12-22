@@ -42,7 +42,7 @@ const RecentTrackCard = memo(function RecentTrackCard({
     <div
       data-testid="recent-track-card"
       data-track-id={trackId}
-      className="group relative flex w-36 shrink-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 focus-within:bg-accent/40 sm:w-40"
+      className="group relative flex w-36 shrink-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 active:bg-accent/70 focus-within:bg-accent/40 sm:w-40"
     >
       <div className="relative">
         <Link

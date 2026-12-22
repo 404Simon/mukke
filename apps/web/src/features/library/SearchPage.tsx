@@ -209,7 +209,7 @@ function ArtistResult({ artistId }: { artistId: string }) {
       to="/artists/$id"
       params={{ id: artistId }}
       data-testid="search-artist"
-      className="flex items-center gap-3 rounded-[var(--radius-md)] border border-border p-2 hover:bg-accent/40"
+      className="flex items-center gap-3 rounded-[var(--radius-md)] border border-border p-2 hover:bg-accent/40 active:bg-accent/70"
     >
       <Cover
         artworkId={artist.artworkId}
@@ -244,7 +244,7 @@ function SearchTrackRow({
         const index = allTrackIds.indexOf(trackId);
         playTrackIds(allTrackIds, index < 0 ? 0 : index, contextLabel);
       }}
-      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 last:border-b-0 sm:px-4"
+      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 active:bg-accent/70 last:border-b-0 sm:px-4"
     >
       <Cover artworkId={track.artworkId} alt={title} className="size-8" sizes="32px" />
       <div className="min-w-0 flex-1">

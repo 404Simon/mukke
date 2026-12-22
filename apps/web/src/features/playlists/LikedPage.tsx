@@ -49,7 +49,7 @@ function rowPlayClick(event: MouseEvent<HTMLElement>, play: () => void): void {
 }
 
 const rowClass =
-  "flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 sm:px-4";
+  "flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 active:bg-accent/70 sm:px-4";
 
 const LikedTrackRow = memo(function LikedTrackRow({
   id,

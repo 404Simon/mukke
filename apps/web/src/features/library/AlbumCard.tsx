@@ -24,7 +24,7 @@ export const AlbumCard = memo(function AlbumCard({
       data-testid="album-card"
       data-album-id={album.id}
       className={cn(
-        "group relative flex min-w-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 focus-within:bg-accent/40",
+        "group relative flex min-w-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 active:bg-accent/70 focus-within:bg-accent/40",
         className,
       )}
     >

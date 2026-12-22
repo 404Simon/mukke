@@ -110,7 +110,7 @@ const PlaylistItemRow = memo(function PlaylistItemRow({
       onDragLeave={onDragLeaveRow}
       onDrop={(event) => onDropRow(event, item)}
       className={cn(
-        "relative flex h-(--row-h) cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-2 select-none hover:bg-accent/40 sm:px-4",
+        "relative flex h-(--row-h) cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-2 select-none hover:bg-accent/40 active:bg-accent/70 sm:px-4",
         selected && "bg-accent/60",
         dragging && "opacity-50",
       )}

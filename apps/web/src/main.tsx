@@ -21,6 +21,9 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// iOS Safari applies :active only when a touch listener exists.
+document.addEventListener("touchstart", () => undefined, { passive: true });
+
 async function start() {
   const container = document.getElementById("root");
   if (container === null) throw new Error("missing #root element");

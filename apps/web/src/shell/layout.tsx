@@ -190,11 +190,11 @@ function NavLink({
       }}
       className={cn(
         variant === "sidebar" &&
-          "flex min-h-(--control-h) items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground",
+          "flex min-h-(--control-h) items-center gap-2.5 rounded-[var(--control-radius)] px-2.5 text-sm font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground active:bg-accent data-[active]:bg-accent data-[active]:text-accent-foreground",
         variant === "rail" &&
-          "flex h-[calc(var(--control-h)+16px)] min-h-(--control-h) flex-col items-center justify-center gap-1 rounded-[var(--control-radius)] px-1 text-[11px] font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground data-[active]:bg-accent data-[active]:text-accent-foreground",
+          "flex h-[calc(var(--control-h)+16px)] min-h-(--control-h) flex-col items-center justify-center gap-1 rounded-[var(--control-radius)] px-1 text-[11px] font-medium text-sidebar-foreground/80 hover:bg-accent hover:text-accent-foreground active:bg-accent data-[active]:bg-accent data-[active]:text-accent-foreground",
         variant === "tab" &&
-          "flex min-h-(--control-h) min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--control-radius)] px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground data-[active]:text-foreground",
+          "flex min-h-(--control-h) min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--control-radius)] px-1 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground active:text-foreground data-[active]:text-foreground",
         "relative",
         HIT_AREA,
       )}

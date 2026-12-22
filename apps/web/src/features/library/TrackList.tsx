@@ -210,7 +210,7 @@ const TrackRow = memo(function TrackRow({
       onClick={onRowClick}
       onKeyDown={onRowKeyDown}
       onFocus={() => onFocusRow(trackIndex)}
-      className="group/row grid h-(--row-h) w-full cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-3 text-sm outline-none select-none hover:bg-accent/40 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4"
+      className="group/row grid h-(--row-h) w-full cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-3 text-sm outline-none select-none hover:bg-accent/40 active:bg-accent/70 data-[selected]:bg-accent/60 data-[current]:bg-accent/40 sm:px-4"
       style={{ gridTemplateColumns: gridColumns }}
     >
       {selectable && (

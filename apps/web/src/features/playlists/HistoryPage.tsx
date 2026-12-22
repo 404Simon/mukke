@@ -41,7 +41,7 @@ const HistoryTrackRow = memo(function HistoryTrackRow({ item }: { item: HistoryI
         if ((event.target as HTMLElement).closest("button, a") !== null) return;
         playTracks([item.trackId], 0, "History");
       }}
-      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 sm:px-4"
+      className="flex h-(--row-h) touch-manipulation items-center gap-3 border-b border-border/60 px-3 select-none hover:bg-accent/40 active:bg-accent/70 sm:px-4"
     >
       <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
       <div className="min-w-0 flex-1">

@@ -34,7 +34,7 @@ const ArtistRow = memo(function ArtistRow({ artist }: { artist: Artist }) {
       params={{ id: artist.id }}
       data-testid="artist-row"
       data-artist-id={artist.id}
-      className="flex h-16 items-center gap-3 border-b border-border/60 px-3 hover:bg-accent/40 sm:px-4"
+      className="flex h-16 items-center gap-3 border-b border-border/60 px-3 hover:bg-accent/40 active:bg-accent/70 sm:px-4"
     >
       <Cover
         artworkId={artist.artworkId}
