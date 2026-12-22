@@ -7,7 +7,7 @@ import { useRegistry } from "../../shell/registry";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
-import { PlayerCover } from "./Cover";
+import { Cover } from "../playlists/Cover";
 import { ModeButtons } from "./ModeButtons";
 import { PhoneNowPlaying } from "./PhoneNowPlaying";
 import { transitionNavigate } from "./navigation";
@@ -158,13 +158,13 @@ function WideNowPlaying({
       ) : (
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 md:grid-cols-2 md:gap-6 lg:p-10 [grid-template-areas:'cover'_'controls'_'panel'] [grid-template-rows:auto_auto_minmax(0,1fr)] md:[grid-template-areas:'cover_panel'_'controls_panel'] md:[grid-template-rows:auto_minmax(0,1fr)] [@media(horizontal-viewport-segments:2)]:p-0 [@media(horizontal-viewport-segments:2)]:[grid-template-areas:'cover_gap_panel'_'controls_gap_panel'] [@media(horizontal-viewport-segments:2)]:[grid-template-columns:env(viewport-segment-right_0_0)_calc(env(viewport-segment-left_1_0)-env(viewport-segment-right_0_0))_minmax(0,1fr)] [@media(vertical-viewport-segments:2)]:p-0 [@media(vertical-viewport-segments:2)]:[grid-template-areas:'cover'_'.'_'controls'_'panel'] [@media(vertical-viewport-segments:2)]:[grid-template-rows:env(viewport-segment-height_0_0)_calc(env(viewport-segment-top_0_1)-env(viewport-segment-bottom_0_0))_auto_minmax(0,1fr)] [@media(vertical-viewport-segments:2)]:[grid-template-columns:minmax(0,1fr)]">
           <section className="flex min-h-0 flex-col items-center justify-center gap-4 [grid-area:cover]">
-            <PlayerCover
+            <Cover
               artworkId={track.artworkId}
               alt={track.title}
               className="aspect-square w-full max-w-[min(38dvh,420px)] rounded-[var(--radius-xl)] shadow-2xl"
               sizes="(max-width: 768px) 80vw, 420px"
               eager
-              tone={onTone}
+              onTone={onTone}
               transitionName="player-cover"
             />
             <div className="w-full max-w-[min(38dvh,420px)] text-center">

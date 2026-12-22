@@ -7,7 +7,7 @@ import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
 import { cn } from "../../ui/utils";
-import { PlayerCover } from "./Cover";
+import { Cover } from "../playlists/Cover";
 import { ModeButtons } from "./ModeButtons";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import { SeekBar } from "./SeekBar";
@@ -150,13 +150,13 @@ export function PhoneNowPlaying({
         <EternalTab />
       </div>
     ) : (
-      <PlayerCover
+      <Cover
         artworkId={track.artworkId}
         alt={track.title}
         className="aspect-square w-full max-w-[min(100%,44dvh)] rounded-[var(--radius-xl)] shadow-2xl"
         sizes="(max-width: 768px) 90vw, 420px"
         eager
-        tone={onTone}
+        onTone={onTone}
         transitionName="player-cover"
       />
     );

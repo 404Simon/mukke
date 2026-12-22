@@ -6,7 +6,7 @@ import { useSession } from "../../data/session";
 import { setLike } from "../playlists";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/utils";
-import { PlayerCover } from "./Cover";
+import { Cover } from "../playlists/Cover";
 import { usePlayerSelector } from "./player-hooks";
 
 function ArtistName({ id }: { id: string }) {
@@ -69,7 +69,7 @@ export function TrackInfo({
         onClick={onOpen}
         className="shrink-0 cursor-pointer rounded-[var(--radius-sm)]"
       >
-        <PlayerCover
+        <Cover
           artworkId={track?.artworkId}
           alt={title}
           className="size-11"

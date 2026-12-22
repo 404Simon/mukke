@@ -24,7 +24,7 @@ import {
 } from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
 import { cn } from "../../ui/utils";
-import { PlayerCover } from "./Cover";
+import { Cover } from "../playlists/Cover";
 import { ArtistNames } from "./TrackInfo";
 import { usePlayerSelector } from "./player-hooks";
 import {
@@ -98,7 +98,7 @@ function CurrentItem({
         Now playing{contextLabel === null ? "" : ` · ${contextLabel}`}
       </p>
       <div className="flex items-center gap-2.5">
-        <PlayerCover artworkId={track?.artworkId} alt={title} className="size-10" sizes="40px" />
+        <Cover artworkId={track?.artworkId} alt={title} className="size-10" sizes="40px" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{title}</p>
           <p className="truncate text-xs text-muted-foreground">
@@ -308,7 +308,7 @@ const QueueItemRow = memo(function QueueItemRow({
         >
           <GripVertical className="size-4" />
         </button>
-        <PlayerCover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
+        <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
         <div data-testid={isCurrent ? "queue-current" : undefined} className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{title}</p>
           <p className="truncate text-xs text-muted-foreground">
