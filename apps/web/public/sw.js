@@ -1,17 +1,15 @@
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `mukke-shell-${VERSION}`;
 const ASSET_CACHE = `mukke-assets-${VERSION}`;
 const ARTWORK_CACHE = `mukke-artwork-${VERSION}`;
 const CURRENT_CACHES = [SHELL_CACHE, ASSET_CACHE, ARTWORK_CACHE];
+const SHELL = "/";
 const ARTWORK_LIMIT = 400;
+const TRIM_EVERY = 50;
+let artworkPuts = 0;
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    (async () => {
-      const cache = await caches.open(SHELL_CACHE);
-      await cache.add("/");
-    })(),
-  );
+  event.waitUntil(caches.open(SHELL_CACHE).then((cache) => cache.add(SHELL)));
   void self.skipWaiting();
 });
 
@@ -27,73 +25,52 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function fetchWithTimeout(request, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(request, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+async function revalidateShell() {
+  const response = await fetch(SHELL, { cache: "no-cache" });
+  if (response.ok) await (await caches.open(SHELL_CACHE)).put(SHELL, response);
+  return response;
 }
 
-async function trimArtworkCache(cache) {
+async function shell(event) {
+  const cached = await (await caches.open(SHELL_CACHE)).match(SHELL);
+  const fresh = revalidateShell();
+  if (cached === undefined) return fresh;
+  event.waitUntil(fresh.catch(() => undefined));
+  return cached;
+}
+
+async function trimArtwork(cache) {
   const keys = await cache.keys();
-  for (let index = 0; index < keys.length - ARTWORK_LIMIT; index += 1) {
-    await cache.delete(keys[index]);
+  await Promise.all(keys.slice(0, keys.length - ARTWORK_LIMIT).map((key) => cache.delete(key)));
+}
+
+async function cacheFirst(event, name, afterPut) {
+  const cache = await caches.open(name);
+  const cached = await cache.match(event.request);
+  if (cached !== undefined) return cached;
+  const response = await fetch(event.request);
+  if (response.ok) {
+    event.waitUntil(cache.put(event.request, response.clone()).then(() => afterPut?.(cache)));
   }
+  return response;
+}
+
+function onArtworkPut(cache) {
+  artworkPuts += 1;
+  return artworkPuts % TRIM_EVERY === 0 ? trimArtwork(cache) : undefined;
 }
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-  const url = new URL(request.url);
   if (request.mode === "navigate") {
-    event.respondWith(
-      (async () => {
-        try {
-          const response = await fetchWithTimeout(request, 3000);
-          if (response.ok) {
-            const cache = await caches.open(SHELL_CACHE);
-            await cache.put(request, response.clone());
-          }
-          return response;
-        } catch {
-          const cache = await caches.open(SHELL_CACHE);
-          const cached = await cache.match("/");
-          if (cached !== undefined) return cached;
-          throw new Error("navigation failed and no shell is cached");
-        }
-      })(),
-    );
+    event.respondWith(shell(event));
     return;
   }
-  if (url.pathname.startsWith("/assets/")) {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(ASSET_CACHE);
-        const cached = await cache.match(request);
-        if (cached !== undefined) return cached;
-        const response = await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
-        return response;
-      })(),
-    );
-    return;
-  }
-  if (url.pathname.startsWith("/api/v1/media/artwork/")) {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(ARTWORK_CACHE);
-        const cached = await cache.match(request);
-        if (cached !== undefined) return cached;
-        const response = await fetch(request);
-        if (response.ok) {
-          await cache.put(request, response.clone());
-          await trimArtworkCache(cache);
-        }
-        return response;
-      })(),
-    );
+  const { pathname } = new URL(request.url);
+  if (pathname.startsWith("/assets/")) {
+    event.respondWith(cacheFirst(event, ASSET_CACHE));
+  } else if (pathname.startsWith("/api/v1/media/artwork/")) {
+    event.respondWith(cacheFirst(event, ARTWORK_CACHE, onArtworkPut));
   }
 });
