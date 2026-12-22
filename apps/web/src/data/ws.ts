@@ -162,7 +162,7 @@ function startPing() {
   pingTimer = setInterval(sendPing, 20_000);
 }
 
-function wakeConnection() {
+export function wakeConnection(): void {
   if (!connectionStarted || explicitClose) return;
   if (useDeviceLock.getState().blocked) return;
   if (socket !== null && socket.readyState === WebSocket.CONNECTING) return;

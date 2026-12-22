@@ -18,6 +18,7 @@ class FakeTransport implements SessionTransport {
   offset = 0;
   deviceId = "self-device";
   open = true;
+  wakes = 0;
   private handlers = new Map<string, Set<(frame: ServerFrame) => void>>();
 
   send(frame: ClientFrame): boolean {
@@ -56,6 +57,10 @@ class FakeTransport implements SessionTransport {
 
   getDeviceId(): string {
     return this.deviceId;
+  }
+
+  wake(): void {
+    this.wakes += 1;
   }
 }
 
@@ -226,5 +231,34 @@ describe("mode changes", () => {
     });
     expect(controller.getState().repeat).toBe("one");
     expect(transport.sent).toContainEqual({ t: "setMode", repeat: "one" });
+  });
+});
+
+describe("closed socket", () => {
+  test("a queue action wakes the socket and replays on welcome with the new base", () => {
+    const transport = new FakeTransport();
+    transport.open = false;
+    const controller = makeController(transport);
+    controller.enqueue(["track-c"], "last");
+    expect(transport.wakes).toBe(1);
+    expect(transport.sent).toEqual([]);
+    transport.open = true;
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ version: 7, activeDeviceId: null }),
+      devices: [],
+      serverSeq: 0,
+    });
+    expect(transport.sent).toContainEqual({
+      t: "queue",
+      baseVersion: 7,
+      op: { op: "enqueue", trackIds: ["track-c"], mode: "last" },
+    });
+    expect(controller.getState().queue.items.map((item) => item.trackId)).toEqual([
+      "track-a",
+      "track-b",
+      "track-c",
+    ]);
   });
 });

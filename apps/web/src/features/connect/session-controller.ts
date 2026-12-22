@@ -20,6 +20,7 @@ import {
   getDeviceId,
   on,
   sendFrame,
+  wakeConnection,
   type ClientFrame,
   type ServerFrame,
 } from "../../data/ws";
@@ -43,6 +44,7 @@ export interface SessionTransport {
   ): () => void;
   getClockOffset(): number;
   getDeviceId(): string;
+  wake(): void;
 }
 
 export interface SessionControllerOptions {
@@ -55,6 +57,7 @@ const wsTransport: SessionTransport = {
   on: (type, handler) => on(type, handler),
   getClockOffset: () => getClockOffset(),
   getDeviceId: () => getDeviceId(),
+  wake: () => wakeConnection(),
 };
 
 const PUBLISH_INTERVAL_MS = 10_000;
@@ -110,6 +113,7 @@ export class SessionController implements PlayerController {
   private activationToken = 0;
   private engineSignatureValue = "";
   private publishTimer: ReturnType<typeof setInterval> | null = null;
+  private retry: (() => void) | null = null;
 
   constructor(options: SessionControllerOptions = {}) {
     this.transport = options.transport ?? wsTransport;
@@ -305,7 +309,9 @@ export class SessionController implements PlayerController {
     if (this.disposed) return;
     const base = this.session;
     const wasActive = this.active;
-    if (!this.transport.send({ t: "queue", baseVersion: base.version, op })) return;
+    if (!this.sendOrRetry({ t: "queue", baseVersion: base.version, op }, () => this.queueOp(op, start))) {
+      return;
+    }
     const before = queueItemId(base.queue);
     const queue = applyQueueOp(base.queue, op);
     const after = queueItemId(queue);
@@ -332,7 +338,18 @@ export class SessionController implements PlayerController {
   }
 
   private sendCommand(cmd: TransportCommand): void {
-    this.transport.send({ t: "command", cmd });
+    this.sendOrRetry({ t: "command", cmd }, () => this.sendCommand(cmd));
+  }
+
+  // The latest action that found the socket closed runs again on the next welcome.
+  private sendOrRetry(frame: ClientFrame, retry: () => void): boolean {
+    if (this.transport.send(frame)) {
+      this.retry = null;
+      return true;
+    }
+    this.retry = retry;
+    this.transport.wake();
+    return false;
   }
 
   private sendState(): void {
@@ -450,6 +467,13 @@ export class SessionController implements PlayerController {
 
   private handleWelcome(frame: Extract<ServerFrame, { t: "welcome" }>): void {
     if (this.disposed) return;
+    this.applyWelcome(frame);
+    const retry = this.retry;
+    this.retry = null;
+    retry?.();
+  }
+
+  private applyWelcome(frame: Extract<ServerFrame, { t: "welcome" }>): void {
     this.devices = frame.devices;
     if (frame.session !== null && frame.session !== undefined) this.sendPendingModes();
     const incoming =
@@ -654,6 +678,8 @@ export class SessionController implements PlayerController {
       const item = session.queue.items[index];
       if (item === undefined) {
         engine.setQueue([], 0, session.queue.contextLabel ?? null, false);
+      } else if (play && positionMs <= 0) {
+        engine.setQueue(session.queue.items, index, session.queue.contextLabel ?? null, true);
       } else {
         engine.setQueue(session.queue.items, index, session.queue.contextLabel ?? null, false);
         engine.play();

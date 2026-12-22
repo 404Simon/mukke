@@ -521,6 +521,8 @@ describe("connect session controller", () => {
     getDeviceId(): string {
       return "self-device";
     }
+
+    wake(): void {}
   }
 
   function makeController(): { fake: FakePlayerEngine; transport: FakeTransport; controller: SessionController } {
