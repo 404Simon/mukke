@@ -171,7 +171,6 @@ test("create, rename, add, reorder, remove and delete a playlist", async ({ page
   );
   await rows
     .nth(2)
-    .getByTestId("playlist-drag-handle")
     .dragTo(rows.nth(0), { targetPosition: { x: 40, y: 4 } });
   expect((await move).ok()).toBe(true);
   const movedOrder = [expectedOrder[2], expectedOrder[0], expectedOrder[1]];

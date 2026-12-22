@@ -1,14 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
-  buildQueueDropLayout,
   buildQueueRows,
   findActiveLine,
-  findDropTarget,
-  findFullscreenDropTarget,
   formatTime,
-  moveTargetIndex,
-  type DropTarget,
+  queueIndexAt,
 } from "./player-utils";
+import { dropIndex, dropOffset } from "../../ui/sortable";
 
 describe("formatTime", () => {
   test("formats minutes and seconds", () => {
@@ -54,23 +51,6 @@ describe("findActiveLine", () => {
   });
 });
 
-describe("moveTargetIndex", () => {
-  test("moving forward accounts for removing the source first", () => {
-    expect(moveTargetIndex(0, 2, "after")).toBe(2);
-    expect(moveTargetIndex(0, 2, "before")).toBe(1);
-  });
-
-  test("moving backward shifts after the target", () => {
-    expect(moveTargetIndex(2, 0, "before")).toBe(0);
-    expect(moveTargetIndex(2, 0, "after")).toBe(1);
-  });
-
-  test("dropping near the source stays in place", () => {
-    expect(moveTargetIndex(1, 2, "before")).toBe(1);
-    expect(moveTargetIndex(2, 1, "after")).toBe(2);
-  });
-});
-
 describe("buildQueueRows", () => {
   const items = [
     { id: "a", trackId: "t-a" },
@@ -105,78 +85,43 @@ describe("buildQueueRows", () => {
   });
 });
 
-describe("findDropTarget", () => {
-  const rows = buildQueueRows(
-    [
-      { id: "a", trackId: "t-a" },
-      { id: "b", trackId: "t-b" },
-      { id: "c", trackId: "t-c" },
-    ],
-    1,
-  );
-  const layout = buildQueueDropLayout(rows, 28, 56);
-  const target: DropTarget = { queueIndex: -1, edge: "before" };
+describe("queueIndexAt", () => {
+  const items = ["a", "b", "c", "d"].map((id) => ({ id, trackId: id }));
+  const rows = buildQueueRows(items, 1);
 
-  test("maps headers to the next item and items to their half edge", () => {
-    expect(findDropTarget(layout, 5, target)).toEqual({ queueIndex: 2, edge: "before" });
-    expect(findDropTarget(layout, 28, target)).toEqual({ queueIndex: 2, edge: "before" });
-    expect(findDropTarget(layout, 55, target)).toEqual({ queueIndex: 2, edge: "before" });
-    expect(findDropTarget(layout, 56, target)).toEqual({ queueIndex: 2, edge: "after" });
-    expect(findDropTarget(layout, 84, target)).toEqual({ queueIndex: 0, edge: "before" });
-    expect(findDropTarget(layout, 112, target)).toEqual({ queueIndex: 0, edge: "before" });
-    expect(findDropTarget(layout, 140, target)).toEqual({ queueIndex: 0, edge: "after" });
+  test("rows are upcoming songs first, then the ones before", () => {
+    expect(rows.map((row) => row.key)).toEqual(["header:next", "item:c", "item:d", "header:rest", "item:a"]);
   });
 
-  test("falls before the first item above the list and after the last below it", () => {
-    expect(findDropTarget(layout, -1, target)).toEqual({ queueIndex: 2, edge: "before" });
-    expect(findDropTarget(layout, layout.total, target)).toEqual({
-      queueIndex: 0,
-      edge: "after",
-    });
-  });
-
-  test("returns null when there are no item rows", () => {
-    const empty = buildQueueDropLayout(
-      [{ type: "header", key: "header:next", label: "Next up" }],
-      28,
-      56,
-    );
-    expect(findDropTarget(empty, 10, target)).toBeNull();
+  test("a drop lands next to its visible neighbour", () => {
+    expect(queueIndexAt(rows, 1, 2)).toBe(3);
+    expect(queueIndexAt(rows, 2, 1)).toBe(2);
+    expect(queueIndexAt(rows, 4, 1)).toBe(1);
+    expect(queueIndexAt(rows, 4, 2)).toBe(2);
+    expect(queueIndexAt(rows, 2, 4)).toBe(1);
   });
 });
 
-describe("findFullscreenDropTarget", () => {
-  const target: DropTarget = { queueIndex: -1, edge: "before" };
+describe("dropping a sorted row", () => {
+  const slots = [
+    { start: 0, size: 40 },
+    { start: 40, size: 60 },
+    { start: 100, size: 60 },
+    { start: 160, size: 60 },
+  ];
+  const slot = (index: number) => slots[index] ?? { start: 0, size: 0 };
 
-  test("uses direct index math for equal-height rows", () => {
-    expect(findFullscreenDropTarget(3, 0, 56, target)).toEqual({ queueIndex: 0, edge: "before" });
-    expect(findFullscreenDropTarget(3, 27, 56, target)).toEqual({
-      queueIndex: 0,
-      edge: "before",
-    });
-    expect(findFullscreenDropTarget(3, 28, 56, target)).toEqual({
-      queueIndex: 0,
-      edge: "after",
-    });
-    expect(findFullscreenDropTarget(3, 56, 56, target)).toEqual({
-      queueIndex: 1,
-      edge: "before",
-    });
-    expect(findFullscreenDropTarget(3, 167, 56, target)).toEqual({
-      queueIndex: 2,
-      edge: "after",
-    });
+  test("a row takes the place of the one it passes the middle of", () => {
+    expect(dropIndex(1, 0, 4, 1, slot)).toBe(1);
+    expect(dropIndex(1, 59, 4, 1, slot)).toBe(1);
+    expect(dropIndex(1, 61, 4, 1, slot)).toBe(2);
+    expect(dropIndex(1, 900, 4, 1, slot)).toBe(3);
+    expect(dropIndex(3, -900, 4, 1, slot)).toBe(1);
   });
 
-  test("falls before the first item above the list and after the last below it", () => {
-    expect(findFullscreenDropTarget(3, -1, 56, target)).toEqual({
-      queueIndex: 0,
-      edge: "before",
-    });
-    expect(findFullscreenDropTarget(3, 168, 56, target)).toEqual({
-      queueIndex: 2,
-      edge: "after",
-    });
-    expect(findFullscreenDropTarget(0, 0, 56, target)).toBeNull();
+  test("a row settles where the others made room", () => {
+    expect(dropOffset(1, 3, slot)).toBe(120);
+    expect(dropOffset(3, 1, slot)).toBe(-120);
+    expect(dropOffset(2, 2, slot)).toBe(0);
   });
 });

@@ -206,7 +206,7 @@ test("two browsers share one session, control it, reorder and hand off eternal m
       .getByTestId("queue-panel")
       .getByTestId("queue-item")
       .filter({ hasText: target });
-    await sourceRow.getByTestId("queue-drag-handle").dragTo(targetRow, {
+    await sourceRow.dragTo(targetRow, {
       targetPosition: { x: 80, y: 4 },
     });
     await expect.poll(() => queueTitles(pageB)).toEqual(expected);

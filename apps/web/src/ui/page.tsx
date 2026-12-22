@@ -1,5 +1,5 @@
 import { useElementScrollRestoration } from "@tanstack/react-router";
-import { useVirtualizer, type Virtualizer } from "@tanstack/react-virtual";
+import { defaultRangeExtractor, useVirtualizer, type Range, type Virtualizer } from "@tanstack/react-virtual";
 import {
   createContext,
   use,
@@ -87,10 +87,12 @@ export function usePageVirtualizer({
   count,
   estimateSize,
   getItemKey,
+  pinnedRef,
 }: {
   count: number;
   estimateSize: (index: number) => number;
   getItemKey?: (index: number) => string | number;
+  pinnedRef?: RefObject<number | null>;
 }): {
   containerRef: RefObject<HTMLDivElement | null>;
   virtualizer: Virtualizer<HTMLDivElement, Element>;
@@ -128,11 +130,17 @@ export function usePageVirtualizer({
     getScrollElement: () => scroller.ref.current,
     initialOffset: restored?.scrollY ?? 0,
     overscan: 8,
+    rangeExtractor: (range) => withPinned(range, pinnedRef?.current ?? null),
     useFlushSync: false,
     scrollMargin,
   });
 
   return { containerRef, virtualizer, scrollMargin };
+}
+
+export function withPinned(range: Range, pinned: number | null): number[] {
+  const indexes = defaultRangeExtractor(range);
+  return pinned === null || indexes.includes(pinned) ? indexes : [...indexes, pinned].sort((a, b) => a - b);
 }
 
 export function useRemeasure(
