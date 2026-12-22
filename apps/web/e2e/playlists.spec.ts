@@ -450,6 +450,7 @@ test("playlists, likes and history are hidden for guests", async ({ page, reques
   await search.fill("new playlist");
   await expect(page.getByRole("option", { name: /New playlist/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(search).toHaveCount(0);
   await page.goto("/liked");
   await expect(page.getByText("Not available for guests")).toBeVisible();
   await page.goto("/history");
