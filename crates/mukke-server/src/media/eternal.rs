@@ -1,12 +1,17 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use eternal_core::{AnalysisConfig, BranchConfig, BranchGraph, analyse, decode};
 use mukke_api::Id;
 use mukke_api::media::{EternalAnalysis, EternalBeat, EternalBranch, EternalGraph, EternalTrack};
+use tokio::sync::broadcast::error::RecvError;
 
+use crate::app::AppState;
+use crate::bus::Event;
 use crate::error::ApiError;
-use crate::media::MediaManager;
+use crate::media::{MediaManager, file};
+use crate::ops::eternal_core_version;
 
 pub(crate) const MAX_DURATION_MS: i64 = 15 * 60 * 1000;
 
@@ -40,6 +45,58 @@ pub(crate) async fn ensure_cached(
     tokio::fs::write(&temporary, json).await?;
     tokio::fs::rename(&temporary, output).await?;
     Ok(())
+}
+
+pub(crate) async fn analyse_library(state: AppState, manager: Arc<MediaManager>) {
+    let mut events = state.bus.subscribe();
+    let mut attempted = HashSet::new();
+    loop {
+        events = events.resubscribe();
+        while let Some((input, name)) = next_missing(&state, &manager, &attempted).await {
+            let output = manager.eternal_cache.join(&name);
+            if let Err(error) = ensure_cached(&manager, input.clone(), &output, None).await {
+                tracing::warn!(path = %input.display(), %error, "eternal analysis failed");
+            }
+            attempted.insert(name);
+        }
+        loop {
+            match events.recv().await {
+                Ok(Event::Changed { user_id: None, .. }) | Err(RecvError::Lagged(_)) => break,
+                Ok(_) => {}
+                Err(RecvError::Closed) => return,
+            }
+        }
+    }
+}
+
+async fn next_missing(
+    state: &AppState,
+    manager: &MediaManager,
+    attempted: &HashSet<String>,
+) -> Option<(PathBuf, String)> {
+    let tracks = sqlx::query!(
+        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
+           FROM tracks WHERE duration_ms <= ? ORDER BY added_at DESC"#,
+        MAX_DURATION_MS
+    )
+    .fetch_all(&state.db.reader)
+    .await
+    .inspect_err(|error| tracing::warn!(%error, "listing tracks to analyse failed"))
+    .ok()?;
+    let version = eternal_core_version();
+    for track in tracks {
+        let name = cache_name(&file::hex(&track.content_hash), &version, None);
+        if attempted.contains(&name) {
+            continue;
+        }
+        if !tokio::fs::try_exists(manager.eternal_cache.join(&name))
+            .await
+            .unwrap_or(false)
+        {
+            return Some((state.paths.music.join(&track.path), name));
+        }
+    }
+    None
 }
 
 fn prepare(input: &Path, threshold: Option<f32>) -> Result<EternalTrack, ApiError> {

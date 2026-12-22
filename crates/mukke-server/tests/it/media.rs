@@ -858,6 +858,30 @@ async fn eternal_is_analysed_once_and_cached() {
 }
 
 #[tokio::test]
+async fn eternal_is_analysed_when_tracks_arrive() {
+    let app = TestApp::spawn().await;
+    insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(10)).await;
+    app.state.bus.changed(1, None);
+    let cache = app.state.paths.eternal_cache();
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while !std::fs::read_dir(&cache)
+            .expect("eternal cache")
+            .any(|entry| {
+                entry
+                    .expect("entry")
+                    .path()
+                    .extension()
+                    .is_none_or(|part| part != "part")
+            })
+        {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("analysed in the background");
+}
+
+#[tokio::test]
 async fn eternal_rejects_tracks_it_cannot_loop() {
     let app = TestApp::spawn().await;
     let guest = app.create_guest().await;
