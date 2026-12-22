@@ -22,7 +22,7 @@ import {
   type MouseEvent,
 } from "react";
 import type { PlaylistItem } from "../../api/types";
-import { usePlaylist, usePlaylistItems, useTrack, useTracks } from "../../data/store";
+import { usePlaylist, usePlaylistItems, usePlaylistSummary, useTrack } from "../../data/store";
 import { cssPx } from "../../shell/media";
 import { Button } from "../../ui/button";
 import {
@@ -218,12 +218,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const guest = useIsGuest();
   const playlist = usePlaylist(playlistId);
   const items = usePlaylistItems(playlistId);
-  const tracks = useTracks(items.map((item) => item.trackId));
   const trackIds = useMemo(() => items.map((item) => item.trackId), [items]);
-  const totalMs = useMemo(
-    () => tracks.reduce((sum, track) => sum + track.durationMs, 0),
-    [tracks],
-  );
+  const totalMs = usePlaylistSummary(playlistId).durationMs;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);

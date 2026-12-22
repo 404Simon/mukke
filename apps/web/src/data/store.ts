@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from "react";
+import { useMemo, useRef, useSyncExternalStore } from "react";
 import type {
   Album,
   Artist,
@@ -876,6 +876,10 @@ export class LibraryStore {
     return list;
   }
 
+  hasLike(key: string): boolean {
+    return this.likes.has(key);
+  }
+
   isLiked(kind: LikeKind, itemId: string): boolean {
     return this.likedByKind[kind].has(itemId);
   }
@@ -923,89 +927,126 @@ function shallowEqual<T>(a: T, b: T): boolean {
   return true;
 }
 
-function useStoreValue<T>(
-  select: (current: LibraryStore) => T,
+type Kinds = readonly AffectedKind[];
+
+const subscribers = new Map<string, (listener: () => void) => () => void>();
+
+function subscriberFor(kinds: Kinds) {
+  const key = kinds.join(",");
+  let subscribe = subscribers.get(key);
+  if (subscribe === undefined) {
+    subscribe = (listener) => store.subscribeKinds(kinds, listener);
+    subscribers.set(key, subscribe);
+  }
+  return subscribe;
+}
+
+function useStoreValue<A, T>(
+  kinds: Kinds,
+  select: (current: LibraryStore, arg: A) => T,
+  arg: A,
   equals: (a: T, b: T) => boolean = Object.is,
 ): T {
-  const last = useRef<{ value: T } | null>(null);
+  const cache = useRef<{ version: number; arg: A; value: T } | null>(null);
   const getSnapshot = () => {
-    const next = select(store);
-    if (last.current !== null && equals(last.current.value, next)) {
-      return last.current.value;
-    }
-    last.current = { value: next };
-    return next;
+    const version = store.entityVersion(...kinds);
+    const last = cache.current;
+    if (last !== null && last.version === version && Object.is(last.arg, arg)) return last.value;
+    const next = select(store, arg);
+    const value = last !== null && equals(last.value, next) ? last.value : next;
+    cache.current = { version, arg, value };
+    return value;
   };
-  return useSyncExternalStore(store.subscribe, getSnapshot, getSnapshot);
+  return useSyncExternalStore(subscriberFor(kinds), getSnapshot, getSnapshot);
+}
+
+const TRACKS: Kinds = ["tracks"];
+const ALBUMS: Kinds = ["albums"];
+const ARTISTS: Kinds = ["artists"];
+const PLAYLISTS: Kinds = ["playlists"];
+const PLAYLIST_ITEMS: Kinds = ["playlistItems"];
+const LIKES: Kinds = ["likes"];
+const ALBUM_LIST: Kinds = ["albums", "artists"];
+const ARTIST_LIST: Kinds = ["artists", "tracks"];
+const SORTED_TRACKS: Kinds = ["artists", "albums", "tracks"];
+const SUMMARY: Kinds = ["playlistItems", "tracks"];
+const ARTIST_COUNTS: Kinds = ["albums", "tracks"];
+const COUNTS: Kinds = ["artists", "albums", "tracks", "playlists"];
+
+export function useEntityVersion(...kinds: AffectedKind[]): number {
+  return useSyncExternalStore(subscriberFor(kinds), () => store.entityVersion(...kinds));
 }
 
 export function useTrack(id: string): Track | undefined {
-  return useStoreValue((s) => s.getTrack(id));
-}
-
-export function useTracks(ids: readonly string[]): Track[] {
-  return useStoreValue((s) => s.getTracks(ids), shallowEqual);
+  return useStoreValue(TRACKS, (s, key) => s.getTrack(key), id);
 }
 
 export function useAlbum(id: string): Album | undefined {
-  return useStoreValue((s) => s.getAlbum(id));
+  return useStoreValue(ALBUMS, (s, key) => s.getAlbum(key), id);
 }
 
 export function useAlbumTracks(albumId: string): Track[] {
-  return useStoreValue((s) => s.getAlbumTracks(albumId), shallowEqual);
+  return useStoreValue(TRACKS, (s, key) => s.getAlbumTracks(key), albumId, shallowEqual);
 }
 
 export function useAlbums(sort: AlbumSort = "title"): Album[] {
-  return useStoreValue((s) => s.getAlbums(sort), shallowEqual);
+  return useStoreValue(ALBUM_LIST, (s, key) => s.getAlbums(key), sort);
 }
 
 export function useArtist(id: string): Artist | undefined {
-  return useStoreValue((s) => s.getArtist(id));
+  return useStoreValue(ARTISTS, (s, key) => s.getArtist(key), id);
 }
 
 export function useArtists(sort: ArtistSort = "name"): Artist[] {
-  return useStoreValue((s) => s.getArtists(sort), shallowEqual);
+  return useStoreValue(ARTIST_LIST, (s, key) => s.getArtists(key), sort);
 }
 
 export function useArtistAlbums(artistId: string): Album[] {
-  return useStoreValue((s) => s.getArtistAlbums(artistId), shallowEqual);
+  return useStoreValue(ALBUMS, (s, key) => s.getArtistAlbums(key), artistId, shallowEqual);
 }
 
 export function useArtistTracks(artistId: string): Track[] {
-  return useStoreValue((s) => s.getArtistTracks(artistId), shallowEqual);
+  return useStoreValue(TRACKS, (s, key) => s.getArtistTracks(key), artistId, shallowEqual);
+}
+
+export function useSortedTracks(sort: TrackSort, dir: SortDir): Track[] {
+  const key = useMemo(() => ({ sort, dir }), [sort, dir]);
+  return useStoreValue(SORTED_TRACKS, (s, order) => s.getSortedTracks(order.sort, order.dir), key);
 }
 
 export function usePlaylists(): Playlist[] {
-  return useStoreValue((s) => s.getPlaylists(), shallowEqual);
+  return useStoreValue(PLAYLISTS, (s) => s.getPlaylists(), null);
 }
 
 export function usePlaylist(id: string): Playlist | undefined {
-  return useStoreValue((s) => s.getPlaylist(id));
+  return useStoreValue(PLAYLISTS, (s, key) => s.getPlaylist(key), id);
 }
 
 export function usePlaylistItems(playlistId: string): PlaylistItem[] {
-  return useStoreValue((s) => s.getPlaylistItems(playlistId), shallowEqual);
+  return useStoreValue(PLAYLIST_ITEMS, (s, key) => s.getPlaylistItems(key), playlistId);
 }
 
 export function usePlaylistSummary(id: string): PlaylistSummary {
-  return useStoreValue((s) => s.playlistSummary(id));
+  return useStoreValue(SUMMARY, (s, key) => s.playlistSummary(key), id);
 }
 
 export function useArtistCounts(id: string): ArtistCounts {
-  return useStoreValue((s) => s.artistCounts(id));
+  return useStoreValue(ARTIST_COUNTS, (s, key) => s.artistCounts(key), id);
 }
 
 export function useIsLiked(kind: LikeKind, id: string): boolean {
-  return useStoreValue((s) => s.isLiked(kind, id));
+  return useStoreValue(LIKES, (s, key) => s.hasLike(key), likeKey(kind, id));
 }
 
 export function useLiked(kind: LikeKind): string[] {
-  return useStoreValue((s) => s.likedIds(kind), shallowEqual);
+  return useStoreValue(LIKES, (s, key) => s.likedIds(key), kind);
 }
 
 export function useLibraryCounts(): LibraryCounts {
   return useStoreValue(
+    COUNTS,
     (s) => s.counts(),
+    null,
     (a, b) =>
       a.artists === b.artists &&
       a.albums === b.albums &&

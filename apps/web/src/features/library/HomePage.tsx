@@ -118,7 +118,8 @@ export function HomePage() {
   const guest = role === "guest";
   const canHistory = role === "admin" || role === "user";
   const counts = useLibraryCounts();
-  const recentAdded = useAlbums("added").slice(0, 12);
+  const added = useAlbums("added");
+  const recentAdded = useMemo(() => added.slice(0, 12), [added]);
   const likedIds = useLiked("album");
   const storeVersion = useEntityVersion("albums", "likes");
   const allAlbums = useAlbums("title");
