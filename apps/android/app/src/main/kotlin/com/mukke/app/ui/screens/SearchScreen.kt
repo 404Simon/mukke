@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -24,14 +26,16 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.SearchX
+import com.mukke.app.data.Album
+import com.mukke.app.data.Artist
 import com.mukke.app.data.Library
 import com.mukke.app.data.SearchHit
 import com.mukke.app.data.Track
 import com.mukke.app.ui.AlbumRoute
 import com.mukke.app.ui.AlbumShelf
 import com.mukke.app.ui.ArtistRoute
-import com.mukke.app.ui.ArtistShelf
 import com.mukke.app.ui.ButtonStyle
+import com.mukke.app.ui.CollectionRow
 import com.mukke.app.ui.Cover
 import com.mukke.app.ui.EmptyState
 import com.mukke.app.ui.IconAction
@@ -43,8 +47,11 @@ import com.mukke.app.ui.Page
 import com.mukke.app.ui.PageHeader
 import com.mukke.app.ui.SearchField
 import com.mukke.app.ui.SectionTitle
+import com.mukke.app.ui.SwipeToQueue
 import com.mukke.app.ui.Toned
 import com.mukke.app.ui.artworkTone
+import com.mukke.app.ui.formatCount
+import com.mukke.app.ui.joinFacts
 import com.mukke.app.ui.poster
 import com.mukke.app.ui.trackRows
 import com.mukke.app.ui.wide
@@ -85,11 +92,35 @@ fun SearchScreen() {
                     wide { SectionTitle("Tracks") }
                     trackRows(tracks, "Search: $query")
                 }
-                if (albums.isNotEmpty()) wide { AlbumShelf("Albums", albums) }
-                if (artists.isNotEmpty()) wide { ArtistShelf("Artists", artists) }
+                if (albums.isNotEmpty()) wide { SectionTitle("Albums") }
+                items(albums, Album::id, { GridItemSpan(maxLineSpan) }) { AlbumHit(it, library) }
+                if (artists.isNotEmpty()) wide { SectionTitle("Artists") }
+                items(artists, Artist::id, { GridItemSpan(maxLineSpan) }) { ArtistHit(it, library) }
             }
         }
     }
+}
+
+@Composable
+private fun AlbumHit(album: Album, library: Library) {
+    val ui = LocalUi.current
+    CollectionRow(
+        album.title,
+        joinFacts(library.artistName(album.artistId), album.year),
+        { library.tracksOfAlbum(album.id) },
+        { ui.open(AlbumRoute(album.id, it)) },
+    ) { Cover(album.artworkId, album.title, it) }
+}
+
+@Composable
+private fun ArtistHit(artist: Artist, library: Library) {
+    val ui = LocalUi.current
+    CollectionRow(
+        artist.name,
+        formatCount(library.tracksOfArtist(artist.id).size, "track"),
+        { library.tracksOfArtist(artist.id) },
+        { ui.open(ArtistRoute(artist.id, it)) },
+    ) { Cover(library.artistArtwork(artist), artist.name, it, CircleShape) }
 }
 
 private class TopHit(
@@ -130,26 +161,28 @@ private fun TopResult(hit: SearchHit, library: Library) {
     val top = remember(hit, library) { describe(hit, library) }
     Toned(artworkTone(top.artworkId, top.title).tone, inked = true) {
         val palette = LocalPalette.current
-        Row(
-            Modifier.padding(top = 20.dp).clip(RoundedCornerShape(16.dp)).background(palette.poster)
-                .clickable { ui.open(top.route) }.padding(12.dp),
-            Arrangement.spacedBy(16.dp),
-            Alignment.CenterVertically,
-        ) {
-            val shape = if (hit is SearchHit.OfArtist) CircleShape else RoundedCornerShape(8.dp)
-            Cover(top.artworkId, top.title, Modifier.size(96.dp), shape)
-            Column(Modifier.weight(1f)) {
-                Text(top.title, style = poster(36.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Line(top.subtitle, muted = true)
+        SwipeToQueue({ top.tracks }, Modifier.padding(top = 20.dp)) {
+            Row(
+                Modifier.clip(RoundedCornerShape(16.dp)).background(palette.poster)
+                    .clickable { ui.open(top.route) }.padding(12.dp),
+                Arrangement.spacedBy(16.dp),
+                Alignment.CenterVertically,
+            ) {
+                val shape = if (hit is SearchHit.OfArtist) CircleShape else RoundedCornerShape(8.dp)
+                Cover(top.artworkId, top.title, Modifier.size(96.dp), shape)
+                Column(Modifier.weight(1f)) {
+                    Text(top.title, style = poster(36.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Line(top.subtitle, muted = true)
+                }
+                IconAction(
+                    Lucide.Play,
+                    "Play ${top.title}",
+                    { ui.app.playback.play(top.tracks, top.title) },
+                    size = 56.dp,
+                    iconSize = 24.dp,
+                    style = ButtonStyle.PRIMARY,
+                )
             }
-            IconAction(
-                Lucide.Play,
-                "Play ${top.title}",
-                { ui.app.playback.play(top.tracks, top.title) },
-                size = 56.dp,
-                iconSize = 24.dp,
-                style = ButtonStyle.PRIMARY,
-            )
         }
     }
 }

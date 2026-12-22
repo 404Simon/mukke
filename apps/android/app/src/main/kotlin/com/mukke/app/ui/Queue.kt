@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import com.mukke.app.data.Track
 import com.mukke.app.player.QueueItem
@@ -84,12 +85,13 @@ fun Queue(leading: @Composable () -> Unit = {}) {
             itemsIndexed(items, { _, item -> item.id }) { index, item ->
                 val track = library.tracks[item.trackId] ?: return@itemsIndexed
                 ReorderableItem(reorder, item.id) { lifted ->
+                    val remove = { player.remove(playback.queue.indexOf(item)) }
                     QueueRow(
                         track,
                         current = item.id == playback.current?.id,
                         lifted,
                         jump = { player.jump(playback.queue.indexOf(item)) },
-                        remove = { player.remove(playback.queue.indexOf(item)) },
+                        remove,
                         Modifier.longPressDraggableHandle(
                             onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDragStopped = { drop(item) },
@@ -124,29 +126,31 @@ private fun QueueRow(
     val palette = LocalPalette.current
     val lift by animateFloatAsState(if (lifted) 1f else 0f, lively(), label = "lift")
     val resting = if (current) palette.foreground.copy(alpha = 0.1f).compositeOver(palette.background) else palette.background
-    Row(
-        Modifier.graphicsLayer {
-            scaleX = 1f + LIFTED_GROWTH * lift
-            scaleY = scaleX
-            shadowElevation = LiftedElevation.toPx() * lift
-            shape = RowShape
-        }.fillMaxWidth().clip(RowShape)
-            .background(lerp(resting, palette.popover, lift.coerceIn(0f, 1f)).copy(alpha = if (current) 1f else lift.coerceIn(0f, 1f)))
-            .clickable(onClick = jump).then(modifier).height(64.dp).padding(start = 8.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Cover(track.artworkId, track.title, Modifier.size(44.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                track.title,
-                color = if (current) palette.tint else palette.foreground,
-                style = Body.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Line(LocalLibrary.current.artistNames(track), muted = true)
+    Swipeable(right = null, left = SwipeAction(Lucide.Trash2, "Remove from queue", dismisses = true, run = remove)) {
+        Row(
+            Modifier.graphicsLayer {
+                scaleX = 1f + LIFTED_GROWTH * lift
+                scaleY = scaleX
+                shadowElevation = LiftedElevation.toPx() * lift
+                shape = RowShape
+            }.fillMaxWidth().clip(RowShape)
+                .background(lerp(resting, palette.popover, lift.coerceIn(0f, 1f)).copy(alpha = if (current) 1f else lift.coerceIn(0f, 1f)))
+                .clickable(onClick = jump).then(modifier).height(64.dp).padding(start = 8.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            Cover(track.artworkId, track.title, Modifier.size(44.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    color = if (current) palette.tint else palette.foreground,
+                    style = Body.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Line(LocalLibrary.current.artistNames(track), muted = true)
+            }
+            IconAction(Lucide.X, "Remove ${track.title} from queue", remove, color = palette.mutedForeground)
         }
-        IconAction(Lucide.X, "Remove ${track.title} from queue", remove, color = palette.mutedForeground)
     }
 }

@@ -1,14 +1,19 @@
 package com.mukke.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.mukke.app.data.Album
@@ -80,5 +85,30 @@ fun ArtistShelf(title: String, artists: List<Artist>) {
     Column {
         SectionTitle(title)
         Shelf { items(artists, Artist::id) { ArtistCard(it, Modifier.width(ShelfCardWidth)) } }
+    }
+}
+
+@Composable
+fun CollectionRow(
+    title: String,
+    subtitle: String,
+    tracks: () -> List<Track>,
+    open: (String) -> Unit,
+    cover: @Composable (Modifier) -> Unit,
+) {
+    val hero = rememberHero()
+    SwipeToQueue(tracks, Modifier.bleed(8.dp)) {
+        Row(
+            Modifier.pressable(RoundedCornerShape(8.dp)) { open(hero) }.fillMaxWidth().height(72.dp)
+                .padding(horizontal = 8.dp),
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            cover(Modifier.size(56.dp).hero(hero))
+            Column(Modifier.weight(1f)) {
+                Line(title)
+                Line(subtitle, muted = true)
+            }
+        }
     }
 }

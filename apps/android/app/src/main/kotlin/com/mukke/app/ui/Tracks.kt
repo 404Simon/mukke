@@ -74,51 +74,53 @@ private fun TrackRow(
             LikeKind.TRACK to track.id, Pin(PinKind.TRACK, track.id), entry, play,
         )
     }
-    Row(
-        modifier.bleed(8.dp).clip(RoundedCornerShape(8.dp))
-            .combinedClickable(onLongClick = openMenu, onClick = play)
-            .height(64.dp).padding(start = 8.dp)
-            .graphicsLayer { alpha = if (playable) 1f else 0.4f },
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        if (number == null) {
-            Box(Modifier.size(50.dp), Alignment.Center) {
-                Cover(track.artworkId, track.title, Modifier.fillMaxSize())
-                if (current) {
-                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)))
-                    PlayingBars(playback.playing, Color.White)
+    SwipeToQueue({ listOf(track) }, modifier.bleed(8.dp)) {
+        Row(
+            Modifier.clip(RoundedCornerShape(8.dp))
+                .combinedClickable(onLongClick = openMenu, onClick = play)
+                .height(64.dp).padding(start = 8.dp)
+                .graphicsLayer { alpha = if (playable) 1f else 0.4f },
+            Arrangement.spacedBy(12.dp),
+            Alignment.CenterVertically,
+        ) {
+            if (number == null) {
+                Box(Modifier.size(50.dp), Alignment.Center) {
+                    Cover(track.artworkId, track.title, Modifier.fillMaxSize())
+                    if (current) {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)))
+                        PlayingBars(playback.playing, Color.White)
+                    }
+                }
+            } else {
+                Box(Modifier.size(32.dp), Alignment.Center) {
+                    if (current) PlayingBars(playback.playing, palette.tint)
+                    else Text("$number", color = palette.mutedForeground, style = Small)
                 }
             }
-        } else {
-            Box(Modifier.size(32.dp), Alignment.Center) {
-                if (current) PlayingBars(playback.playing, palette.tint)
-                else Text("$number", color = palette.mutedForeground, style = Small)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    track.title,
+                    color = if (current) palette.tint else palette.foreground,
+                    style = Body.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
+                    if (ready) Icon(Lucide.CircleArrowDown, "Downloaded", Modifier.size(14.dp), palette.tint)
+                    Line(artists, muted = true)
+                }
             }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                track.title,
-                color = if (current) palette.tint else palette.foreground,
-                style = Body.copy(fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
-                if (ready) Icon(Lucide.CircleArrowDown, "Downloaded", Modifier.size(14.dp), palette.tint)
-                Line(artists, muted = true)
+            if (LocalWide.current) {
+                if (number == null) Line(library.albums[track.albumId]?.title.orEmpty(), Modifier.weight(0.7f), muted = true)
+                Text(
+                    formatDuration(track.durationMs),
+                    Modifier.widthIn(min = 44.dp),
+                    palette.mutedForeground,
+                    style = Small,
+                    textAlign = TextAlign.End,
+                )
             }
+            IconAction(Lucide.Ellipsis, "Actions for ${track.title}", openMenu, color = palette.mutedForeground)
         }
-        if (LocalWide.current) {
-            if (number == null) Line(library.albums[track.albumId]?.title.orEmpty(), Modifier.weight(0.7f), muted = true)
-            Text(
-                formatDuration(track.durationMs),
-                Modifier.widthIn(min = 44.dp),
-                palette.mutedForeground,
-                style = Small,
-                textAlign = TextAlign.End,
-            )
-        }
-        IconAction(Lucide.Ellipsis, "Actions for ${track.title}", openMenu, color = palette.mutedForeground)
     }
 }
