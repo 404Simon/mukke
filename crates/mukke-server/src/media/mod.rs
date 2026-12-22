@@ -19,15 +19,17 @@ use crate::error::ApiError;
 pub mod artwork;
 pub mod file;
 pub mod transcode;
+pub mod waveform;
 
 pub(crate) struct MediaManager {
     pub artwork_dir: PathBuf,
     pub artwork_cache: PathBuf,
     pub transcode_cache: PathBuf,
+    pub waveform_cache: PathBuf,
     pub transcode_limit: AtomicU64,
     pub jobs: Mutex<HashMap<String, Arc<transcode::TranscodeJob>>>,
     pub evict_lock: tokio::sync::Mutex<()>,
-    pub resize_limit: Arc<tokio::sync::Semaphore>,
+    pub render_limit: Arc<tokio::sync::Semaphore>,
 }
 
 static MANAGERS: OnceLock<Mutex<HashMap<PathBuf, Arc<MediaManager>>>> = OnceLock::new();
@@ -42,10 +44,11 @@ pub(crate) fn manager(state: &AppState) -> Arc<MediaManager> {
             artwork_dir: state.paths.artwork(),
             artwork_cache: state.paths.artwork_cache(),
             transcode_cache: state.paths.transcode_cache(),
+            waveform_cache: state.paths.waveform_cache(),
             transcode_limit: AtomicU64::new(limit_bytes(state)),
             jobs: Mutex::new(HashMap::new()),
             evict_lock: tokio::sync::Mutex::new(()),
-            resize_limit: Arc::new(tokio::sync::Semaphore::new(4)),
+            render_limit: Arc::new(tokio::sync::Semaphore::new(4)),
         })
     }))
 }
@@ -62,11 +65,21 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(original))
         .routes(routes!(transcode))
         .routes(routes!(artwork))
+        .routes(routes!(waveform))
 }
 
 #[derive(Deserialize)]
-struct OriginalQuery {
+struct HashQuery {
     h: Option<String>,
+}
+
+impl HashQuery {
+    fn cache_control(&self, hash: &str) -> Option<&'static str> {
+        self.h
+            .as_deref()
+            .is_some_and(|value| value.eq_ignore_ascii_case(hash))
+            .then_some(file::IMMUTABLE)
+    }
 }
 
 #[derive(Deserialize)]
@@ -90,7 +103,7 @@ async fn original(
     _viewer: Viewer,
     State(state): State<AppState>,
     Path(id): Path<Id>,
-    Query(query): Query<OriginalQuery>,
+    Query(query): Query<HashQuery>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let row = sqlx::query!(
@@ -104,17 +117,12 @@ async fn original(
     .ok_or_else(|| ApiError::not_found("Track not found"))?;
     let hash = file::hex(&row.content_hash);
     let etag = format!("\"{hash}\"");
-    let immutable = query
-        .h
-        .as_deref()
-        .is_some_and(|value| value.eq_ignore_ascii_case(&hash));
-    let cache_control = immutable.then_some(file::IMMUTABLE);
     let path = state.paths.music.join(&row.path);
     file::serve(
         &path,
         file::audio_content_type(&row.format),
         &etag,
-        cache_control,
+        query.cache_control(&hash),
         &headers,
     )
     .await
@@ -171,10 +179,47 @@ async fn artwork(
     artwork::serve(&state, id, query.size.as_deref(), &headers).await
 }
 
+#[utoipa::path(
+    get,
+    path = "/media/tracks/{id}/waveform",
+    params(("id" = Id, Path), ("h" = Option<String>, Query)),
+    responses((status = 200, description = "Loudness per slice of the track", body = Vec<u8>, content_type = "application/octet-stream")),
+    tag = "media"
+)]
+async fn waveform(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(id): Path<Id>,
+    Query(query): Query<HashQuery>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let row = sqlx::query!(
+        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
+           FROM tracks WHERE id = ?"#,
+        id
+    )
+    .fetch_optional(&state.db.reader)
+    .await?
+    .ok_or_else(|| ApiError::not_found("Track not found"))?;
+    let hash = file::hex(&row.content_hash);
+    let manager = manager(&state);
+    let cached = manager.waveform_cache.join(&hash);
+    waveform::ensure_cached(&manager, &state.paths.music.join(&row.path), &cached).await?;
+    file::serve(
+        &cached,
+        "application/octet-stream",
+        &format!("\"waveform-{hash}\""),
+        query.cache_control(&hash),
+        &headers,
+    )
+    .await
+}
+
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     tokio::fs::create_dir_all(state.paths.artwork()).await?;
     tokio::fs::create_dir_all(state.paths.artwork_cache()).await?;
     tokio::fs::create_dir_all(state.paths.transcode_cache()).await?;
+    tokio::fs::create_dir_all(state.paths.waveform_cache()).await?;
     let manager = manager(state);
     manager
         .transcode_limit

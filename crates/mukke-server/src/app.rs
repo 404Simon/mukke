@@ -52,6 +52,10 @@ impl Paths {
         self.data.join("cache/transcode")
     }
 
+    pub fn waveform_cache(&self) -> PathBuf {
+        self.data.join("cache/waveform")
+    }
+
     pub fn ingest(&self) -> PathBuf {
         self.data.join("ingest")
     }

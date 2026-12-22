@@ -56,7 +56,7 @@ pub(crate) async fn serve(
     let cache_path = manager.artwork_cache.join(format!("{hash}-{size}.webp"));
     let etag = format!("\"{hash}-{size}\"");
     if !tokio::fs::try_exists(&cache_path).await? {
-        let permit = Arc::clone(&manager.resize_limit)
+        let permit = Arc::clone(&manager.render_limit)
             .acquire_owned()
             .await
             .map_err(|error| ApiError::internal(format!("resize limit: {error}")))?;

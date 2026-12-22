@@ -754,3 +754,43 @@ async fn tiny_artwork_renders() {
         .expect("artwork");
     assert_eq!(response.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn waveform_is_computed_once_and_cached() {
+    let app = TestApp::spawn().await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let track = insert_track(
+        &app,
+        "The Testers/First Light (2024)/01 - Morning.mp3",
+        "mp3",
+    )
+    .await;
+    let url = app.url(&format!(
+        "/api/v1/media/tracks/{}/waveform?h={}",
+        track.id, track.hash
+    ));
+    let response = client.get(&url).send().await.expect("waveform");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        response.headers()[CACHE_CONTROL]
+            .to_str()
+            .expect("cache control")
+            .contains("immutable")
+    );
+    let first = response.bytes().await.expect("waveform body");
+    assert_eq!(first.len(), 200);
+    assert_eq!(first.iter().max(), Some(&255));
+    assert!(app.state.paths.waveform_cache().join(&track.hash).exists());
+
+    std::fs::remove_dir_all(app.state.paths.music.join("tracks")).expect("remove music");
+    let second = client.get(&url).send().await.expect("cached waveform");
+    assert_eq!(second.bytes().await.expect("cached body"), first);
+
+    let missing = client
+        .get(app.url(&format!("/api/v1/media/tracks/{}/waveform", Id::new())))
+        .send()
+        .await
+        .expect("missing track");
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
