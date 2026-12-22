@@ -27,7 +27,7 @@ import {
   type ExpiryValue,
 } from "./admin-utils";
 import type { CreatedGuestPin, GuestPin } from "./admin-types";
-import { VirtualList } from "../settings/VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -314,6 +314,7 @@ export function GuestPinsPage() {
       ) : (
         <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
           <VirtualList
+            className="max-h-[70dvh]"
             items={pins}
             rowHeight={rowHeight}
             getKey={(pin) => pin.id}

@@ -8,7 +8,7 @@ import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
 import { formatDateTime } from "./admin-utils";
 import type { ScanError, ScanStatus } from "./admin-types";
-import { VirtualList } from "../settings/VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -152,6 +152,7 @@ export function LibraryPage() {
         ) : (
           <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
             <VirtualList
+              className="max-h-[70dvh]"
               items={status.errors}
               rowHeight={56}
               getKey={(item, index) => `${item.path}-${index}`}

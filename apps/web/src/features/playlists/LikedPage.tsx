@@ -21,7 +21,7 @@ import { LikeButton } from "./LikeButton";
 import { setLike } from "./mutations";
 import { GuestEmpty, useIsGuest } from "./PageBits";
 import { playTracks } from "./playback";
-import { VirtualList } from "./VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 const ROW_HEIGHT = cssPx("--row-h", 48);
 
@@ -118,7 +118,7 @@ function LikedTracks() {
         <div className="flex h-full min-h-0 flex-col">
           <VirtualList
             items={ids}
-            estimateSize={() => ROW_HEIGHT}
+            rowHeight={ROW_HEIGHT}
             getKey={(id) => id}
             testId="liked-tracks"
             renderItem={(id, index) => <LikedTrackRow id={id} index={index} allIds={ids} />}
@@ -201,7 +201,7 @@ function LikedAlbums() {
         <div className="flex h-full min-h-0 flex-col">
           <VirtualList
             items={ids}
-            estimateSize={() => ROW_HEIGHT}
+            rowHeight={ROW_HEIGHT}
             getKey={(id) => id}
             testId="liked-albums"
             renderItem={(id) => <LikedAlbumRow id={id} />}
@@ -282,7 +282,7 @@ function LikedArtists() {
         <div className="flex h-full min-h-0 flex-col">
           <VirtualList
             items={ids}
-            estimateSize={() => ROW_HEIGHT}
+            rowHeight={ROW_HEIGHT}
             getKey={(id) => id}
             testId="liked-artists"
             renderItem={(id) => <LikedArtistRow id={id} />}

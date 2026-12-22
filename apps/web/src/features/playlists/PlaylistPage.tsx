@@ -57,7 +57,7 @@ import {
 } from "./mutations";
 import { GuestEmpty, useIsGuest } from "./PageBits";
 import { playTracks, shuffleTracks } from "./playback";
-import { VirtualList } from "./VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 const ROW_HEIGHT = cssPx("--row-h", 48);
 
@@ -539,7 +539,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         ) : (
           <VirtualList
             items={items}
-            estimateSize={() => ROW_HEIGHT}
+            rowHeight={ROW_HEIGHT}
             getKey={(item) => item.id}
             testId="playlist-items"
             renderItem={(item, index) => (

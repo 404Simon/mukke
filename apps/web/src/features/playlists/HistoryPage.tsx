@@ -23,7 +23,7 @@ import { groupHistory, type HistoryRow } from "./history-utils";
 import { LikeButton } from "./LikeButton";
 import { GuestEmpty, useIsGuest } from "./PageBits";
 import { playTracks } from "./playback";
-import { VirtualList } from "./VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 const HISTORY_PAGE_SIZE = 100;
 const ROW_HEIGHT = cssPx("--row-h", 48);
@@ -180,7 +180,7 @@ function HistoryPanel() {
         <div className="flex h-full min-h-0 flex-col">
     <VirtualList
       items={rows}
-      estimateSize={(index) => (rows[index]?.type === "header" ? DAY_HEADER_HEIGHT : ROW_HEIGHT)}
+      rowHeight={(index) => (rows[index]?.type === "header" ? DAY_HEADER_HEIGHT : ROW_HEIGHT)}
       getKey={(row) => row.key}
       testId="history-list"
       onEndReached={loadMore}

@@ -28,7 +28,7 @@ import { Slider } from "../../ui/slider";
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
 import { PasswordInput } from "./PasswordInput";
-import { VirtualList } from "./VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 function formatTimestamp(value: number | null | undefined): string {
   if (value === undefined || value === null) return "Never";
@@ -253,6 +253,7 @@ function DevicesSection() {
   return (
     <Section title="Devices" description="Every device signed in to your account.">
       <VirtualList
+        className="max-h-[70dvh]"
         items={devices}
         rowHeight={56}
         getKey={(device) => device.id}

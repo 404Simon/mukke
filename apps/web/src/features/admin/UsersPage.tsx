@@ -20,7 +20,7 @@ import { ConfirmDialog } from "./AdminUi";
 import { isLastAdmin, sortUsers } from "./admin-utils";
 import type { User, UserRole } from "./admin-types";
 import { PasswordInput } from "../settings/PasswordInput";
-import { VirtualList } from "../settings/VirtualList";
+import { VirtualList } from "../../ui/virtual-list";
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -333,6 +333,7 @@ export function UsersPage() {
       ) : (
         <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
           <VirtualList
+            className="max-h-[70dvh]"
             items={users}
             rowHeight={rowHeight}
             getKey={(user) => user.id}
