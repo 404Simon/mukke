@@ -8,7 +8,6 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent,
 } from "react";
 import { player, type QueueItem } from "../../audio";
 import { useTrack } from "../../data/store";
@@ -26,6 +25,7 @@ import {
 import { EmptyState } from "../../ui/empty-state";
 import { withPinned } from "../../ui/page";
 import { useSortable } from "../../ui/sortable";
+import { Swipeable } from "../../ui/swipeable";
 import { cn } from "../../ui/utils";
 import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
@@ -33,9 +33,6 @@ import { usePlayerSelector } from "./player-hooks";
 import { buildQueueRows, formatTime, queueIndexAt, type QueueRow } from "./player-utils";
 
 const HEADER_HEIGHT = 44;
-const SWIPE_START_PX = 8;
-const SWIPE_DELETE_PX = 88;
-const SWIPE_MAX_PX = 140;
 
 interface QueueMenuTarget {
   itemId: string;
@@ -117,24 +114,6 @@ const QueueItemRow = memo(function QueueItemRow({
   const { item, queueIndex } = row;
   const track = useTrack(item.trackId);
   const title = track?.title ?? "Unknown track";
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const swipeRef = useRef<{
-    pointerId: number;
-    startX: number;
-    startY: number;
-    active: boolean;
-  } | null>(null);
-  const suppressClickRef = useRef(false);
-
-  const resetSwipe = () => {
-    swipeRef.current = null;
-    if (contentRef.current !== null) {
-      delete contentRef.current.parentElement?.dataset.swiping;
-      contentRef.current.style.transform = "";
-      contentRef.current.style.transition = "";
-    }
-  };
-
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter") {
@@ -155,140 +134,58 @@ const QueueItemRow = memo(function QueueItemRow({
     }
   };
 
-  const onSwipePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (!event.isPrimary) return;
-    if (event.pointerType === "mouse") return;
-    if ((event.target as HTMLElement).closest("button") !== null) return;
-    swipeRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      active: false,
-    };
-  };
-
-  const onSwipePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const swipe = swipeRef.current;
-    if (swipe === null || swipe.pointerId !== event.pointerId) return;
-    const dx = event.clientX - swipe.startX;
-    const dy = event.clientY - swipe.startY;
-    if (!swipe.active) {
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SWIPE_START_PX) {
-        swipeRef.current = null;
-        return;
-      }
-      if (Math.abs(dx) <= SWIPE_START_PX || Math.abs(dx) <= Math.abs(dy)) return;
-      if (dx > 0) {
-        swipeRef.current = null;
-        return;
-      }
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        return;
-      }
-      swipe.active = true;
-      event.currentTarget.dataset.swiping = "";
-      if (contentRef.current !== null) contentRef.current.style.transition = "none";
-    }
-    const offset = Math.min(0, Math.max(-SWIPE_MAX_PX, dx));
-    if (contentRef.current !== null) {
-      contentRef.current.style.transform = `translateX(${offset}px)`;
-    }
-  };
-
-  const onSwipePointerEnd = (event: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
-    const swipe = swipeRef.current;
-    if (swipe === null || swipe.pointerId !== event.pointerId) return;
-    if (!swipe.active) {
-      swipeRef.current = null;
-      return;
-    }
-    try {
-      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-      }
-    } catch {
-      // Capture may already be released.
-    }
-    const dx = event.clientX - swipe.startX;
-    if (!cancelled && dx <= -SWIPE_DELETE_PX) {
-      suppressClickRef.current = true;
-      onRemove(item);
-      return;
-    }
-    suppressClickRef.current = true;
-    window.setTimeout(() => {
-      suppressClickRef.current = false;
-    }, 100);
-    resetSwipe();
-  };
-
   return (
-    <div
-      data-testid="queue-item"
-      data-item-id={item.id}
-      data-track-id={item.trackId}
-      data-queue-index={queueIndex}
-      data-current={isCurrent ? "true" : undefined}
-      role="group"
-      aria-label={title}
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-      onPointerDown={onSwipePointerDown}
-      onPointerMove={onSwipePointerMove}
-      onPointerUp={(event) => onSwipePointerEnd(event, false)}
-      onPointerCancel={(event) => onSwipePointerEnd(event, true)}
-      onClick={(event) => {
-        if (suppressClickRef.current) {
-          suppressClickRef.current = false;
-          return;
-        }
-        if ((event.target as HTMLElement).closest("button") !== null) return;
-        player.jump(queueIndex);
-      }}
-      className={cn(
-        "group relative mx-2 h-(--row-h) touch-pan-y overflow-hidden rounded-md -outline-offset-2 transition-[background-color,box-shadow] duration-(--quick) select-none",
-        lifted && "bg-popover shadow-xl",
-      )}
-    >
+    <Swipeable left={{ icon: Trash2, dismisses: true, run: () => onRemove(item) }}>
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 flex w-28 items-center justify-end pr-5 text-danger opacity-0 group-data-[swiping]:opacity-100"
-      >
-        <Trash2 className="size-5" />
-      </div>
-      <div
-        ref={contentRef}
+        data-testid="queue-item"
+        data-item-id={item.id}
+        data-track-id={item.trackId}
+        data-queue-index={queueIndex}
+        data-current={isCurrent ? "true" : undefined}
+        role="group"
+        aria-label={title}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("button") !== null) return;
+          player.jump(queueIndex);
+        }}
         className={cn(
-          "relative flex h-full items-center gap-3 rounded-md px-2 transition-transform duration-(--quick) ease-(--ease-out) group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
-          isCurrent && "bg-foreground/10 text-tint",
+          "group relative mx-2 h-(--row-h) overflow-hidden rounded-md -outline-offset-2 transition-[background-color,box-shadow] duration-(--quick) select-none",
+          lifted && "bg-popover shadow-xl",
         )}
       >
-        <Cover artworkId={track?.artworkId} alt={title} className="size-10" />
-        <div data-testid={isCurrent ? "queue-current" : undefined} className="min-w-0 flex-1">
-          <p className="truncate font-medium">{title}</p>
-          <p className="truncate text-sm text-muted-foreground">
-            <ArtistNames ids={track?.artistIds ?? []} />
-          </p>
-        </div>
-        <span className="hidden w-10 shrink-0 text-right text-sm text-muted-foreground tabular sm:block">
-          {track === undefined ? "" : formatTime(track.durationMs)}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 text-muted-foreground"
-          aria-label={`Remove ${title} from queue`}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove(item);
-          }}
+        <div
+          className={cn(
+            "relative flex h-full items-center gap-3 rounded-md px-2 group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
+            isCurrent && "bg-foreground/10 text-tint",
+          )}
         >
-          <X className="size-4" />
-        </Button>
+          <Cover artworkId={track?.artworkId} alt={title} className="size-10" />
+          <div data-testid={isCurrent ? "queue-current" : undefined} className="min-w-0 flex-1">
+            <p className="truncate font-medium">{title}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              <ArtistNames ids={track?.artistIds ?? []} />
+            </p>
+          </div>
+          <span className="hidden w-10 shrink-0 text-right text-sm text-muted-foreground tabular sm:block">
+            {track === undefined ? "" : formatTime(track.durationMs)}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="shrink-0 text-muted-foreground"
+            aria-label={`Remove ${title} from queue`}
+            onClick={(event) => {
+              event.stopPropagation();
+              onRemove(item);
+            }}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
-    </div>
+    </Swipeable>
   );
 });
 

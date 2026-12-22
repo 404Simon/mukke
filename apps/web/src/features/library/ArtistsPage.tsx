@@ -2,13 +2,13 @@ import { SearchX, Users } from "lucide-react";
 import { memo, useDeferredValue, useMemo, useState } from "react";
 import type { Artist } from "../../api/types";
 import { foldText } from "../../data/text";
-import { useArtistCounts, useArtists, type ArtistSort } from "../../data/store";
+import { store, useArtistCounts, useArtists, type ArtistSort } from "../../data/store";
 import { EmptyState } from "../../ui/empty-state";
 import { Page, PageHeader } from "../../ui/page";
 import { VirtualGrid } from "../../ui/virtual-grid";
 import { Cover } from "../playlists/Cover";
 import { formatCount } from "../playlists/format";
-import { MediaCard } from "./AlbumCard";
+import { CollectionRow, MediaCard } from "./AlbumCard";
 import { FilterInput } from "./FilterInput";
 import { useArtistArtwork } from "./hooks";
 import { SortSelect } from "./SortSelect";
@@ -39,6 +39,23 @@ export const ArtistCard = memo(function ArtistCard({
           className="aspect-square w-full rounded-full"
         />
       }
+      trackIds={() => store.getArtistTracks(artist.id).map((track) => track.id)}
+      round
+    />
+  );
+});
+
+export const ArtistRow = memo(function ArtistRow({ artist }: { artist: Artist }) {
+  const counts = useArtistCounts(artist.id);
+  return (
+    <CollectionRow
+      to="/artists/$id"
+      id={artist.id}
+      testId="artist-hit"
+      title={artist.name}
+      subtitle={formatCount(counts.tracks, "track")}
+      artworkId={useArtistArtwork(artist.id)}
+      trackIds={() => store.getArtistTracks(artist.id).map((track) => track.id)}
       round
     />
   );
