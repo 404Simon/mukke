@@ -1,11 +1,12 @@
 # mukke
 
-Self-hosted music server with a web app.
+Self-hosted music server with a web app and an Android app.
 
 - Downloads from YouTube Music or any URL yt-dlp supports, and accepts uploads.
 - Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
 - Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.
 - Moves playback between your devices with Connect.
+- Keeps tracks, albums and playlists on your phone for offline play in the [Android app](apps/android).
 
 ## Run
 
@@ -21,3 +22,5 @@ just dev
 ```
 
 Open http://localhost:5173 and log in as `dev` with password `dev`. Run `just check` before you push, and `just` to list the other commands.
+
+`just android` tests the Android app and builds `apps/android/app/build/outputs/apk/release/app-release.apk`. It needs JDK 21 and the Android SDK. Builds are signed with the debug key unless `apps/android/keystore.properties` sets `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
