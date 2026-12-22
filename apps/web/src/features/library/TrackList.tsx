@@ -59,6 +59,7 @@ const FINE_POINTER =
 
 export const TRACK_ROW_HEIGHT = cssPx("--row-h", 48);
 export const TRACK_HEADER_HEIGHT = 32;
+const NARROW_WIDTH = 640;
 
 type DisplayRow =
   | { type: "disc"; discNo: number }
@@ -129,11 +130,9 @@ function SortHeader({
 interface TrackRowProps {
   trackId: string;
   trackIndex: number;
-  trackIds: readonly string[];
   variant: "compact" | "table";
   narrow: boolean;
   gridColumns: string;
-  selectedIds?: ReadonlySet<string>;
   selected: boolean;
   selectable: boolean;
   focused: boolean;
@@ -144,16 +143,15 @@ interface TrackRowProps {
   onSelectTrack?: (trackId: string, mods: SelectionMods) => void;
   onFocusRow: (index: number) => void;
   onPlayFrom: (index: number) => void;
+  onDragRow: (trackId: string, transfer: DataTransfer) => void;
 }
 
 const TrackRow = memo(function TrackRow({
   trackId,
   trackIndex,
-  trackIds,
   variant,
   narrow,
   gridColumns,
-  selectedIds,
   selected,
   selectable,
   focused,
@@ -164,21 +162,18 @@ const TrackRow = memo(function TrackRow({
   onSelectTrack,
   onFocusRow,
   onPlayFrom,
+  onDragRow,
 }: TrackRowProps) {
   const track = useTrack(trackId);
   const album = useAlbum(track?.albumId ?? "");
   const title = track?.title ?? "Unknown track";
-  const contextIds =
-    selectedIds !== undefined && selectedIds.size > 0 && selectedIds.has(trackId)
-      ? trackIds.filter((id) => selectedIds.has(id))
-      : [trackId];
 
   if (track === undefined) {
     return <div className="h-(--row-h) border-b border-border/60" />;
   }
 
   function onDragStart(event: DragEvent<HTMLDivElement>) {
-    writeTrackDrag(event.dataTransfer, contextIds);
+    onDragRow(trackId, event.dataTransfer);
   }
 
   function onRowClick(event: ReactMouseEvent<HTMLDivElement>) {
@@ -325,6 +320,14 @@ const TrackRow = memo(function TrackRow({
   );
 });
 
+function contextIdsFor(
+  { trackIds, selectedIds }: { trackIds: readonly string[]; selectedIds?: ReadonlySet<string> },
+  trackId: string,
+): string[] {
+  if (selectedIds === undefined || !selectedIds.has(trackId)) return [trackId];
+  return trackIds.filter((id) => selectedIds.has(id));
+}
+
 export function TrackList({
   trackIds,
   contextLabel,
@@ -356,8 +359,9 @@ export function TrackList({
   const [scrollMargin, setScrollMargin] = useState(0);
   const [menu, setMenu] = useState<{ trackId: string; index: number } | null>(null);
 
+  const discVersion = discHeaders ? tracksVersion : 0;
   const rows = useMemo<DisplayRow[]>(() => {
-    void tracksVersion;
+    void discVersion;
     if (!discHeaders) {
       return trackIds.map((id, index) => ({ type: "track", id, trackIndex: index }));
     }
@@ -381,7 +385,7 @@ export function TrackList({
       result.push({ type: "track", id, trackIndex: index });
     });
     return result;
-  }, [trackIds, discHeaders, tracksVersion]);
+  }, [trackIds, discHeaders, discVersion]);
 
   const displayIndexByTrack = useMemo(() => {
     const map = new Map<number, number>();
@@ -394,6 +398,7 @@ export function TrackList({
   displayIndexRef.current = displayIndexByTrack;
 
   const external = scrollElement !== undefined;
+  const hasRows = rows.length > 0;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollElement?.current ?? parentRef.current,
@@ -403,7 +408,8 @@ export function TrackList({
       if (row === undefined) return index;
       return row.type === "disc" ? `disc-${row.discNo}` : row.id;
     },
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
     scrollMargin: external ? scrollMargin : 0,
   });
   const virtualizerRef = useRef(virtualizer);
@@ -412,38 +418,31 @@ export function TrackList({
 
   useLayoutEffect(() => {
     const element = wrapperRef.current;
-    if (element !== null) setNarrow(element.clientWidth < 640);
-  }, []);
-
-  useEffect(() => {
-    const element = wrapperRef.current;
-    if (element === null || typeof ResizeObserver === "undefined") return;
-    let raf = 0;
-    const observer = new ResizeObserver(() => {
-      if (raf !== 0) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        setNarrow(element.clientWidth < 640);
-      });
-    });
+    if (element === null) return;
+    const update = () => setNarrow(element.clientWidth < NARROW_WIDTH);
+    update();
+    const observer = new ResizeObserver(update);
     observer.observe(element);
-    return () => {
-      observer.disconnect();
-      if (raf !== 0) cancelAnimationFrame(raf);
-    };
+    return () => observer.disconnect();
   }, []);
 
   useLayoutEffect(() => {
-    if (!external) return;
     const listElement = rowsRef.current;
     const scroller = scrollElement?.current;
-    if (listElement === null || scroller === null || scroller === undefined) return;
-    const margin =
-      listElement.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top +
-      scroller.scrollTop;
-    setScrollMargin((previous) => (Math.abs(previous - margin) > 0.5 ? margin : previous));
-  });
+    const content = scroller?.firstElementChild;
+    if (listElement === null || scroller === null || scroller === undefined || !content) return;
+    const update = () => {
+      const margin =
+        listElement.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top +
+        scroller.scrollTop;
+      setScrollMargin((previous) => (Math.abs(previous - margin) > 0.5 ? margin : previous));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [scrollElement, hasRows]);
 
   useEffect(() => activateScope("list"), []);
 
@@ -489,6 +488,10 @@ export function TrackList({
     focusTrack,
   });
   latestRef.current = { trackIds, selectedIds, contextLabel, guest, router, focusTrack };
+
+  const dragRow = useCallback((trackId: string, transfer: DataTransfer) => {
+    writeTrackDrag(transfer, contextIdsFor(latestRef.current, trackId));
+  }, []);
 
   const playFrom = useCallback((index: number) => {
     const current = latestRef.current;
@@ -605,12 +608,7 @@ export function TrackList({
   }
 
   const menuTrack = menu === null ? undefined : store.getTrack(menu.trackId);
-  const menuContextIds =
-    menu === null
-      ? []
-      : selectedIds !== undefined && selectedIds.size > 0 && selectedIds.has(menu.trackId)
-        ? trackIds.filter((id) => selectedIds.has(id))
-        : [menu.trackId];
+  const menuContextIds = menu === null ? [] : contextIdsFor({ trackIds, selectedIds }, menu.trackId);
   const menuAllLiked =
     menuContextIds.length > 0 &&
     menuContextIds.every((id) => (id === menu?.trackId ? likedSet.has(id) : store.isLiked("track", id)));
@@ -643,21 +641,20 @@ export function TrackList({
               <TrackRow
                 trackId={row.id}
                 trackIndex={row.trackIndex}
-                trackIds={trackIds}
                 variant={variant}
                 narrow={narrow}
                 gridColumns={gridColumns}
-                selectedIds={selectedIds}
                 selected={selectedIds?.has(row.id) ?? false}
                 selectable={selectable}
                 focused={focusedIndex === row.trackIndex}
                 guest={guest}
                 isCurrent={currentTrackId === row.id}
-                playing={playing}
+                playing={playing && currentTrackId === row.id}
                 liked={likedSet.has(row.id)}
                 onSelectTrack={onSelectTrack}
                 onFocusRow={markFocused}
                 onPlayFrom={playFrom}
+                onDragRow={dragRow}
               />
             )}
           </div>
