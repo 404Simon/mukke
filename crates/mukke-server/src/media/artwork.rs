@@ -55,44 +55,25 @@ pub(crate) async fn serve(
     let manager = manager(state);
     let cache_path = manager.artwork_cache.join(format!("{hash}-{size}.webp"));
     let etag = format!("\"{hash}-{size}\"");
-    if cache_path.exists() {
-        return file::serve(
-            &cache_path,
-            "image/webp",
-            &etag,
-            Some(file::IMMUTABLE),
-            headers,
-        )
-        .await;
-    }
-    let permit = Arc::clone(&manager.resize_limit)
-        .acquire_owned()
+    if !tokio::fs::try_exists(&cache_path).await? {
+        let permit = Arc::clone(&manager.resize_limit)
+            .acquire_owned()
+            .await
+            .map_err(|error| ApiError::internal(format!("resize limit: {error}")))?;
+        let original = original_path(&manager.artwork_dir, &row.hash, &row.mime)
+            .ok_or_else(|| ApiError::internal(format!("unsupported artwork type {}", row.mime)))?;
+        let output = cache_path.clone();
+        tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
+            let _permit = permit;
+            if output.exists() {
+                return Ok(());
+            }
+            render(&original, &output, size)
+        })
         .await
-        .map_err(|error| ApiError::internal(format!("resize limit: {error}")))?;
-    if cache_path.exists() {
-        drop(permit);
-        return file::serve(
-            &cache_path,
-            "image/webp",
-            &etag,
-            Some(file::IMMUTABLE),
-            headers,
-        )
-        .await;
+        .map_err(|error| ApiError::internal(format!("artwork task: {error}")))?
+        .map_err(|error| ApiError::internal(format!("artwork resize: {error:#}")))?;
     }
-    let original = original_path(&manager.artwork_dir, &row.hash, &row.mime)
-        .ok_or_else(|| ApiError::internal(format!("unsupported artwork type {}", row.mime)))?;
-    let output = cache_path.clone();
-    tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
-        let _permit = permit;
-        if output.exists() {
-            return Ok(());
-        }
-        render(&original, &output, size)
-    })
-    .await
-    .map_err(|error| ApiError::internal(format!("artwork task: {error}")))?
-    .map_err(|error| ApiError::internal(format!("artwork resize: {error:#}")))?;
     file::serve(
         &cache_path,
         "image/webp",
