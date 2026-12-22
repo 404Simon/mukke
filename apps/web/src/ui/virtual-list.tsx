@@ -1,3 +1,4 @@
+import { useElementScrollRestoration } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "./utils";
@@ -26,7 +27,9 @@ export function VirtualList<T>({
   testId,
 }: VirtualListProps<T>) {
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const restored = useElementScrollRestoration({ id: testId, getElement: () => parentRef.current });
   const virtualizer = useVirtualizer({
+    initialOffset: restored?.scrollY ?? 0,
     count: items.length,
     getScrollElement: () => parentRef.current,
     estimateSize: typeof rowHeight === "number" ? () => rowHeight : rowHeight,
