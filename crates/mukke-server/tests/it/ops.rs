@@ -133,6 +133,8 @@ async fn embedded_web_app_serves_spa_and_assets() {
         .and_then(|value| value.to_str().ok())
         .expect("csp");
     assert!(csp.contains("script-src 'self' 'wasm-unsafe-eval';"));
+    assert!(csp.contains("font-src 'self' data:;"));
+    assert!(csp.contains("img-src 'self' data: blob: https://*.googleusercontent.com"));
     assert!(csp.contains("media-src 'self' blob:;"));
     assert!(csp.contains("style-src 'self' 'unsafe-inline';"));
     let html = response.text().await.expect("spa html");
