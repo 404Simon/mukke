@@ -1,0 +1,84 @@
+package com.mukke.app
+
+import com.mukke.app.data.LyricLine
+import com.mukke.app.data.ReplayGain
+import com.mukke.app.data.ReplayGainMode
+import com.mukke.app.player.PlayTimer
+import com.mukke.app.player.volume
+import com.mukke.app.ui.Tone
+import com.mukke.app.ui.activeLine
+import com.mukke.app.ui.barLevels
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PlayerTest {
+    private var now = 1_000L
+    private val timer = PlayTimer { now }
+
+    @Test
+    fun `a play counts only the time spent listening`() {
+        timer.switchTo(track("a"), completed = false)
+        now += 5_000
+        timer.setPlaying(true)
+        now += 20_000
+        timer.setPlaying(false)
+        now += 60_000
+        timer.setPlaying(true)
+        now += 15_000
+        val play = timer.switchTo(track("b"), completed = false)
+        assertEquals(35_000L, play?.playedMs)
+        assertEquals(6_000L, play?.startedAt)
+        assertEquals("a", play?.trackId)
+    }
+
+    @Test
+    fun `a skipped track is not a play`() {
+        timer.switchTo(track("a"), completed = false)
+        timer.setPlaying(true)
+        now += 10_000
+        assertNull(timer.switchTo(track("b"), completed = false))
+    }
+
+    @Test
+    fun `the next track keeps counting without a new play event`() {
+        timer.switchTo(track("a"), completed = false)
+        timer.setPlaying(true)
+        now += 100_000
+        assertEquals(true, timer.switchTo(track("b"), completed = true)?.completed)
+        now += 40_000
+        assertEquals(40_000L, timer.switchTo(null, completed = false)?.playedMs)
+    }
+
+    @Test
+    fun `replay gain picks the mode and never clips`() {
+        val gain = ReplayGain(trackGain = -6.0, trackPeak = 1.0, albumGain = -12.0, albumPeak = 1.0)
+        assertEquals(1f, gain.volume(ReplayGainMode.OFF, albumQueue = false))
+        assertEquals(0.501f, gain.volume(ReplayGainMode.AUTO, albumQueue = false), 0.001f)
+        assertEquals(0.251f, gain.volume(ReplayGainMode.AUTO, albumQueue = true), 0.001f)
+        assertEquals(1f, ReplayGain(trackGain = 6.0).volume(ReplayGainMode.TRACK, albumQueue = false))
+        assertEquals(0.501f, ReplayGain().volume(ReplayGainMode.AUTO, albumQueue = false), 0.001f)
+    }
+
+    @Test
+    fun `the active lyric is the last one started`() {
+        val lines = listOf(LyricLine("a", 1_000), LyricLine("b", 2_000), LyricLine("c", 3_000))
+        assertEquals(-1, activeLine(lines, 500))
+        assertEquals(1, activeLine(lines, 2_999))
+    }
+
+    @Test
+    fun `waveform bars keep the loudest slice`() {
+        assertEquals(listOf(1f, 0.08f), barLevels(byteArrayOf(0, -1, 0, 0), 2))
+        assertEquals(listOf(0.08f), barLevels(null, 1))
+    }
+
+    @Test
+    fun `tones match the web app`() {
+        assertEquals(Tone.Neutral, Tone.of(IntArray(4) { 0xFF808080.toInt() }))
+        val red = Tone.of(IntArray(4) { 0xFFFF0000.toInt() })
+        assertEquals(29f, red.hue, 1f)
+        assertEquals(1f, red.strength)
+        assertEquals(97f, Tone.of("a").hue)
+    }
+}

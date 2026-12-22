@@ -1,0 +1,108 @@
+package com.mukke.app.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Lucide
+import com.mukke.app.data.ReplayGainMode
+import com.mukke.app.data.Theme
+import com.mukke.app.ui.Body
+import com.mukke.app.ui.ButtonStyle
+import com.mukke.app.ui.LocalPalette
+import com.mukke.app.ui.LocalUi
+import com.mukke.app.ui.Page
+import com.mukke.app.ui.PageHeader
+import com.mukke.app.ui.Picker
+import com.mukke.app.ui.Pill
+import com.mukke.app.ui.Prompt
+import com.mukke.app.ui.SectionTitle
+import com.mukke.app.ui.Small
+import com.mukke.app.ui.wide
+
+@Composable
+fun SettingsScreen() {
+    val ui = LocalUi.current
+    val palette = LocalPalette.current
+    val settings by ui.app.settings.flow.collectAsStateWithLifecycle()
+    val account by ui.app.account.flow.collectAsStateWithLifecycle()
+    Page("Settings") {
+        wide { PageHeader("Settings") }
+        wide {
+            Column {
+                SectionTitle("Appearance")
+                Setting("Theme", "Follow the system or pick a fixed mode.") {
+                    Picker(settings.theme, Theme.entries, Theme::label) { theme ->
+                        ui.app.settings.update { it.copy(theme = theme) }
+                    }
+                }
+            }
+        }
+        wide {
+            Column {
+                SectionTitle("Playback")
+                Setting("ReplayGain", "Track or album gain. Auto uses album gain for album queues.") {
+                    Picker(settings.replayGain, ReplayGainMode.entries, ReplayGainMode::label) { mode ->
+                        ui.app.settings.update { it.copy(replayGain = mode) }
+                    }
+                }
+            }
+        }
+        wide {
+            Column {
+                SectionTitle("Downloads")
+                Setting("Wi-Fi only", "Wait for Wi-Fi before downloading music.") {
+                    Switch(
+                        settings.downloadOnWifiOnly,
+                        { on -> ui.app.settings.update { it.copy(downloadOnWifiOnly = on) } },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.primaryForeground,
+                            uncheckedTrackColor = palette.foreground.copy(alpha = 0.1f),
+                        ),
+                    )
+                }
+            }
+        }
+        wide {
+            Column {
+                SectionTitle("Account")
+                Setting(account?.user?.username.orEmpty(), account?.server.orEmpty()) {
+                    Pill("Log out", {
+                        ui.prompt = Prompt.Confirm(
+                            "Log out?",
+                            "Downloads on this device are removed.",
+                            "Log out",
+                        ) { ui.app.attempt { ui.app.session.logout() } }
+                    }, icon = Lucide.LogOut, style = ButtonStyle.OUTLINE)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Setting(title: String, description: String, control: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Arrangement.spacedBy(16.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Body.copy(fontWeight = FontWeight.Medium))
+            Text(description, color = LocalPalette.current.mutedForeground, style = Small)
+        }
+        control()
+    }
+}

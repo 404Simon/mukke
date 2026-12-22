@@ -1,0 +1,51 @@
+package com.mukke.app.data
+
+import android.os.Build
+import java.io.IOException
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl
+import okhttp3.Request
+
+class Session(
+    private val api: Api,
+    private val account: Stored<Account?>,
+    private val wipe: suspend () -> Unit,
+) {
+    private val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".replaceFirstChar(Char::uppercase)
+
+    suspend fun connect(address: String): HttpUrl {
+        val server = parseServerAddress(address) ?: throw IOException("That is not a valid address")
+        return api.execute(Request.Builder().url(api.endpoint(server, VERSION_PATH)).build()) { response ->
+            val _ = AppJson.decodeFromString<VersionInfo>(response.body.string())
+            val reached = response.request.url
+            reached.newBuilder().encodedPath(reached.encodedPath.removeSuffix("api/v1/$VERSION_PATH")).build()
+        }
+    }
+
+    suspend fun login(server: HttpUrl, username: String, password: String) =
+        start(server, api.exchange("POST", api.endpoint(server, "auth/login"), LoginRequest(username, password, deviceName)))
+
+    suspend fun loginAsGuest(server: HttpUrl, pin: String) =
+        start(server, api.exchange("POST", api.endpoint(server, "auth/guest"), GuestLoginRequest(pin, deviceName)))
+
+    suspend fun logout() {
+        try {
+            withTimeoutOrNull(LOGOUT_TIMEOUT_MS) { api.send("POST", api.url("auth/logout")) }
+        } catch (_: IOException) {
+        } catch (_: ApiException) {
+        }
+        account.update { null }
+        wipe()
+    }
+
+    private suspend fun start(server: HttpUrl, response: LoginResponse) {
+        val previous = account.value
+        if (previous?.server != server.toString() || previous.user.id != response.user.id) wipe()
+        account.update { Account(server.toString(), response.user, response.token) }
+    }
+
+    private companion object {
+        const val VERSION_PATH = "version"
+        const val LOGOUT_TIMEOUT_MS = 3000L
+    }
+}
