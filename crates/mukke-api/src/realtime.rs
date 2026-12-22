@@ -119,7 +119,9 @@ pub enum ClientMessage {
         can_play: bool,
     },
     #[serde(rename_all = "camelCase")]
-    Ping { id: i64 },
+    Ping {
+        id: i64,
+    },
     #[serde(rename_all = "camelCase")]
     State {
         position_ms: i64,
@@ -129,17 +131,26 @@ pub enum ClientMessage {
         eternal: EternalMode,
     },
     #[serde(rename_all = "camelCase")]
-    Command { cmd: TransportCommand },
+    Command {
+        cmd: TransportCommand,
+    },
     #[serde(rename_all = "camelCase")]
-    Queue { base_version: i64, op: QueueOp },
+    Queue {
+        base_version: i64,
+        op: QueueOp,
+    },
     #[serde(rename_all = "camelCase")]
-    Transfer { to_device_id: Id, play: bool },
+    Transfer {
+        to_device_id: Id,
+        play: bool,
+    },
     #[serde(rename_all = "camelCase")]
     SetMode {
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
         eternal: Option<EternalMode>,
     },
+    Blocked,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
@@ -175,6 +186,10 @@ pub enum ServerMessage {
         play: bool,
     },
     Deactivate,
+    #[serde(rename_all = "camelCase")]
+    Blocked {
+        device_id: Id,
+    },
     #[serde(rename_all = "camelCase")]
     Conflict {
         session: Session,

@@ -464,12 +464,120 @@ async fn queue_ops_conflicts_modes_and_active_device_rules() {
     assert_eq!(session.active_device_id, Some(d2));
     assert!(session.playing);
     assert!(session.position_ms >= 500);
+    b.send(playing_at(session.position_ms, None)).await;
+    next_session(&mut a).await;
     b.close().await;
     drop(b);
     let session = next_session(&mut a).await;
     assert!(session.active_device_id.is_none());
     assert!(!session.playing);
     assert!(session.position_ms >= 500);
+}
+
+fn playing_at(position_ms: i64, track_id: Option<Id>) -> ClientMessage {
+    ClientMessage::State {
+        position_ms,
+        playing: true,
+        volume: 1.0,
+        track_id,
+        eternal: EternalMode::default(),
+    }
+}
+
+async fn handed_over(app: &TestApp) -> (Client, Id, Client, Id) {
+    let user = create_user(&app.state, UserRole::User).await;
+    let (d1, t1) = add_device(&app.state, user.id, "one").await;
+    let (d2, t2) = add_device(&app.state, user.id, "two").await;
+    let (mut a, _) = join(&app.base_url, &t1, d1, true).await;
+    let (mut b, _) = join(&app.base_url, &t2, d2, true).await;
+    let track_ids = vec![Id::new()];
+    let track = track_ids.first().copied();
+    a.send(queue_op(
+        0,
+        QueueOp::PlayQueue {
+            track_ids,
+            index: 0,
+            context_label: None,
+        },
+    ))
+    .await;
+    a.send(playing_at(5_000, track)).await;
+    a.drain().await;
+    a.send(ClientMessage::Transfer {
+        to_device_id: d2,
+        play: true,
+    })
+    .await;
+    a.next_matching(|frame| matches!(frame, ServerMessage::Deactivate).then_some(()))
+        .await;
+    b.next_matching(|frame| matches!(frame, ServerMessage::Activate { .. }).then_some(()))
+        .await;
+    (a, d1, b, d2)
+}
+
+async fn expect_returned(a: &mut Client, d1: Id, d2: Id) {
+    let activate = a
+        .next_matching(|frame| match frame {
+            ServerMessage::Activate { position_ms, play } => Some((*position_ms, *play)),
+            _ => None,
+        })
+        .await;
+    assert!(activate.0 >= 5_000);
+    assert!(activate.1);
+    let blocked = a
+        .next_matching(|frame| match frame {
+            ServerMessage::Blocked { device_id } => Some(*device_id),
+            _ => None,
+        })
+        .await;
+    assert_eq!(blocked, d2);
+    let session = next_session(a).await;
+    assert_eq!(session.active_device_id, Some(d1));
+    assert!(session.playing);
+}
+
+#[tokio::test]
+async fn a_blocked_device_hands_playback_back() {
+    let app = TestApp::spawn().await;
+    let (mut a, d1, mut b, d2) = handed_over(&app).await;
+    b.send(ClientMessage::Blocked).await;
+    b.next_matching(|frame| matches!(frame, ServerMessage::Deactivate).then_some(()))
+        .await;
+    expect_returned(&mut a, d1, d2).await;
+}
+
+#[tokio::test]
+async fn a_device_that_vanishes_hands_playback_back() {
+    let app = TestApp::spawn().await;
+    let (mut a, d1, mut b, d2) = handed_over(&app).await;
+    b.close().await;
+    expect_returned(&mut a, d1, d2).await;
+}
+
+#[tokio::test]
+async fn a_silent_device_hands_playback_back() {
+    let app = TestApp::spawn().await;
+    let (mut a, d1, _b, d2) = handed_over(&app).await;
+    a.drain().await;
+    tokio::time::sleep(Duration::from_secs(7)).await;
+    expect_returned(&mut a, d1, d2).await;
+}
+
+#[tokio::test]
+async fn a_device_that_plays_keeps_playback() {
+    let app = TestApp::spawn().await;
+    let (mut a, _, mut b, d2) = handed_over(&app).await;
+    b.send(playing_at(5_000, None)).await;
+    a.drain().await;
+    b.send(ClientMessage::Blocked).await;
+    let blocked = a
+        .next_matching(|frame| match frame {
+            ServerMessage::Blocked { device_id } => Some(*device_id),
+            ServerMessage::Activate { .. } => panic!("playback was handed back"),
+            _ => None,
+        })
+        .await;
+    assert_eq!(blocked, d2);
 }
 
 #[tokio::test]
