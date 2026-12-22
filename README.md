@@ -10,7 +10,45 @@ Self-hosted music server with a web app and an Android app.
 
 ## Run
 
-Copy [docker/compose.example.yml](docker/compose.example.yml), then set the public URL, the admin login and the network. The server listens on port 4747. It reads the admin login only while the database has no users.
+You need Docker with Compose, and a reverse proxy that serves HTTPS and shares a Docker network with mukke.
+
+1. Create a [GitHub token](https://github.com/settings/tokens/new?scopes=read:packages&description=mukke-server) with only the `read:packages` scope. Log in and paste the token as the password:
+
+   ```sh
+   docker login ghcr.io -u 404Simon
+   ```
+
+2. Create a folder with two subfolders. The container runs as user 1000 and must own both:
+
+   ```sh
+   mkdir -p mukke/data mukke/music && cd mukke
+   sudo chown 1000:1000 data music
+   ```
+
+3. Copy [docker/compose.yml](docker/compose.yml) into the folder. If your proxy's network is not called `pangolin`, change the name in both places.
+
+4. Write the settings to `.env`, with your own domain:
+
+   ```sh
+   cat > .env <<END
+   MUKKE_PUBLIC_URL=https://music.example.org
+   MUKKE_ADMIN_USERNAME=admin
+   MUKKE_ADMIN_PASSWORD=$(openssl rand -hex 16)
+   END
+   chmod 600 .env
+   ```
+
+5. Start mukke:
+
+   ```sh
+   docker compose up -d
+   ```
+
+6. Point your proxy at `http://mukke:4747`. Open your domain and log in with the username and password from `.env`. Login needs HTTPS.
+
+The server reads the admin login only while the database has no users. Changing `.env` later does not change the password.
+
+To update, run `docker compose pull && docker compose up -d`.
 
 Back up `/music` and `/data/backup/mukke.db`. The server writes that database copy every night at 03:30.
 

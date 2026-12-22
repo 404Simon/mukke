@@ -1,0 +1,21 @@
+services:
+  mukke:
+    image: ghcr.io/404simon/mukke:latest
+    container_name: mukke
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      MUKKE_PUBLIC_URL: ${MUKKE_PUBLIC_URL:?}
+      MUKKE_ADMIN_USERNAME: ${MUKKE_ADMIN_USERNAME:?}
+      MUKKE_ADMIN_PASSWORD: ${MUKKE_ADMIN_PASSWORD:?}
+    volumes:
+      - ./data:/data
+      - ./music:/music
+    networks:
+      - pangolin
+
+networks:
+  pangolin:
+    external: true
