@@ -322,3 +322,40 @@ test("closing the active tab leaves a resumable session in the other browser", a
     await contextB.close();
   }
 });
+
+test("playback returns to the first browser when the second one blocks it", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const contextA = await browser.newContext({ baseURL: origin() });
+  const contextB = await browser.newContext({ baseURL: origin() });
+  await contextB.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("blocked", "NotAllowedError"));
+  });
+  const pageA = await contextA.newPage();
+  const pageB = await contextB.newPage();
+  try {
+    await login(pageA);
+    await login(pageB);
+    await waitForPicker(pageA);
+    await waitForPicker(pageB);
+    const tracks = orderedTracks(await fetchLibrary(pageA));
+    const playlistId = await createPlaylist(
+      pageA,
+      `Connect blocked e2e ${Date.now()}`,
+      tracks.map((track) => track.id),
+    );
+    await pageA.goto(`/playlists/${playlistId}`);
+    await pageA.getByRole("button", { name: "Play Night" }).click();
+    await expect(pageB.getByTestId("player-title")).toHaveText("Night");
+    await pageA.getByTestId("connect-device-picker").click();
+    await pageA
+      .locator(`[data-testid="connect-device-item"][data-device-id="${await deviceId(pageB)}"]`)
+      .click();
+    await expect(pageA.getByText("couldn't start playing")).toBeVisible();
+    await expect(pageB.getByText("Your browser blocked playback")).toBeVisible();
+    await expect(pageA.getByTestId("connect-device-picker")).toHaveAttribute("aria-label", /\(this device\)$/);
+    await expect(pageA.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause");
+  } finally {
+    await contextA.close();
+    await contextB.close();
+  }
+});

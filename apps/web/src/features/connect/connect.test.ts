@@ -127,8 +127,28 @@ describe("position extrapolation", () => {
   });
 });
 
-describe("conflict rollback", () => {
-  test("optimistic queue edits roll back to the server session on conflict", () => {
+describe("conflicts", () => {
+  test("a rejected queue edit is sent again on top of the server session", () => {
+    const transport = new FakeTransport();
+    const controller = makeController(transport);
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ activeDeviceId: null }),
+      devices: [],
+      serverSeq: 0,
+    });
+    controller.enqueue(["track-c"], "last");
+    transport.emit({ t: "conflict", session: session({ version: 12, activeDeviceId: null }) });
+    expect(transport.sent.at(-1)).toEqual({
+      t: "queue",
+      baseVersion: 12,
+      op: { op: "enqueue", trackIds: ["track-c"], mode: "last" },
+    });
+    expect(controller.getState().queue.items).toHaveLength(3);
+  });
+
+  test("a queue edit rejected twice rolls back to the server session", () => {
     const transport = new FakeTransport();
     const controller = makeController(transport);
     const serverSession = session({ playing: false, activeDeviceId: null });
@@ -163,6 +183,7 @@ describe("conflict rollback", () => {
     ]);
     expect(controller.getState().trackId).toBe("track-d");
 
+    transport.emit({ t: "conflict", session: serverSession });
     transport.emit({ t: "conflict", session: serverSession });
     const state = controller.getState();
     expect(state.queue.items.map((item) => item.trackId)).toEqual(["track-a", "track-b"]);

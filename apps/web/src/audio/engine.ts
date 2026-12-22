@@ -15,12 +15,14 @@ import type {
   PlayerController,
   PlayerState,
   PreparedTrack,
+  Queue,
   QueueItem,
   ReplayGainMode,
   RepeatMode,
   Track,
 } from "./types";
 
+export const PLAYBACK_BLOCKED = "The browser blocked playback";
 const LONG_TRACK_MS = 15 * 60 * 1000;
 const COARSE_LONG_TRACK_MS = 10 * 60 * 1000;
 const BUFFER_BUDGET_BYTES = 192 * 1024 * 1024;
@@ -263,6 +265,16 @@ export class Engine implements PlayerController {
     this.refreshAlbumMode();
   }
 
+  load(queue: Queue, positionMs: number, play: boolean): void {
+    this.failedItems.clear();
+    this.retryCounts.clear();
+    this.shuffleHistory = [];
+    this.albumMode = undefined;
+    this.invalidateNextPlan();
+    this.set({ queue, playing: play && queue.items.length > 0, error: null });
+    void this.startTrack(queue.index, positionMs);
+  }
+
   playQueue(trackIds: Id[], index: number, contextLabel?: string): void {
     this.failedItems.clear();
     this.retryCounts.clear();
@@ -427,11 +439,12 @@ export class Engine implements PlayerController {
       void this.startTrack(this.state.queue.index, 0);
       return;
     }
-    this.set({ playing: true });
+    this.set({ playing: true, error: null });
     const context = this.ensureContext();
     void context.resume().catch(() => undefined);
-    if (this.current.mode === "element") {
-      void this.current.element?.play().catch(() => undefined);
+    const chain = this.current;
+    if (chain.mode === "element") {
+      void chain.element?.play().catch((error: unknown) => this.stopIfBlocked(chain, error));
     }
     this.current.scheduler?.startTimer();
     this.current.listenStartedAt = Date.now();
@@ -506,7 +519,7 @@ export class Engine implements PlayerController {
         }
       }
       if (this.state.playing) {
-        void chain.element.play().catch(() => undefined);
+        void chain.element.play().catch((error: unknown) => this.stopIfBlocked(chain, error));
         void this.context?.resume().catch(() => undefined);
       }
       this.setMediaSessionPlayback();
@@ -1195,13 +1208,18 @@ export class Engine implements PlayerController {
       audio.play().catch((error: unknown) => {
         if (this.current !== chain || gen !== this.generation || !this.state.playing) return;
         if (error instanceof DOMException && error.name === "AbortError") return;
-        if (error instanceof DOMException && error.name === "NotAllowedError") {
-          this.set({ error: messageOf(error), playing: false, buffering: false });
-          return;
-        }
+        if (this.stopIfBlocked(chain, error)) return;
         this.handleTrackFailure(gen, chain, error, startPositionMs);
       });
     }
+  }
+
+  private stopIfBlocked(chain: TrackChain, error: unknown): boolean {
+    if (!(error instanceof DOMException) || error.name !== "NotAllowedError") return false;
+    if (this.current === chain && this.state.playing) {
+      this.set({ error: PLAYBACK_BLOCKED, playing: false, buffering: false });
+    }
+    return true;
   }
 
   private startDecoded(

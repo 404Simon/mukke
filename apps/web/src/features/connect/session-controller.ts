@@ -6,7 +6,7 @@ import type {
   ReplayGainMode,
   RepeatMode,
 } from "../../audio/types";
-import { Engine } from "../../audio/engine";
+import { Engine, PLAYBACK_BLOCKED } from "../../audio/engine";
 import type {
   Id,
   OnlineDevice,
@@ -61,7 +61,6 @@ const wsTransport: SessionTransport = {
 };
 
 const PUBLISH_INTERVAL_MS = 10_000;
-const ACTIVATION_TIMEOUT_MS = 8_000;
 const PENDING_MODE_MS = 5_000;
 
 type ModePatch = Parameters<typeof withModes>[1];
@@ -109,10 +108,12 @@ export class SessionController implements PlayerController {
   private active = false;
   private applying = 0;
   private disposed = false;
-  private activationToken = 0;
+  private starting = false;
+  private reclaiming = false;
   private engineSignatureValue = "";
   private publishTimer: ReturnType<typeof setInterval> | null = null;
   private retry: (() => void) | null = null;
+  private redo: (() => void) | null = null;
 
   constructor(options: SessionControllerOptions = {}) {
     this.transport = options.transport ?? wsTransport;
@@ -295,7 +296,6 @@ export class SessionController implements PlayerController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    this.activationToken += 1;
     this.clearPublishTimer();
     this.engineUnsubscribe();
     for (const dispose of this.disposers) dispose();
@@ -311,6 +311,7 @@ export class SessionController implements PlayerController {
     if (!this.sendOrRetry({ t: "queue", baseVersion: base.version, op }, () => this.queueOp(op, start))) {
       return;
     }
+    this.redo = () => this.queueOp(op, start);
     const before = queueItemId(base.queue);
     const queue = applyQueueOp(base.queue, op);
     const after = queueItemId(queue);
@@ -352,7 +353,7 @@ export class SessionController implements PlayerController {
   }
 
   private sendState(): void {
-    if (!this.active || this.disposed) return;
+    if (!this.active || this.disposed || this.starting) return;
     const state = this.engine.getState();
     const position = this.engine.position();
     this.transport.send({
@@ -441,6 +442,12 @@ export class SessionController implements PlayerController {
     this.engineSignatureValue = signature;
     this.refreshState();
     if (!this.active) return;
+    if (this.starting && engineState.playing && engineState.buffering) return;
+    this.starting = false;
+    if (engineState.error === PLAYBACK_BLOCKED) {
+      this.transport.send({ t: "blocked" });
+      return;
+    }
     this.updatePublishTimer();
     this.sendState();
   }
@@ -504,7 +511,11 @@ export class SessionController implements PlayerController {
         this.transport.getClockOffset(),
       );
       this.refreshState();
-      void this.runActivation(position, incoming.playing);
+      this.startEngine(position, incoming.playing);
+      return;
+    }
+    if (wasActive && (incoming.activeDeviceId ?? null) === null && this.engine.getState().playing) {
+      this.reclaiming = this.transport.send({ t: "command", cmd: { c: "play" } });
       return;
     }
     if (wasActive) this.deactivateLocal();
@@ -546,7 +557,8 @@ export class SessionController implements PlayerController {
     if (this.disposed) return;
     if (session.version < this.session.version) return;
     this.session = this.withPendingModes(session);
-    if (this.active && session.activeDeviceId !== this.selfDeviceId) {
+    const unclaimed = this.reclaiming && (session.activeDeviceId ?? null) === null;
+    if (this.active && session.activeDeviceId !== this.selfDeviceId && !unclaimed) {
       this.deactivateLocal();
       return;
     }
@@ -566,12 +578,19 @@ export class SessionController implements PlayerController {
     if (this.disposed) return;
     this.active = true;
     this.session = { ...this.session, activeDeviceId: this.selfDeviceId };
-    void this.runActivation(positionMs, play);
+    if (this.reclaiming) {
+      this.reclaiming = false;
+      this.refreshState();
+      this.sendState();
+      return;
+    }
+    this.startEngine(positionMs, play);
   }
 
   private handleDeactivate(): void {
     if (this.disposed) return;
-    this.activationToken += 1;
+    this.starting = false;
+    this.reclaiming = false;
     this.active = false;
     this.clearPublishTimer();
     this.suppress(() => {
@@ -593,20 +612,15 @@ export class SessionController implements PlayerController {
 
   private handleConflict(session: Session): void {
     if (this.disposed) return;
-    this.session = session;
-    if (this.active) {
-      if (session.activeDeviceId === this.selfDeviceId) {
-        const position = extrapolatePosition(
-          session,
-          Date.now(),
-          this.transport.getClockOffset(),
-        );
-        void this.runActivation(position, session.playing);
-        return;
-      }
-      this.deactivateLocal();
+    this.session = this.withPendingModes(session);
+    const redo = this.redo;
+    this.redo = null;
+    if (redo !== null) {
+      redo();
+      this.redo = null;
       return;
     }
+    if (this.active) this.syncActiveEngine(this.session, true);
     this.refreshState();
   }
 
@@ -656,71 +670,21 @@ export class SessionController implements PlayerController {
     this.engineSignatureValue = engineSignature(this.engine.getState());
   }
 
-  private async runActivation(positionMs: number, play: boolean): Promise<void> {
-    const token = ++this.activationToken;
-    const session = this.session;
-    this.engineSignatureValue = "";
-    this.applying += 1;
-    try {
-      const engine = this.engine;
-      engine.setActive(true);
-      if (engine.getState().playing) engine.pause();
-      engine.setQueue([], 0, null, false);
-      if (engine.getState().eternal.enabled) engine.setEternal(false);
-      engine.setVolume(session.volume);
-      engine.setShuffle(session.shuffle);
-      engine.setRepeat(session.repeat);
-      if (session.eternal.enabled) engine.setEternal(true);
-      const index = session.queue.items.length === 0
-        ? 0
-        : Math.max(0, Math.min(session.queue.items.length - 1, Math.trunc(session.queue.index)));
-      const item = session.queue.items[index];
-      if (item === undefined) {
-        engine.setQueue([], 0, session.queue.contextLabel ?? null, false);
-      } else if (play && positionMs <= 0) {
-        engine.setQueue(session.queue.items, index, session.queue.contextLabel ?? null, true);
-      } else {
-        engine.setQueue(session.queue.items, index, session.queue.contextLabel ?? null, false);
-        engine.play();
-        engine.pause();
-        await this.waitForEngineTrack(token, item.trackId);
-        if (this.disposed || token !== this.activationToken || !this.active) return;
-        engine.seek(positionMs);
-        if (play) engine.play();
-      }
-    } finally {
-      this.applying -= 1;
-    }
-    if (this.disposed || token !== this.activationToken || !this.active) return;
+  private startEngine(positionMs: number, play: boolean): void {
+    const { queue, volume, shuffle, repeat, eternal } = this.session;
+    this.starting = play && queue.items.length > 0;
+    this.suppress(() => {
+      this.engine.setActive(true);
+      this.engine.setVolume(volume);
+      this.engine.setShuffle(shuffle);
+      this.engine.setRepeat(repeat);
+      this.engine.load(toPlayerQueue(queue), positionMs, play);
+      this.engine.setEternal(eternal.enabled);
+    });
     this.engineSignatureValue = engineSignature(this.engine.getState());
     this.refreshState();
     this.updatePublishTimer();
-    this.sendState();
-  }
-
-  private async waitForEngineTrack(token: number, trackId: Id): Promise<void> {
-    const engine = this.engine;
-    const matches = (): boolean =>
-      !this.disposed &&
-      token === this.activationToken &&
-      this.active &&
-      engine.getState().trackId === trackId &&
-      engine.position().durationMs > 0;
-    if (matches()) return;
-    await new Promise<void>((resolve) => {
-      let unsubscribe: () => void = () => undefined;
-      const timer = setTimeout(() => {
-        unsubscribe();
-        resolve();
-      }, ACTIVATION_TIMEOUT_MS);
-      unsubscribe = engine.subscribe(() => {
-        if (matches() || this.disposed || token !== this.activationToken || !this.active) {
-          clearTimeout(timer);
-          unsubscribe();
-          resolve();
-        }
-      });
-    });
+    if (!this.starting) this.sendState();
   }
 }
 
