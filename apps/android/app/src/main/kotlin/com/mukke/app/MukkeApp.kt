@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
@@ -59,10 +60,10 @@ private val REPORT_INTERVAL = 10.seconds
 private val LINGER = 10.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun lingering(inUse: Flow<Boolean>) = inUse.transformLatest {
+private fun lingering(playing: Flow<Boolean>) = playing.transformLatest {
     if (!it) delay(LINGER)
     emit(it)
-}
+}.onStart { emit(false) }
 
 val Context.app get() = applicationContext as MukkeApp
 
@@ -98,10 +99,11 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         Stored(preferences, "device", String.serializer(), UUID.randomUUID().toString()).also { it.update { id -> id } }
     }
     private val inUse by lazy {
-        combine(visible, playback.local.state) { visible, state -> visible || state.playing }.distinctUntilChanged()
+        val playing = lingering(playback.local.state.map { it.playing }.distinctUntilChanged())
+        combine(visible, playing) { visible, playing -> visible || playing }.distinctUntilChanged()
     }
     private val socket by lazy {
-        Socket(api, account, lingering(inUse), ClientMessage.Hello(deviceId.value), scope)
+        Socket(api, account, inUse, ClientMessage.Hello(deviceId.value), scope)
     }
 
     private val database by lazy { Room.databaseBuilder(this, MukkeDatabase::class.java, "mukke.db").build() }
@@ -150,6 +152,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                 when (message) {
                     null -> connect.disconnected()
                     ServerMessage.Changed -> repository.sync()
+                    is ServerMessage.Blocked -> reportBlocked(message.deviceId)
                     ServerMessage.Logout -> account.update { it?.copy(token = null) }
                     else -> {
                         connect.receive(message)
@@ -170,6 +173,12 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                 }
             }
         }
+    }
+
+    private fun reportBlocked(deviceId: String) {
+        val device = playback.connect.devices.value.devices.find { it.id == deviceId }
+        val hint = if (device?.client == "web") ". Click once in that browser tab, then try again." else ""
+        messages.tryEmit("${device?.name ?: "The device"} couldn't start playing$hint")
     }
 
     private suspend fun wipe() {

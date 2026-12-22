@@ -70,6 +70,34 @@ class ConnectTest {
     }
 
     @Test
+    fun `a phone that lost its connection does not steal playback back`() {
+        activeWith("a", "b")
+        connect.disconnected()
+        welcome(session(listOf("a", "b"), version = 9, active = DESKTOP, playing = true))
+        assertFalse(engine.state.value.playing)
+        assertTrue(connect.isRemote)
+        assertEquals(emptyList<ClientMessage>(), sent)
+    }
+
+    @Test
+    fun `a phone that lost its connection keeps its session`() {
+        activeWith("a", "b")
+        engine.pause()
+        connect.disconnected()
+        welcome(session(listOf("a", "b"), version = 9, active = PHONE, playing = true))
+        assertEquals(1, engine.loads)
+        assertFalse((sent.single() as ClientMessage.State).playing)
+    }
+
+    @Test
+    fun `a transfer the phone can't play is reported`() {
+        welcome(session(listOf("a"), active = DESKTOP, playing = true))
+        engine.canLoad = false
+        connect.receive(ServerMessage.Activate(0, play = true))
+        assertEquals(ClientMessage.Blocked, sent.last())
+    }
+
+    @Test
     fun `another active device is controlled remotely`() {
         welcome(session(listOf("a", "b"), active = DESKTOP, playing = true, positionMs = 1_000, positionAt = 900))
         assertTrue(connect.isRemote)
@@ -205,6 +233,7 @@ private class FakeEngine : Engine {
     override val state = MutableStateFlow(PlaybackState())
     override var positionMs = 0L
     var loads = 0
+    var canLoad = true
     val trackIds get() = state.value.queue.map(QueueItem::trackId)
 
     fun set(tracks: List<String>, index: Int = 0, playing: Boolean) = update {
@@ -212,6 +241,7 @@ private class FakeEngine : Engine {
     }
 
     override fun load(session: PlaybackState, positionMs: Long, play: Boolean) {
+        if (!canLoad) return
         loads += 1
         this.positionMs = positionMs
         state.value = session.copy(playing = play)

@@ -40,6 +40,7 @@ class Connect(
     private var session: PlaybackSession? = null
     private var clockOffset = 0L
     private var claiming = false
+    private var wasActive = false
     private var changedOffline = false
     private var lastOp: QueueOp? = null
     private var pendingModes = ClientMessage.SetMode()
@@ -73,6 +74,7 @@ class Connect(
     }
 
     fun disconnected() {
+        wasActive = isActive || wasActive && session == null
         session = null
         claiming = false
         lastOp = null
@@ -162,7 +164,11 @@ class Connect(
         session = message.session
         publish(message.devices)
         val session = message.session ?: return
+        val movedAway = wasActive && isRemote && session.playing
+        wasActive = false
         when {
+            movedAway -> engine.pause()
+            isActive && inSync -> sendState()
             engine.state.value.playing -> claim()
             isRemote || changedOffline || session.queue.items.isEmpty() -> return
             else -> engine.load(session.toState(), positionMs, play = false)
@@ -206,7 +212,7 @@ class Connect(
         session = current
         publish()
         if (!claimed) engine.load(current.toState(), message.positionMs, message.play)
-        sendState()
+        if (claimed || inSync) sendState() else send(ClientMessage.Blocked)
     }
 
     private fun claim() {
