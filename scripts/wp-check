@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CODE = (".rs", ".ts", ".tsx", ".js", ".css", ".py", ".kt")
 COMMENT = re.compile(r"^\s*(//|/\*|\*|#(?!\[|!))")
-ALLOWED_MD = {"README.md", "AGENTS.md", "CLAUDE.md", ".github/pull_request_template.md"}
+ALLOWED_MD = {"README.md", "AGENTS.md", "CLAUDE.md"}
 
 
 def git(*args):
@@ -48,7 +48,7 @@ def main():
     for f in changed_files(base):
         if not any(fnmatch.fnmatch(f, g) for g in allowed):
             errors.append(f"{f}: outside the paths {wid} owns")
-        if f.endswith(".md") and f not in ALLOWED_MD and not f.startswith("plan/"):
+        if f.endswith(".md") and f not in ALLOWED_MD:
             errors.append(f"{f}: no docs files")
         if f.endswith(CODE):
             errors += [f"{f}:{no}: comment longer than one line" for no in comment_blocks(f)]

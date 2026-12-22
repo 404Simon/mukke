@@ -1,50 +1,23 @@
 # mukke
 
-Self-hosted music server with web, desktop and Android clients.
+Self-hosted music server with a web app.
 
-The server owns the audio files, the metadata, and each user's playlists, likes, history and playback session. It downloads songs and albums from YouTube Music or any URL yt-dlp supports, and accepts uploads. Every file gets MusicBrainz tags, cover art, synced lyrics from lrclib and ReplayGain. Every client plays Eternal Jukebox mode on the device, and Connect moves playback between devices.
+- Downloads from YouTube Music or any URL yt-dlp supports, and accepts uploads.
+- Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
+- Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.
+- Moves playback between your devices with Connect.
 
-v1 is the server and the web app. The plan lives in [plan/](plan/README.md) until v1 ships.
+## Run
 
-## Layout
+Copy [docker/compose.example.yml](docker/compose.example.yml), then set the public URL, the admin login and the network. The server listens on port 4747. It reads the admin login only while the database has no users.
 
-| Path | Contents |
-| --- | --- |
-| `crates/mukke-api` | API types shared by the server and the generated clients |
-| `crates/mukke-server` | The server: library, streaming, downloads, sync, Connect |
-| `crates/eternal-wasm` | `eternal-core` compiled to WebAssembly for the web app |
-| `apps/web` | React, Vite, TanStack Router, Tailwind |
-| `tools/ytm-search` | ytmusicapi helper for download search |
-| `docker` | Container image and compose example |
-| `scripts/wp-check` | Ownership, comment and test gate for workpackage branches |
+Back up `/music` and `/data/backup/mukke.db`. The server writes that database copy every night at 03:30.
 
-## Development
+## Develop
 
-| Command | What it does |
-| --- | --- |
-| `just setup` | Git hooks and web dependencies, once per checkout |
-| `just dev` | Server on :4747 with fixture music, Vite on :5173 |
-| `just sqlx-prepare` | Regenerate .sqlx after changing a query |
-| `just check` | fmt, clippy, tests, sqlx offline check, oxlint, tsc, vitest |
-| `just test-e2e` | Playwright against the server with the web app embedded |
-| `just gen-api` | TypeScript types from the server's OpenAPI output |
-| `scripts/wp-check <id>` | The checks a workpackage pull request has to pass |
-
-Development login: user `dev`, password `dev`.
-
-## Running
-
-```yaml
-services:
-  mukke:
-    image: ghcr.io/404simon/mukke:latest
-    environment:
-      MUKKE_PUBLIC_URL: https://music.example.org
-      MUKKE_ADMIN_USERNAME: admin
-      MUKKE_ADMIN_PASSWORD: change-this-password
-    volumes:
-      - ./data:/data
-      - ./music:/music
+```sh
+just setup
+just dev
 ```
 
-The admin variables only take effect when the database has no users. Back up `/music` and `/data/backup/mukke.db`. The server writes that file every night at 03:30.
+Open http://localhost:5173 and log in as `dev` with password `dev`. Run `just check` before you push, and `just` to list the other commands.
