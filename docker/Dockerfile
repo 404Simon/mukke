@@ -11,7 +11,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/eternal-wasm crates/eternal-wasm
 RUN /opt/wasm-pack-v0.15.2-x86_64-unknown-linux-musl/wasm-pack build crates/eternal-wasm --release --target web --out-dir /out
 
-FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS web
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 RUN npm install -g pnpm@10.28.0
 WORKDIR /src/apps/web
 COPY apps/web/package.json apps/web/pnpm-lock.yaml ./
