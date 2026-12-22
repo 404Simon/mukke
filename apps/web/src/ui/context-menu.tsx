@@ -27,7 +27,7 @@ export function ContextMenuContent({
         <BaseContextMenu.Popup
           data-slot="context-menu-content"
           className={cn(
-            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-52 rounded-lg p-1.5 text-foreground shadow-xl ring-1 ring-foreground/10 outline-none",
             className,
           )}
           {...props}
@@ -45,7 +45,7 @@ export function ContextMenuItem({
     <BaseContextMenu.Item
       data-slot="context-menu-item"
       className={cn(
-        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-3 rounded-md px-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}
@@ -60,7 +60,7 @@ export function ContextMenuSeparator({
   return (
     <BaseContextMenu.Separator
       data-slot="context-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("mx-1 my-1.5 h-px bg-foreground/10", className)}
       {...props}
     />
   );

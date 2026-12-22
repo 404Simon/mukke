@@ -106,11 +106,16 @@ vi.mock("../playlists", () => ({
   AddToPlaylistMenuItems: () => null,
 }));
 
+vi.mock("../connect/DevicePicker", () => ({ default: () => null }));
+
+vi.mock("./waveform", () => ({ useWaveform: () => null, waveformMask: () => "none" }));
+
 vi.mock("../../shell/registry", () => ({
   activateScope: () => () => undefined,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: () => null,
   useRouter: () => ({
     history: {
       push: (path: string) => {
@@ -244,7 +249,7 @@ afterEach(() => {
 describe("paused rAF loops", () => {
   test("SeekBar paints once and schedules no rAF while paused, loops while playing", async () => {
     const { SeekBar } = await import("./SeekBar");
-    const view = render(<SeekBar fallbackDurationMs={180_000} />);
+    const view = render(<SeekBar variant="inline" track={undefined} />);
     expect(view.querySelector('[data-testid="player-seek"]')).not.toBeNull();
     flushFrames();
     expect(rafSpy).not.toHaveBeenCalled();
@@ -289,14 +294,22 @@ describe("paused rAF loops", () => {
 describe("compact player bar", () => {
   test("tap opens now playing, swipe left plays next, swipe up opens, button tap toggles only", async () => {
     const { default: PlayerBar } = await import("./PlayerBar");
-    const view = render(<PlayerBar />);
-    for (const observer of FakeResizeObserver.instances) observer.trigger(400);
+    const { default: PlayerHost } = await import("./PlayerHost");
+    const view = render(
+      <>
+        <PlayerHost />
+        <PlayerBar />
+      </>,
+    );
+    act(() => {
+      for (const observer of FakeResizeObserver.instances) observer.trigger(400);
+    });
     flushFrames();
     const bar = view.querySelector<HTMLElement>('[data-testid="player-bar-component"]');
     expect(bar?.dataset.compact).toBe("true");
     expect(view.querySelector('[data-testid="player-progress-line"]')).not.toBeNull();
     if (bar === null || bar === undefined) return;
-    const content = bar.children[1] as HTMLElement;
+    const content = bar.children[0] as HTMLElement;
 
     dispatchPointer(bar, "pointerdown", 200, 30);
     dispatchPointer(bar, "pointermove", 120, 30);

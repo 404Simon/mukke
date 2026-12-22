@@ -3,7 +3,7 @@ import { downloadsNav } from "./nav";
 
 const extension = {
   nav: [downloadsNav],
-  topbarRight: IngestHost,
+  hosts: IngestHost,
 };
 
 export default extension;

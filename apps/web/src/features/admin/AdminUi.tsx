@@ -36,7 +36,7 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button variant="destructive" disabled={busy} onClick={() => void onConfirm()}>
-            {busy && <Spinner className="text-white" />}
+            {busy && <Spinner className="text-background" />}
             {confirmLabel}
           </Button>
         </div>

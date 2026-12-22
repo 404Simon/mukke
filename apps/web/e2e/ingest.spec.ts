@@ -93,10 +93,10 @@ test("search, download a song with progress, play it and preview an album", asyn
 
   const media = page.waitForRequest(
     (request) =>
-      request.url().includes("/api/v1/media/tracks/") && request.method() === "GET",
+      request.url().includes("/api/v1/media/tracks/") && request.url().includes("/original"),
   );
   await jobCard.getByRole("button", { name: "Play Midnight" }).click();
-  expect((await media).url()).toContain("/original");
+  await media;
   await expect(page.locator('[data-testid="downloads-badge"]')).toHaveCount(0);
 
   await search.fill("");

@@ -23,16 +23,21 @@ function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center overflow-y-auto bg-background px-4 py-6 text-foreground">
-      <div className="w-full max-w-sm rounded-[var(--radius-lg)] border border-border bg-card p-6 text-card-foreground shadow-sm">
-        <div className="mb-5">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+    <main className="h-dvh overflow-y-auto bg-background text-foreground">
+      <div className="grid min-h-full lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="flex flex-col justify-between bg-primary px-5 pt-6 pb-4 text-primary-foreground lg:p-10">
+          <p className="poster text-[clamp(5rem,30vw,24rem)] leading-[0.75] lg:text-[clamp(12rem,24vw,34rem)]">
             mukke
           </p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+          <p className="poster hidden max-w-md text-5xl lg:block">Play your own records.</p>
         </div>
-        {children}
+        <div className="grid place-items-center px-5 py-8">
+          <div className="w-full max-w-sm">
+            <h1 className="poster text-6xl">{title}</h1>
+            <p className="mt-2 mb-6 text-muted-foreground">{subtitle}</p>
+            {children}
+          </div>
+        </div>
       </div>
     </main>
   );
@@ -41,7 +46,7 @@ function AuthLayout({
 function FormError({ message }: { message: string | null }) {
   if (message === null) return null;
   return (
-    <p role="alert" className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+    <p role="alert" className="rounded-md bg-danger/15 px-3 py-2 text-sm text-danger">
       {message}
     </p>
   );
@@ -117,13 +122,14 @@ export function LoginPage() {
           />
         </div>
         <FormError message={error} />
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy && <Spinner className="text-primary-foreground" />}
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+          {busy && <Spinner />}
           Sign in
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
+          size="lg"
           className="w-full"
           onClick={() => router.history.push("/guest")}
         >
@@ -203,14 +209,14 @@ export function GuestPage() {
             required
             aria-label="PIN"
             placeholder="00000000"
-            className="text-center font-mono text-lg tracking-[0.45em]"
+            className="text-center h-13 text-xl font-semibold tracking-[0.4em] tabular"
             value={pin}
             onChange={(event) => updatePin(event.target.value)}
           />
         </div>
         <div className="grid grid-cols-3 gap-2" aria-label="Numeric keypad">
           {KEYPAD_DIGITS.map((digit) => (
-            <Button key={digit} variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit(digit)}>
+            <Button key={digit} variant="outline" className="h-14! text-xl" onClick={() => pressDigit(digit)}>
               {digit}
             </Button>
           ))}
@@ -221,9 +227,9 @@ export function GuestPage() {
             disabled={pin.length === 0}
             onClick={() => updatePin("")}
           >
-            <X className="size-4" />
+            <X />
           </Button>
-          <Button variant="outline" className="h-14! font-mono text-lg" onClick={() => pressDigit("0")}>
+          <Button variant="outline" className="h-14! text-xl" onClick={() => pressDigit("0")}>
             0
           </Button>
           <Button
@@ -233,17 +239,18 @@ export function GuestPage() {
             disabled={pin.length === 0}
             onClick={backspace}
           >
-            <Delete className="size-4" />
+            <Delete />
           </Button>
         </div>
         <FormError message={error} />
-        <Button type="submit" className="w-full" disabled={busy || pin.length !== 8}>
-          {busy && <Spinner className="text-primary-foreground" />}
+        <Button type="submit" size="lg" className="w-full" disabled={busy || pin.length !== 8}>
+          {busy && <Spinner />}
           Continue
         </Button>
         <Button
           type="button"
-          variant="ghost"
+          variant="outline"
+          size="lg"
           className="w-full"
           onClick={() => router.history.push("/login")}
         >

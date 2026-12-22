@@ -18,21 +18,19 @@ export function PlaylistSelect({
 }) {
   const playlists = usePlaylists();
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground">Target playlist</span>
-      <Select<string>
+    <Select<string>
         value={value}
         items={[
-          { value: NO_PLAYLIST, label: "No playlist" },
+          { value: NO_PLAYLIST, label: "Library only" },
           ...playlists.map((playlist) => ({ value: playlist.id, label: playlist.name })),
         ]}
         onValueChange={(next) => onChange(next ?? NO_PLAYLIST)}
       >
-        <SelectTrigger aria-label="Target playlist" className="w-full sm:w-48">
-          <SelectValue placeholder="No playlist" />
+        <SelectTrigger aria-label="Target playlist" className="max-w-56">
+          <SelectValue placeholder="Library only" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_PLAYLIST}>No playlist</SelectItem>
+          <SelectItem value={NO_PLAYLIST}>Library only</SelectItem>
           {playlists.map((playlist) => (
             <SelectItem key={playlist.id} value={playlist.id}>
               {playlist.name}
@@ -40,6 +38,5 @@ export function PlaylistSelect({
           ))}
         </SelectContent>
       </Select>
-    </div>
   );
 }

@@ -14,7 +14,6 @@ import { useTrack } from "../../data/store";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
-import { cn } from "../../ui/utils";
 import { usePlayerSelector } from "./player-hooks";
 
 type BeatMapMode = "ring" | "timeline";
@@ -34,13 +33,13 @@ interface ThemeColors {
 
 const JUMP_LIFETIME_MS = 9000;
 
-function readTheme(): ThemeColors {
-  const style = getComputedStyle(document.documentElement);
+function readTheme(element: Element): ThemeColors {
+  const style = getComputedStyle(element);
   return {
-    primary: style.getPropertyValue("--primary").trim() || "#5577ff",
-    foreground: style.getPropertyValue("--foreground").trim() || "#17171b",
-    muted: style.getPropertyValue("--muted-foreground").trim() || "#777780",
-    border: style.getPropertyValue("--border").trim() || "#d8d8de",
+    primary: style.getPropertyValue("--tint").trim(),
+    foreground: style.getPropertyValue("--foreground").trim(),
+    muted: style.getPropertyValue("--muted-foreground").trim(),
+    border: style.getPropertyValue("--border").trim(),
   };
 }
 
@@ -194,7 +193,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
     let dpr = 1;
     let needsStatic = true;
     let frame = 0;
-    let theme = readTheme();
+    let theme = readTheme(container);
     let lastBeat = -1;
     let lastJumpKey = "";
     let lastSignature = "";
@@ -217,7 +216,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
     };
 
     const rebuildStatic = () => {
-      theme = readTheme();
+      theme = readTheme(container);
       staticContext.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawStaticLayer(staticContext, mode, beats, graph, width, height, theme);
     };
@@ -398,17 +397,17 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-4 pt-1 pb-3">
         <div className="min-w-0">
-          <p className="text-sm font-medium">Eternal mix</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="poster pt-1 text-3xl">Beat map</p>
+          <p className="text-sm text-muted-foreground">
             {prepared.analysis.tempo.toFixed(1)} BPM · {beats.length} beats · {branchCount}{" "}
             transitions
           </p>
         </div>
         <div className="flex items-center gap-0.5" role="group" aria-label="Beat map view">
           <Button
-            variant={mode === "ring" ? "secondary" : "ghost"}
+            variant={mode === "ring" ? "outline" : "ghost"}
             size="sm"
             data-testid="eternal-mode-ring"
             aria-pressed={mode === "ring"}
@@ -417,7 +416,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
             Ring
           </Button>
           <Button
-            variant={mode === "timeline" ? "secondary" : "ghost"}
+            variant={mode === "timeline" ? "outline" : "ghost"}
             size="sm"
             data-testid="eternal-mode-timeline"
             aria-pressed={mode === "timeline"}
@@ -435,7 +434,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
           aria-label={trackLabel}
           className="block size-full"
         />
-        <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-center justify-between text-[11px] text-muted-foreground tabular">
+        <div className="pointer-events-none absolute inset-x-3 bottom-2 flex items-center justify-between text-sm text-muted-foreground tabular">
           <span>
             Beat <span ref={beatLabelRef}>—</span>
           </span>
@@ -446,7 +445,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
   );
 }
 
-export function EternalView({ className }: { className?: string }) {
+export function EternalView() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const enabled = usePlayerSelector((state) => state.eternal.enabled);
   const status = usePlayerSelector((state) => state.eternal.status);
@@ -493,9 +492,9 @@ export function EternalView({ className }: { className?: string }) {
 
   if (trackId === null) {
     return (
-      <div data-testid="eternal-panel" className={cn("h-full p-3", className)}>
+      <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
         <EmptyState
-          icon={<InfinityIcon className="size-5" />}
+          icon={<InfinityIcon />}
           title="Eternal mode"
           description="Play a track to start the endless mix."
         />
@@ -504,13 +503,13 @@ export function EternalView({ className }: { className?: string }) {
   }
   if (!enabled && status === "off") {
     return (
-      <div data-testid="eternal-panel" className={cn("h-full p-3", className)}>
+      <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
         <EmptyState
-          icon={<InfinityIcon className="size-5" />}
+          icon={<InfinityIcon />}
           title="Eternal mode is off"
           description="Turn it on to loop this track with seamless jumps between similar passages."
           action={
-            <Button size="sm" variant="outline" onClick={() => player.setEternal(true)}>
+            <Button onClick={() => player.setEternal(true)}>
               Turn on eternal mode
             </Button>
           }
@@ -523,11 +522,11 @@ export function EternalView({ className }: { className?: string }) {
     return (
       <div
         data-testid="eternal-panel"
-        className={cn("grid h-full place-items-center p-6", className)}
+        className={"grid h-full place-items-center p-6"}
       >
         <div className="w-full max-w-xs space-y-3 text-center">
           {status === "loading" ? <Spinner className="mx-auto" /> : null}
-          <p className="text-sm font-medium">
+          <p className="font-semibold">
             {status === "analysing" ? "Analysing track" : "Preparing track"}
           </p>
           <div
@@ -536,10 +535,10 @@ export function EternalView({ className }: { className?: string }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+            className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/15"
           >
             <div
-              className="h-full origin-left rounded-full bg-primary transition-transform duration-200"
+              className="h-full origin-left rounded-full bg-tint transition-transform duration-200"
               style={{ transform: `scaleX(${Math.max(0.04, percent / 100)})` }}
             />
           </div>
@@ -550,9 +549,9 @@ export function EternalView({ className }: { className?: string }) {
   }
   if (status === "unavailable") {
     return (
-      <div data-testid="eternal-panel" className={cn("h-full p-3", className)}>
+      <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
         <EmptyState
-          icon={<InfinityIcon className="size-5" />}
+          icon={<InfinityIcon />}
           title="Eternal mode is unavailable"
           description="Tracks over 15 minutes and some files cannot be looped endlessly."
         />
@@ -563,7 +562,7 @@ export function EternalView({ className }: { className?: string }) {
     return (
       <div
         data-testid="eternal-panel"
-        className={cn("grid h-full place-items-center p-6", className)}
+        className={"grid h-full place-items-center p-6"}
       >
         {loadError === null ? (
           <div className="flex flex-col items-center gap-2 text-center">
@@ -578,9 +577,9 @@ export function EternalView({ className }: { className?: string }) {
   }
   if (prepared.analysis.beats.length === 0) {
     return (
-      <div data-testid="eternal-panel" className={cn("h-full p-3", className)}>
+      <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
         <EmptyState
-          icon={<InfinityIcon className="size-5" />}
+          icon={<InfinityIcon />}
           title="No beats found"
           description="This track has no detectable beat to loop."
         />
@@ -588,7 +587,7 @@ export function EternalView({ className }: { className?: string }) {
     );
   }
   return (
-    <div data-testid="eternal-panel" className={cn("h-full min-h-0", className)}>
+    <div data-testid="eternal-panel" className={"h-full min-h-0"}>
       <BeatMap prepared={prepared} />
     </div>
   );

@@ -2,7 +2,7 @@ import { KeyRound, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import { useSession } from "../../data/session";
-import { cssPx, useMediaQuery } from "../../shell/media";
+import { useMediaQuery, useRowHeight } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -16,6 +16,7 @@ import {
 } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
+import { formatCount } from "../playlists/format";
 import { ConfirmDialog } from "./AdminUi";
 import { isLastAdmin, sortUsers } from "./admin-utils";
 import type { User, UserRole } from "./admin-types";
@@ -95,7 +96,7 @@ function CreateUserDialog({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <p className="text-xs text-muted-foreground">At least 10 characters.</p>
+            <p className="text-sm text-muted-foreground">At least 10 characters.</p>
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="new-user-role" className="text-sm font-medium">
@@ -120,7 +121,7 @@ function CreateUserDialog({
           {error !== null && (
             <p
               role="alert"
-              className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+              className="rounded-md bg-danger/15 px-3 py-2 text-sm text-danger"
             >
               {error}
             </p>
@@ -133,7 +134,7 @@ function CreateUserDialog({
               type="submit"
               disabled={busy || username.trim().length === 0 || password.length === 0}
             >
-              {busy && <Spinner className="text-primary-foreground" />}
+              {busy && <Spinner />}
               Create user
             </Button>
           </div>
@@ -199,12 +200,12 @@ function ResetPasswordDialog({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <p className="text-xs text-muted-foreground">At least 10 characters.</p>
+            <p className="text-sm text-muted-foreground">At least 10 characters.</p>
           </div>
           {error !== null && (
             <p
               role="alert"
-              className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+              className="rounded-md bg-danger/15 px-3 py-2 text-sm text-danger"
             >
               {error}
             </p>
@@ -214,7 +215,7 @@ function ResetPasswordDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={busy || password.length === 0}>
-              {busy && <Spinner className="text-primary-foreground" />}
+              {busy && <Spinner />}
               Reset password
             </Button>
           </div>
@@ -226,7 +227,7 @@ function ResetPasswordDialog({
 
 export function UsersPage() {
   const belowSm = useMediaQuery("(width < 40rem)");
-  const rowHeight = belowSm ? cssPx("--row-h", 48) + 48 : 64;
+  const rowHeight = useRowHeight() + (belowSm ? 60 : 16);
   const currentUser = useSession((state) => state.user);
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -292,20 +293,20 @@ export function UsersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-6">
+    <div className="flex flex-col gap-5 px-4 @2xl:px-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">Users</h2>
+          <h2 className="poster pt-1 text-3xl">Users</h2>
           <p className="text-sm text-muted-foreground">
-            {users === null ? "Loading accounts" : `${users.length} accounts`}
+            {users === null ? "Loading accounts" : formatCount(users.length, "account")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" aria-label="Refresh users" title="Refresh" onClick={() => void load()}>
-            <RefreshCw className="size-4" />
+            <RefreshCw />
           </Button>
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" />
+            <Plus />
             New user
           </Button>
         </div>
@@ -313,7 +314,7 @@ export function UsersPage() {
 
       {error !== null ? (
         <EmptyState
-          icon={<Users className="size-5" />}
+          icon={<Users />}
           title="Couldn't load users"
           description={error}
           action={
@@ -326,14 +327,13 @@ export function UsersPage() {
         <Spinner />
       ) : users.length === 0 ? (
         <EmptyState
-          icon={<Users className="size-5" />}
+          icon={<Users />}
           title="No users yet"
           description="Create the first account."
         />
       ) : (
-        <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
+        <div>
           <VirtualList
-            className="max-h-[70dvh]"
             items={users}
             rowHeight={rowHeight}
             getKey={(user) => user.id}
@@ -344,21 +344,21 @@ export function UsersPage() {
                 <div
                   data-testid="user-row"
                   data-username={user.username}
-                  className="flex h-full flex-col justify-center gap-2 border-b border-border/60 py-1 last:border-b-0 sm:h-16 sm:flex-row sm:items-center sm:gap-3 sm:py-0"
+                  className="flex h-full flex-col justify-center gap-2  py-1  sm:flex-row sm:items-center sm:gap-3 sm:py-0"
                 >
                   <div className="min-w-0 sm:flex-1">
-                    <p className="flex items-center gap-2 truncate text-sm font-medium">
+                    <p className="flex items-center gap-2 truncate font-semibold">
                       {user.username}
                       {currentUser?.id === user.id && (
-                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                        <span className="rounded-full bg-foreground/12 px-2 py-0.5 text-xs font-semibold text-foreground">
                           You
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-muted-foreground">{user.role}</p>
+                    <p className="text-sm text-muted-foreground">{user.role}</p>
                     {lastAdmin && (
-                      <p className="text-xs text-muted-foreground">
-                        Last admin — promote another admin first
+                      <p className="text-sm text-muted-foreground">
+                        Last admin. Promote another admin first.
                       </p>
                     )}
                   </div>
@@ -392,7 +392,7 @@ export function UsersPage() {
                         aria-label={`Reset password for ${user.username}`}
                         onClick={() => setResetTarget(user)}
                       >
-                        <KeyRound className="size-4" />
+                        <KeyRound />
                         <span className="hidden sm:inline">Reset password</span>
                       </Button>
                       <Button
@@ -402,7 +402,7 @@ export function UsersPage() {
                         aria-label={`Delete ${user.username}`}
                         onClick={() => setDeleteTarget(user)}
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 />
                       </Button>
                     </div>
                   </div>

@@ -42,10 +42,10 @@ export function Slider({
       {...props}
     >
       <BaseSlider.Control className="flex h-(--hit) w-full items-center">
-        <BaseSlider.Track className="relative h-1 w-full grow overflow-hidden rounded-full bg-muted">
-          <BaseSlider.Indicator className="h-full bg-primary" />
+        <BaseSlider.Track className="relative h-1 w-full grow rounded-full bg-foreground/20">
+          <BaseSlider.Indicator className="h-full rounded-full bg-foreground" />
         </BaseSlider.Track>
-        <BaseSlider.Thumb aria-label={ariaLabel} className="block size-[calc(var(--icon)+2px)] rounded-full border border-border bg-background opacity-100 shadow-xs transition-transform outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40 data-[dragging]:scale-125" />
+        <BaseSlider.Thumb aria-label={ariaLabel} className="block size-3.5 rounded-full bg-foreground transition-transform outline-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-tint data-[dragging]:scale-125" />
       </BaseSlider.Control>
     </BaseSlider.Root>
   );

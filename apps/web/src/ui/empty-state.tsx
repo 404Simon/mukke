@@ -14,16 +14,16 @@ export function EmptyState({ icon, title, description, action, className }: Empt
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-8 text-center",
+        "flex flex-col items-center justify-center gap-3 px-6 py-14 text-center [&_svg]:size-8",
         className,
       )}
     >
-      {icon !== undefined && <div className="text-muted-foreground">{icon}</div>}
-      <p className="text-sm font-medium text-foreground">{title}</p>
+      {icon !== undefined && <div className="text-tint">{icon}</div>}
+      <p className="poster text-3xl">{title}</p>
       {description !== undefined && (
-        <p className="max-w-xs text-sm text-muted-foreground">{description}</p>
+        <p className="max-w-sm text-sm text-pretty text-muted-foreground">{description}</p>
       )}
-      {action}
+      {action !== undefined && <div className="mt-2">{action}</div>}
     </div>
   );
 }

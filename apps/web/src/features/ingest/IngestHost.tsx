@@ -1,10 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { Disc3, Download, Music2 } from "lucide-react";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect } from "react";
 import { useSession } from "../../data/session";
 import { on } from "../../data/ws";
-import { registerCommand, registerKeybinding, useRegistry } from "../../shell/registry";
-import { DOWNLOADS_NAV_ID, downloadsNav } from "./nav";
+import { registerCommand, registerKeybinding } from "../../shell/registry";
 import { useIngest } from "./store";
 import type { IngestKind } from "./types";
 
@@ -13,16 +12,6 @@ export function IngestHost() {
   const role = useSession((state) => state.user?.role);
   const userId = useSession((state) => state.user?.id ?? null);
   const allowed = role === "admin" || role === "user";
-
-  useLayoutEffect(() => {
-    useRegistry.setState((state) => {
-      const has = state.nav.some((item) => item.id === DOWNLOADS_NAV_ID);
-      if (allowed) {
-        return has ? {} : { nav: [...state.nav, downloadsNav] };
-      }
-      return has ? { nav: state.nav.filter((item) => item.id !== DOWNLOADS_NAV_ID) } : {};
-    });
-  }, [allowed]);
 
   useEffect(() => {
     const storeApi = useIngest.getState();
@@ -44,7 +33,7 @@ export function IngestHost() {
     const disposers = [
       registerCommand({
         id: "ingest.go-downloads",
-        title: "Go to downloads",
+        title: "Add music",
         section: "Navigation",
         keywords: ["import", "upload", "youtube", "music"],
         icon: Download,
@@ -71,7 +60,7 @@ export function IngestHost() {
         id: "ingest.go-downloads",
         keys: "d",
         scope: "global",
-        description: "Open downloads",
+        description: "Add music",
         command: "ingest.go-downloads",
       }),
     ];

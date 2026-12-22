@@ -198,7 +198,7 @@ describe("library store", () => {
     const playlists = store.getPlaylists();
     const items = store.getPlaylistItems("p1");
     const summary = store.playlistSummary("p1");
-    expect(summary).toEqual({ count: 3, durationMs: 540_000, artworkId: null });
+    expect(summary).toEqual({ count: 3, durationMs: 540_000, artworkIds: [] });
 
     store.applyChanges([change("like", "upsert", likeKey("track", "t4"), like("track", "t4", 50))]);
     expect(store.getSortedTracks("title", "asc")).toBe(sorted);
@@ -217,12 +217,12 @@ describe("library store", () => {
     expect(store.playlistSummary("p1")).toBe(nextSummary);
   });
 
-  test("playlist summary takes the first track artwork and updates on item changes", () => {
+  test("playlist summary collects track artwork and updates on item changes", () => {
     const store = seedStore();
     store.applyChanges([
       change("track", "upsert", "t1", { ...track("t1", "Morning", "al1", ["ar1"]), artworkId: "art-1" }),
     ]);
-    expect(store.playlistSummary("p1").artworkId).toBe("art-1");
+    expect(store.playlistSummary("p1").artworkIds).toEqual(["art-1"]);
     const before = store.playlistSummary("p1");
     store.applyChanges([change("playlistItem", "upsert", "pi9", playlistItem("pi9", "p1", "t2", "0"))]);
     const after = store.playlistSummary("p1");

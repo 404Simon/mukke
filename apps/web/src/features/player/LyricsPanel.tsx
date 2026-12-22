@@ -6,10 +6,9 @@ import { player } from "../../audio";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
-import { cn } from "../../ui/utils";
 import { usePlayerSelector } from "./player-hooks";
 import { findActiveLine } from "./player-utils";
-import { usePositionPaint } from "./SeekBar";
+import { usePositionPaint } from "./position-paint";
 
 type Lyrics = components["schemas"]["Lyrics"];
 type LyricLine = components["schemas"]["LyricLine"];
@@ -22,12 +21,19 @@ type LyricsState =
   | { status: "ready"; lyrics: Lyrics };
 
 const SOURCE_LABEL: Record<Lyrics["source"], string> = {
-  sidecar: "Sidecar",
-  embedded: "Embedded",
+  sidecar: "the .lrc file",
+  embedded: "the audio file",
   lrclib: "lrclib",
 };
 
-export function LyricsPanel({ className }: { className?: string }) {
+const MESSAGES: Record<Exclude<LyricsState["status"], "ready">, [string, string]> = {
+  empty: ["No track playing", "Play a track to see its lyrics here."],
+  loading: ["Loading", ""],
+  none: ["No lyrics", "This track has no lyrics."],
+  error: ["Couldn't load lyrics", "Try again when the connection is back."],
+};
+
+export function LyricsPanel() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const playing = usePlayerSelector((state) => state.playing);
   const [state, setState] = useState<LyricsState>({ status: "empty" });
@@ -77,7 +83,7 @@ export function LyricsPanel({ className }: { className?: string }) {
     const active = lineRefs.current.get(lastActiveRef.current);
     const viewport = viewportRef.current;
     if (active === undefined || viewport === null) return;
-    const top = active.offsetTop - viewport.clientHeight / 2 + active.clientHeight / 2;
+    const top = active.offsetTop - viewport.clientHeight * 0.4 + active.clientHeight / 2;
     suppressScrollUntilRef.current = performance.now() + 800;
     const reducedMotion =
       typeof window.matchMedia === "function" &&
@@ -120,121 +126,78 @@ export function LyricsPanel({ className }: { className?: string }) {
     setManualScrolled(true);
   };
 
-  if (state.status === "empty") {
+  if (state.status !== "ready") {
+    const [title, description] = MESSAGES[state.status];
     return (
-      <div data-testid="lyrics-panel" className={cn("h-full p-3", className)}>
-        <EmptyState
-          icon={<MicVocal className="size-5" />}
-          title="No track playing"
-          description="Play a track to see its lyrics here."
-        />
-      </div>
-    );
-  }
-  if (state.status === "loading") {
-    return (
-      <div
-        data-testid="lyrics-panel"
-        className={cn("grid h-full place-items-center p-3", className)}
-      >
-        <Spinner />
-      </div>
-    );
-  }
-  if (state.status === "none" || state.status === "error") {
-    return (
-      <div data-testid="lyrics-panel" className={cn("h-full p-3", className)}>
-        <EmptyState
-          icon={<MicVocal className="size-5" />}
-          title={state.status === "none" ? "No lyrics" : "Couldn't load lyrics"}
-          description={
-            state.status === "none"
-              ? "This track has no lyrics."
-              : "Try again when the connection is back."
-          }
-        />
+      <div data-testid="lyrics-panel" className="grid h-full place-items-center">
+        {state.status === "loading" ? (
+          <Spinner />
+        ) : (
+          <EmptyState icon={<MicVocal />} title={title} description={description} />
+        )}
       </div>
     );
   }
 
-  const lyrics = state.lyrics;
+  const { lines, synced, source } = state.lyrics;
   return (
-    <div
-      data-testid="lyrics-panel"
-      className={cn("flex h-full min-h-0 flex-col", className)}
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <p className="text-sm font-medium">Lyrics</p>
-        <p className="text-xs text-muted-foreground">
-          {lyrics.synced ? "Synced" : "Plain"} · {SOURCE_LABEL[lyrics.source]}
-        </p>
-      </div>
-      <div className="relative min-h-0 flex-1">
-        <div
-          ref={viewportRef}
-          data-testid="lyrics-viewport"
-          onScroll={() => {
-            if (performance.now() > suppressScrollUntilRef.current) markManualScroll();
-          }}
-          onWheel={markManualScroll}
-          onTouchMove={markManualScroll}
-          className="absolute inset-0 overflow-y-auto px-4"
-        >
-        {lyrics.synced ? (
-          <div className="flex flex-col items-center gap-1 py-24">
-            {lyrics.lines.map((line: LyricLine, index: number) => (
+    <div data-testid="lyrics-panel" className="@container relative h-full min-h-0">
+      <div
+        ref={viewportRef}
+        data-testid="lyrics-viewport"
+        onScroll={() => {
+          if (performance.now() > suppressScrollUntilRef.current) markManualScroll();
+        }}
+        onWheel={markManualScroll}
+        onTouchMove={markManualScroll}
+        className="no-scrollbar relative h-full overflow-y-auto overscroll-contain px-5 text-xl leading-tight font-bold [mask-image:linear-gradient(transparent,black_12%,black_88%,transparent)] @md:text-3xl @3xl:text-4xl"
+      >
+        <div className={synced ? "py-[40cqh]" : "py-16"}>
+          {lines.map((line: LyricLine, index: number) =>
+            synced ? (
               <button
-                key={`${index}-${line.timeMs ?? ""}`}
+                key={index}
                 type="button"
                 ref={(element) => {
                   if (element === null) lineRefs.current.delete(index);
                   else lineRefs.current.set(index, element);
                 }}
                 data-testid="lyric-line"
-                data-time={line.timeMs ?? undefined}
                 disabled={line.timeMs === undefined || line.timeMs === null}
                 onClick={() => {
-                  if (line.timeMs !== undefined && line.timeMs !== null) {
-                    player.seek(line.timeMs);
-                    updateActive(line.timeMs);
-                  }
+                  if (line.timeMs === undefined || line.timeMs === null) return;
+                  player.seek(line.timeMs);
+                  updateActive(line.timeMs);
                 }}
-                className="block min-h-(--control-h) w-full max-w-md cursor-pointer rounded-[var(--radius-sm)] px-2 py-2 text-center text-sm leading-relaxed text-muted-foreground hover:text-foreground data-[active]:font-semibold data-[active]:text-foreground"
+                className="block w-full origin-left cursor-pointer py-[0.45em] text-left text-foreground/50 transition-[color,scale] duration-300 ease-(--ease-out) hover:text-foreground/80 data-[active]:scale-[1.04] data-[active]:text-foreground"
               >
                 {line.text}
               </button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-2 py-6">
-            {lyrics.lines.map((line: LyricLine, index: number) => (
-              <p
-                key={`${index}-${line.text}`}
-                className="max-w-md text-center text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground"
-              >
+            ) : (
+              <p key={index} className="min-h-[1em] py-[0.3em] whitespace-pre-wrap">
                 {line.text}
               </p>
-            ))}
-          </div>
-        )}
+            ),
+          )}
+          <p className="pt-8 text-sm font-medium text-foreground/75">Lyrics from {SOURCE_LABEL[source]}</p>
         </div>
-        {manualScrolled && lyrics.synced && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <Button
-              size="sm"
-              variant="secondary"
-              className="pointer-events-auto shadow-md"
-              onClick={() => {
-                manualRef.current = false;
-                setManualScrolled(false);
-                scrollToActiveLine();
-              }}
-            >
-              Back to current line
-            </Button>
-          </div>
-        )}
       </div>
+      {manualScrolled && synced && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+          <Button
+            size="sm"
+            variant="secondary"
+            className="pointer-events-auto shadow-lg"
+            onClick={() => {
+              manualRef.current = false;
+              setManualScrolled(false);
+              scrollToActiveLine();
+            }}
+          >
+            Back to current line
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

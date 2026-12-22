@@ -154,7 +154,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
     .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
     .toBeGreaterThanOrEqual(1);
 
-  await page.getByRole("button", { name: "Toggle right panel" }).click();
+  await page.getByTestId("deck-queue").click();
   const rightPanel = page.locator('[data-slot="right-panel"]');
   await expect(rightPanel).toBeVisible();
   await rightPanel.getByRole("button", { name: "Lyrics", exact: true }).click();
@@ -168,7 +168,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
     .poll(async () => Number(await seek.getAttribute("aria-valuenow")))
     .toBeGreaterThanOrEqual(1);
 
-  await page.getByRole("button", { name: "Toggle right panel" }).click();
+  await rightPanel.getByRole("button", { name: "Close side panel" }).click();
   await page.getByTestId("player-cover").click();
   await expect(page).toHaveURL(/\/now-playing$/);
   await expect(page.getByTestId("now-playing")).toBeVisible();
@@ -182,8 +182,8 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   const eternalButton = page.getByTestId("player-eternal");
   await eternalButton.click();
   await expect(eternalButton).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Toggle right panel" }).click();
-  await rightPanel.getByRole("button", { name: "Eternal", exact: true }).click();
+  await page.getByTestId("deck-queue").click();
+  await rightPanel.getByRole("button", { name: "Beat map", exact: true }).click();
   const eternalPanel = page.getByTestId("eternal-panel");
   await expect(eternalPanel).toBeVisible();
   const eternalCanvas = eternalPanel.getByTestId("eternal-canvas");

@@ -1,22 +1,33 @@
-import { ListEnd, ListPlus, Music2, Play, X } from "lucide-react";
+import { Music2, Play, Shuffle, X } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { SortDir, TrackSort } from "../../data/sort";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
+import { Page, PageHeader } from "../../ui/page";
 import { formatCount } from "../playlists/format";
-import { playNextIds, playTrackIds, queueIds } from "./actions";
+import { playNextIds, playTrackIds, queueIds, shuffleTrackIds } from "./actions";
 import { useSortedTracks } from "./hooks";
 import { updateSelection, type SelectionMods, type SelectionState } from "./logic";
+import { SelectionBar } from "./SelectionBar";
+import { SortSelect } from "./SortSelect";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
+
+const SORTS: Record<TrackSort, string> = {
+  title: "Title",
+  artist: "Artist",
+  album: "Album",
+  added: "Date added",
+  duration: "Duration",
+};
+
+const NO_SELECTION: SelectionState = { selected: new Set(), anchor: null };
 
 export function TracksPage() {
   const [sort, setSort] = useState<TrackSort>("title");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
-  const [selection, setSelection] = useState<SelectionState>({
-    selected: new Set(),
-    anchor: null,
-  });
+  const [selection, setSelection] = useState<SelectionState>(NO_SELECTION);
+  const clearSelection = () => setSelection(NO_SELECTION);
 
   const sortedTracks = useSortedTracks(sort, sortDir);
   const sortedIds = useMemo(() => sortedTracks.map((track) => track.id), [sortedTracks]);
@@ -53,72 +64,62 @@ export function TracksPage() {
               section: "Library",
               keywords: ["deselect", "selected", "tracks"],
               icon: X,
-              run: () => setSelection({ selected: new Set(), anchor: null }),
+              run: clearSelection,
             },
           ],
     [selectedIds.length],
   );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex shrink-0 items-end justify-between gap-3 border-b border-border p-4 sm:p-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Tracks</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {formatCount(sortedIds.length, "track")}
-          </p>
-        </div>
-      </header>
-      {selectedIds.length > 0 && (
-        <div
-          data-testid="selection-bar"
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-muted/40 px-4 py-1.5 text-sm"
+    <Page id="tracks-page" title="Tracks">
+      <PageHeader title="Tracks" meta={formatCount(sortedIds.length, "track")}>
+        <Button
+          disabled={sortedIds.length === 0}
+          onClick={() => shuffleTrackIds(sortedIds, "All tracks")}
         >
-          <span className="tabular">{selectedIds.length} selected</span>
-          <Button size="sm" onClick={() => playTrackIds(selectedIds, 0, "Selected tracks")}>
-            <Play className="size-3.5" />
-            Play
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => playNextIds(selectedIds)}>
-            <ListPlus className="size-3.5" />
-            Play next
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => queueIds(selectedIds)}>
-            <ListEnd className="size-3.5" />
-            Add to queue
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setSelection({ selected: new Set(), anchor: null })}
-          >
-            <X className="size-3.5" />
-            Clear
-          </Button>
-        </div>
-      )}
+          <Shuffle />
+          Shuffle all
+        </Button>
+        <SortSelect
+          value={sort}
+          options={SORTS}
+          onChange={setSort}
+          label="Sort tracks"
+          className="@2xl:hidden"
+        />
+      </PageHeader>
       {sortedIds.length === 0 ? (
-        <div className="p-6">
-          <EmptyState
-            icon={<Music2 className="size-5" />}
-            title="No tracks yet"
-            description="Tracks appear here once music has been scanned or downloaded."
-          />
-        </div>
+        <EmptyState
+          icon={<Music2 />}
+          title="No tracks yet"
+          description="Tracks appear here once music has been scanned or downloaded."
+        />
       ) : (
         <TrackList
           trackIds={sortedIds}
           contextLabel="All tracks"
-          variant="table"
           selectedIds={selection.selected}
           onSelectTrack={onSelectTrack}
           sort={sort}
           sortDir={sortDir}
           onSortChange={onSortChange}
-          className="min-h-0 flex-1"
           testId="tracks-list"
         />
       )}
-    </div>
+      {selectedIds.length > 0 && (
+        <SelectionBar count={selectedIds.length} onClear={clearSelection}>
+          <Button size="sm" onClick={() => playTrackIds(selectedIds, 0, "Selected tracks")}>
+            <Play className="fill-current" />
+            Play
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => playNextIds(selectedIds)}>
+            Play next
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => queueIds(selectedIds)}>
+            Queue
+          </Button>
+        </SelectionBar>
+      )}
+    </Page>
   );
 }

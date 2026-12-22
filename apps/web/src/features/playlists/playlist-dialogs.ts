@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { create } from "zustand";
 import type { Playlist } from "../../api/types";
 
@@ -26,3 +27,10 @@ export const usePlaylistDialogs = create<PlaylistDialogState>((set) => ({
     }),
   closeNewPlaylist: () => set({ newOpen: false, trackIds: [], onCreated: undefined }),
 }));
+
+export function useNewPlaylist(): () => void {
+  const router = useRouter();
+  const open = usePlaylistDialogs((state) => state.openNewPlaylist);
+  return () =>
+    open({ onCreated: (playlist) => router.history.push(`/playlists/${playlist.id}`) });
+}

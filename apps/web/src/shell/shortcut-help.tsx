@@ -48,14 +48,14 @@ export function ShortcutHelp() {
             if (list.length === 0) return null;
             return (
               <section key={scope} className="flex flex-col gap-1.5">
-                <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <h2 className="text-sm font-semibold text-muted-foreground">
                   {SCOPE_LABELS[scope]}
                 </h2>
                 <dl className="flex flex-col gap-1">
                   {list.map((binding, index) => (
                     <div
                       key={`${binding.id ?? bindingLabel(binding)}-${index}`}
-                      className="flex items-center justify-between gap-4 rounded-[var(--radius-sm)] px-1 py-1 text-sm"
+                      className="flex items-center justify-between gap-4 py-1 text-sm"
                     >
                       <dt className="text-foreground">{describe(binding, commandTitles)}</dt>
                       <dd className="shrink-0">

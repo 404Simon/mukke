@@ -39,14 +39,14 @@ export function Sheet(props: ComponentPropsWithoutRef<typeof BaseDialog.Root>) {
 }
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-4 border-border bg-card p-5 text-card-foreground shadow-xl outline-none transition-transform duration-200",
+  "fixed z-50 flex flex-col gap-4 bg-popover p-5 text-foreground shadow-xl outline-none transition-transform duration-200",
   {
     variants: {
       side: {
-        left: "inset-y-0 left-0 h-dvh w-full max-w-sm border-r pl-[max(1.25rem,env(safe-area-inset-left))] data-[starting-style]:-translate-x-full data-[ending-style]:-translate-x-full",
-        right: "inset-y-0 right-0 h-dvh w-full max-w-sm border-l pr-[max(1.25rem,env(safe-area-inset-right))] data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full",
+        left: "inset-y-0 left-0 h-dvh w-full max-w-sm pl-[max(1.25rem,env(safe-area-inset-left))] data-[starting-style]:-translate-x-full data-[ending-style]:-translate-x-full",
+        right: "inset-y-0 right-0 h-dvh w-full max-w-sm pr-[max(1.25rem,env(safe-area-inset-right))] data-[starting-style]:translate-x-full data-[ending-style]:translate-x-full",
         bottom:
-          "inset-x-0 bottom-0 max-h-[90dvh] w-full max-w-none rounded-t-[var(--radius-xl)] border-t pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full",
+          "inset-x-0 bottom-0 max-h-[90dvh] w-full max-w-none rounded-t-2xl pb-[max(1.25rem,env(safe-area-inset-bottom))] data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full",
       },
     },
     defaultVariants: { side: "right" },
@@ -86,7 +86,7 @@ export function SheetContent({
     <BaseDialog.Portal>
       <BaseDialog.Backdrop
         data-slot="sheet-backdrop"
-        className="fixed inset-0 z-50 bg-black/50"
+        className="fixed inset-0 z-50 bg-black/60 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0"
       />
       <BaseDialog.Popup
         ref={popupRef}
@@ -129,7 +129,7 @@ export function SheetTitle({
   return (
     <BaseDialog.Title
       data-slot="sheet-title"
-      className={cn("text-base font-semibold leading-none tracking-tight", className)}
+      className={cn("poster text-3xl", className)}
       {...props}
     />
   );

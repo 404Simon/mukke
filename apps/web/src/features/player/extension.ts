@@ -21,9 +21,14 @@ import { openNowPlayingView } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 
 const PlayerBar = lazy(() => import("./PlayerBar"));
+const PlayerHost = lazy(() => import("./PlayerHost"));
 
 function PlayerBarSlot() {
   return createElement(Suspense, { fallback: null }, createElement(PlayerBar));
+}
+
+function PlayerHostSlot() {
+  return createElement(Suspense, { fallback: null }, createElement(PlayerHost));
 }
 
 const NEXT_REPEAT = { off: "all", all: "one", one: "off" } as const;
@@ -152,9 +157,9 @@ const commands: Command[] = [
   },
   {
     id: "player.open-eternal",
-    title: "Open eternal view",
+    title: "Open beat map",
     section: "Player",
-    keywords: ["beat map", "branches"],
+    keywords: ["eternal", "branches"],
     icon: AudioLines,
     run: () => useShellUi.getState().openRightPanel("eternal"),
   },
@@ -205,10 +210,11 @@ const keybindings: KeyBinding[] = [
 
 const extension: Extension = {
   playerBar: PlayerBarSlot,
+  hosts: PlayerHostSlot,
   rightPanel: [
     { name: "queue", title: "Queue", component: QueueTab },
     { name: "lyrics", title: "Lyrics", component: LyricsTab },
-    { name: "eternal", title: "Eternal", component: EternalTab },
+    { name: "eternal", title: "Beat map", component: EternalTab },
   ],
   commands,
   keybindings,

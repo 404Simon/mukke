@@ -7,7 +7,7 @@ export function Command({ className, ...props }: ComponentPropsWithoutRef<"div">
     <div
       data-slot="command"
       className={cn(
-        "flex w-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-card text-card-foreground shadow-lg",
+        "flex w-full flex-col overflow-hidden text-foreground",
         className,
       )}
       {...props}
@@ -22,16 +22,16 @@ export function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex h-[calc(var(--control-h)+8px)] items-center gap-2 border-b border-border px-3"
+      className="flex h-16 shrink-0 items-center gap-3 border-b border-foreground/10 px-4.5"
     >
-      <Search className="size-4 shrink-0 text-muted-foreground" />
+      <Search className="size-5 shrink-0 text-muted-foreground" />
       <input
         data-slot="command-input"
         role="combobox"
         aria-expanded="true"
         autoComplete="off"
         className={cn(
-          "h-full w-full bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-sm",
+          "h-full w-full bg-transparent text-lg text-foreground outline-none placeholder:text-muted-foreground",
           className,
         )}
         {...props}

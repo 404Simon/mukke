@@ -37,6 +37,11 @@ async function login(page: Page, username: string, password: string): Promise<vo
   await expect(page.locator("main [data-slot='spinner']")).toHaveCount(0);
 }
 
+async function openAccountItem(page: Page, testId: string): Promise<void> {
+  await page.getByTestId("account-menu-trigger").click();
+  await page.getByTestId(testId).click();
+}
+
 test("create user, log in as them, create guest PIN, log in and revoke it", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const userContext = await browser.newContext();
@@ -56,7 +61,7 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   const pinLabel = `e2e guest ${suffix}`;
 
   await login(adminPage, E2E_USERNAME, E2E_PASSWORD);
-  await adminPage.getByTestId("nav-admin-users").click();
+  await openAccountItem(adminPage, "nav-admin");
   await expect(adminPage).toHaveURL(/\/admin\/users$/);
   const adminRow = adminPage.locator(
     `[data-testid="user-row"][data-username="${E2E_USERNAME}"]`,
@@ -81,8 +86,9 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   await expect(userRow).toContainText("user");
 
   await login(userPage, username, resetPassword);
-  await expect(userPage.getByTestId("nav-admin-users")).toHaveCount(0);
+  await userPage.getByTestId("account-menu-trigger").click();
   await expect(userPage.getByTestId("nav-settings")).toBeVisible();
+  await expect(userPage.getByTestId("nav-admin")).toHaveCount(0);
   await userPage.getByTestId("nav-settings").click();
   await expect(userPage).toHaveURL(/\/settings$/);
   await userPage.getByLabel("Current password").fill(resetPassword);
@@ -97,7 +103,7 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   await userPage.goto("/admin/users");
   await expect(userPage.getByText("Admins only")).toBeVisible();
 
-  await adminPage.getByTestId("nav-admin-guest-pins").click();
+  await adminPage.getByTestId("admin-tab-guest-pins").click();
   await expect(adminPage).toHaveURL(/\/admin\/guest-pins$/);
   await adminPage.getByRole("button", { name: "New PIN" }).first().click();
   dialog = adminPage.locator('[data-slot="dialog-content"]');
@@ -118,13 +124,12 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   await guestPage.getByRole("textbox", { name: "PIN" }).fill(pin);
   await expect(guestPage).toHaveURL(/\/$/);
   await expect(guestPage.locator('[data-slot="sidebar"]')).toBeVisible();
-  await guestPage.getByTestId("nav-settings").click();
+  await openAccountItem(guestPage, "nav-settings");
   await expect(guestPage.getByRole("heading", { name: "Appearance" })).toBeVisible();
   await expect(guestPage.getByRole("heading", { name: "This browser" })).toBeVisible();
   await expect(guestPage.getByRole("heading", { name: "Playback" })).toHaveCount(0);
   await expect(guestPage.getByRole("heading", { name: "Account" })).toHaveCount(0);
   await expect(guestPage.getByRole("heading", { name: "Devices" })).toHaveCount(0);
-  await expect(guestPage.getByTestId("nav-admin-users")).toHaveCount(0);
 
   await adminPage.getByRole("button", { name: "Refresh guest PINs" }).click();
   await expect(pinRow.getByTestId("pin-active-devices")).toContainText("1 active device");
@@ -150,7 +155,7 @@ test("settings persist in the browser and library page starts rescans", async ({
   });
   expect(secondDevice.ok()).toBe(true);
 
-  await page.getByTestId("nav-settings").click();
+  await openAccountItem(page, "nav-settings");
   await expect(page).toHaveURL(/\/settings$/);
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByLabel("ReplayGain mode").click();
@@ -186,7 +191,8 @@ test("settings persist in the browser and library page starts rescans", async ({
   expect((await deleteDevice).ok()).toBe(true);
   await expect(otherDevice).toHaveCount(0);
 
-  await page.getByTestId("nav-admin-library").click();
+  await openAccountItem(page, "nav-admin");
+  await page.getByTestId("admin-tab-library").click();
   await expect(page).toHaveURL(/\/admin\/library$/);
   await expect(page.getByRole("heading", { name: /Library scan/ })).toBeVisible();
   const scan = page.waitForResponse(
@@ -205,7 +211,7 @@ test("admin changes roles and deletes users", async ({ page }) => {
   const errors = watchErrors(page);
   const username = `role-${Date.now().toString(36)}`;
   await login(page, E2E_USERNAME, E2E_PASSWORD);
-  await page.getByTestId("nav-admin-users").click();
+  await openAccountItem(page, "nav-admin");
   await page.getByRole("button", { name: "New user" }).click();
   const dialog = page.locator('[data-slot="dialog-content"]');
   await dialog.getByLabel("Username").fill(username);

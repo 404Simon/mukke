@@ -1,9 +1,18 @@
+import { Link } from "@tanstack/react-router";
 import { Fragment } from "react";
 import { useArtist } from "../../data/store";
 
-function ArtistName({ id }: { id: string }) {
+function ArtistLink({ id }: { id: string }) {
   const artist = useArtist(id);
-  return <span>{artist?.name ?? "Unknown artist"}</span>;
+  return (
+    <Link
+      to="/artists/$id"
+      params={{ id }}
+      className="hover:text-foreground hover:underline [@media(pointer:coarse)]:pointer-events-none"
+    >
+      {artist?.name ?? "Unknown artist"}
+    </Link>
+  );
 }
 
 export function ArtistNames({ ids }: { ids: readonly string[] }) {
@@ -13,7 +22,7 @@ export function ArtistNames({ ids }: { ids: readonly string[] }) {
       {ids.map((id, index) => (
         <Fragment key={id}>
           {index > 0 ? ", " : null}
-          <ArtistName id={id} />
+          <ArtistLink id={id} />
         </Fragment>
       ))}
     </>

@@ -2,8 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import {
   ArrowDown,
   ArrowUp,
-  Check,
-  Ellipsis,
+  CircleCheck,
   GripVertical,
   ListMusic,
   Play,
@@ -23,31 +22,35 @@ import {
 } from "react";
 import type { PlaylistItem } from "../../api/types";
 import { usePlaylist, usePlaylistItems, usePlaylistSummary, useTrack } from "../../data/store";
-import { cssPx } from "../../shell/media";
+import { useRowHeight } from "../../shell/media";
 import { Button } from "../../ui/button";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "../../ui/context-menu";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
 import { EmptyState } from "../../ui/empty-state";
+import { Page } from "../../ui/page";
 import { Spinner } from "../../ui/spinner";
+import { useArtworkTone } from "../../ui/tone";
 import { cn } from "../../ui/utils";
-import { showContextMenuAt } from "../library/context-menu";
-import { AddToPlaylistMenuItems } from "./AddToPlaylistMenuItems";
-import { ArtistNames } from "./Artists";
-import { Cover } from "./Cover";
+import { VirtualList } from "../../ui/virtual-list";
+import { CollectionHeader, Dot, titleSize } from "../library/CollectionHeader";
+import { SelectionBar } from "../library/SelectionBar";
+import { SelectBox } from "../library/TrackList";
+import { isRowControl, TrackLine } from "../library/TrackLine";
+import { TrackMenuItems } from "../library/TrackMenuItems";
 import {
   hasTrackDrag,
   readTrackDrag,
   readPlaylistItemDrag,
   writePlaylistItemDrag,
 } from "./dnd";
-import { formatCount, formatDuration, formatLongDuration } from "./format";
+import { formatCount, formatLongDuration } from "./format";
 import { InlineField } from "./InlineField";
-import { LikeButton } from "./LikeButton";
 import {
   addTracksToPlaylist,
   deletePlaylist,
@@ -57,17 +60,18 @@ import {
 } from "./mutations";
 import { GuestEmpty, useIsGuest } from "./PageBits";
 import { playTracks, shuffleTracks } from "./playback";
-import { VirtualList } from "../../ui/virtual-list";
+import { PlaylistCover } from "./PlaylistCover";
 
-const ROW_HEIGHT = cssPx("--row-h", 48);
+const COARSE_POINTER =
+  typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 interface RowProps {
   item: PlaylistItem;
   index: number;
-  playlistId: string;
   playlistName: string;
   trackIds: string[];
   selected: boolean;
+  selecting: boolean;
   dropEdge: "before" | "after" | null;
   dragging: boolean;
   onSelect: (event: MouseEvent, itemId: string) => void;
@@ -82,10 +86,10 @@ interface RowProps {
 const PlaylistItemRow = memo(function PlaylistItemRow({
   item,
   index,
-  playlistId,
   playlistName,
   trackIds,
   selected,
+  selecting,
   dropEdge,
   dragging,
   onSelect,
@@ -96,120 +100,51 @@ const PlaylistItemRow = memo(function PlaylistItemRow({
   onDragLeaveRow,
   onDropRow,
 }: RowProps) {
-  const track = useTrack(item.trackId);
-  const title = track?.title ?? "Unknown track";
+  const title = useTrack(item.trackId)?.title ?? "Unknown track";
 
   return (
-    <div
+    <TrackLine
+      trackId={item.trackId}
       data-testid="playlist-item"
       data-item-id={item.id}
-      data-track-id={item.trackId}
       data-selected={selected ? "" : undefined}
+      onPlay={() => playTracks(trackIds, index, playlistName)}
       onClick={(event) => onSelect(event, item.id)}
       onDragOver={(event) => onDragOverRow(event, item)}
       onDragLeave={onDragLeaveRow}
       onDrop={(event) => onDropRow(event, item)}
       className={cn(
-        "relative flex h-(--row-h) cursor-default touch-manipulation items-center gap-2 border-b border-border/60 px-2 select-none hover:bg-accent/40 active:bg-accent/70 sm:px-4",
-        selected && "bg-accent/60",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:rounded-full before:bg-primary",
+        dropEdge === "before" && "before:top-0",
+        dropEdge === "after" && "before:bottom-0",
+        dropEdge === null && "before:hidden",
         dragging && "opacity-50",
       )}
-    >
-      {dropEdge === "before" && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-primary" />
-      )}
-      {dropEdge === "after" && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-primary"
-        />
-      )}
-      <button
-        type="button"
-        draggable
-        aria-label={`Drag ${title}`}
-        title="Drag to reorder"
-        data-testid="playlist-drag-handle"
-        onDragStart={(event) => onDragStart(event, item)}
-        onDragEnd={onDragEnd}
-        onClick={(event) => event.stopPropagation()}
-        className="inline-flex size-(--control-h) shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground [@media(pointer:coarse)]:hidden"
-      >
-        <GripVertical className="size-4" />
-      </button>
-      <button
-        type="button"
-        aria-label={selected ? `Deselect ${title}` : `Select ${title}`}
-        aria-pressed={selected}
-        data-testid="playlist-select"
-        onClick={(event) => {
-          event.stopPropagation();
-          onToggle(item.id);
-        }}
-        className="inline-flex size-(--control-h) shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-4 place-items-center rounded-[3px] border border-border",
-            selected && "border-primary bg-primary text-primary-foreground",
-          )}
-        >
-          {selected && <Check className="size-3" />}
-        </span>
-      </button>
-      <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular">
-        {index + 1}
-      </span>
-      <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{title}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          <ArtistNames ids={track?.artistIds ?? []} />
-        </p>
-      </div>
-      <span className="hidden w-12 shrink-0 text-right text-xs text-muted-foreground tabular sm:block">
-        {track === undefined ? "" : formatDuration(track.durationMs)}
-      </span>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="text-muted-foreground"
-        aria-label={`Play ${title}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (trackIds.length > 0) playTracks(trackIds, index, playlistName);
-        }}
-      >
-        <Play className="size-4" />
-      </Button>
-      <LikeButton kind="track" itemId={item.trackId} label={title} />
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={`Actions for ${title}`}
-        title="Actions"
-        className="text-muted-foreground"
-        onClick={(event) => {
-          event.stopPropagation();
-          showContextMenuAt(event.currentTarget);
-        }}
-      >
-        <Ellipsis className="size-4" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="text-muted-foreground hover:text-red-500"
-        aria-label={`Remove ${title} from playlist`}
-        onClick={(event) => {
-          event.stopPropagation();
-          void removePlaylistItems(playlistId, [item.id]);
-        }}
-      >
-        <X className="size-4" />
-      </Button>
-    </div>
+      tools={
+        <>
+          <button
+            type="button"
+            draggable
+            aria-label={`Drag ${title}`}
+            title="Drag to reorder"
+            data-testid="playlist-drag-handle"
+            onDragStart={(event) => onDragStart(event, item)}
+            onDragEnd={onDragEnd}
+            onClick={(event) => event.stopPropagation()}
+            className="grid h-8 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:hidden"
+          >
+            <GripVertical className="size-4" />
+          </button>
+          <SelectBox
+            testId="playlist-select"
+            title={title}
+            selected={selected}
+            visible={selecting}
+            onClick={() => onToggle(item.id)}
+          />
+        </>
+      }
+    />
   );
 });
 
@@ -219,7 +154,9 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const playlist = usePlaylist(playlistId);
   const items = usePlaylistItems(playlistId);
   const trackIds = useMemo(() => items.map((item) => item.trackId), [items]);
-  const totalMs = usePlaylistSummary(playlistId).durationMs;
+  const { durationMs, artworkIds } = usePlaylistSummary(playlistId);
+  const tone = useArtworkTone(artworkIds[0], playlist?.name);
+  const rowHeight = useRowHeight();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -227,6 +164,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [dropTarget, setDropTarget] = useState<{ itemId: string; edge: "before" | "after" } | null>(
     null,
   );
+  const selecting = selected.size > 0;
   const anchorRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -266,7 +204,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
 
   const selectRow = useCallback(
     (event: MouseEvent, itemId: string) => {
-      if ((event.target as HTMLElement).closest("button") !== null) return;
+      if (isRowControl(event.target)) return;
       const ids = items.map((item) => item.id);
       if (event.shiftKey && anchorRef.current !== null) {
         const from = ids.indexOf(anchorRef.current);
@@ -284,7 +222,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           return;
         }
       }
-      if (event.metaKey || event.ctrlKey) {
+      if (event.metaKey || event.ctrlKey || (COARSE_POINTER && selecting)) {
         toggleSelect(itemId);
         return;
       }
@@ -294,7 +232,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
         playTracks(trackIds, index, playlist?.name ?? "Playlist");
       }
     },
-    [items, trackIds, playlist?.name, toggleSelect],
+    [items, trackIds, playlist?.name, toggleSelect, selecting],
   );
 
   const startItemDrag = useCallback(
@@ -352,18 +290,15 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   if (guest) return <GuestEmpty />;
   if (playlist === undefined) {
     return (
-      <div className="p-6">
+      <Page id="playlist-items">
         <EmptyState
-          icon={<ListMusic className="size-5" />}
+          className="min-h-dvh"
+          icon={<ListMusic />}
           title="Playlist not found"
           description="It may have been deleted."
-          action={
-            <Button variant="outline" onClick={() => router.history.push("/playlists")}>
-              Back to playlists
-            </Button>
-          }
+          action={<Button onClick={() => router.history.push("/playlists")}>Back to playlists</Button>}
         />
-      </div>
+      </Page>
     );
   }
 
@@ -384,10 +319,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     }
     const anchor = insertIndex > 0 ? remaining[insertIndex - 1]?.id ?? null : null;
     void movePlaylistItems(playlistId, ids, anchor);
-  }
-
-  function moveSelection(direction: -1 | 1) {
-    moveItems(selectedOrdered, direction);
   }
 
   async function confirmDelete() {
@@ -414,188 +345,191 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   }
 
   return (
-    <div
-      className="flex h-full min-h-0 flex-col"
-      onDragOver={(event) => {
-        if (hasTrackDrag(event.dataTransfer)) {
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-        }
-      }}
-      onDrop={dropTracksOnPlaylist}
-    >
-      <header className="flex shrink-0 flex-col gap-3 border-b border-border p-4 sm:p-6">
-        <div className="flex items-start gap-3">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <InlineField
-              value={playlist.name}
-              label="Playlist name"
-              testId="playlist-name"
-              placeholder="Playlist name"
-              onSave={(name) => void updatePlaylist(playlistId, { name })}
-              className="text-2xl font-semibold tracking-tight"
-            />
-            <InlineField
-              value={playlist.description}
-              label="Playlist description"
-              testId="playlist-description"
-              placeholder="Add a description"
-              allowEmpty
-              onSave={(description) => void updatePlaylist(playlistId, { description })}
-              className="text-sm text-muted-foreground"
-            />
-          </div>
+    <Page id="playlist-items" title={playlist.name} tone={tone} fade>
+      <div
+        className="min-h-[calc(100dvh-10rem)]"
+        onDragOver={(event) => {
+          if (hasTrackDrag(event.dataTransfer)) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }
+        }}
+        onDrop={dropTracksOnPlaylist}
+      >
+        <CollectionHeader
+          title={playlist.name}
+          cover={<PlaylistCover playlistId={playlistId} name={playlist.name} sizes="320px" />}
+          heading={
+            <>
+              <InlineField
+                value={playlist.name}
+                label="Playlist name"
+                testId="playlist-name"
+                placeholder="Playlist name"
+                onSave={(name) => void updatePlaylist(playlistId, { name })}
+                className={cn("poster pt-1", titleSize(playlist.name))}
+              />
+              <InlineField
+                value={playlist.description}
+                label="Playlist description"
+                testId="playlist-description"
+                placeholder="Add a description"
+                allowEmpty
+                onSave={(description) => void updatePlaylist(playlistId, { description })}
+                className="mt-1 text-foreground/80 placeholder:text-foreground/70"
+              />
+            </>
+          }
+          meta={
+            <>
+              <span>{formatCount(items.length, "track")}</span>
+              <Dot />
+              <span>{formatLongDuration(durationMs)}</span>
+            </>
+          }
+          actions={
+            <>
+              <Button
+                size="lg"
+                aria-label="Play playlist"
+                disabled={trackIds.length === 0}
+                data-testid="playlist-play"
+                onClick={() => playTracks(trackIds, 0, playlist.name)}
+              >
+                <Play className="fill-current" />
+                Play
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                aria-label="Shuffle playlist"
+                disabled={trackIds.length === 0}
+                data-testid="playlist-shuffle"
+                onClick={() => shuffleTracks(trackIds, playlist.name)}
+              >
+                <Shuffle />
+                Shuffle
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Delete playlist"
+                title="Delete playlist"
+                onClick={() => setConfirmOpen(true)}
+              >
+                <Trash2 />
+              </Button>
+            </>
+          }
+        />
+        {items.length === 0 ? (
+          <EmptyState
+            className="relative"
+            icon={<ListMusic />}
+            title="No tracks yet"
+            description="Use Add to playlist in any track's menu, or drag tracks onto the playlist."
+          />
+        ) : (
+          <ContextMenu>
+            <ContextMenuTrigger
+              className="relative block"
+              onContextMenu={(event) => {
+                const row = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
+                if (row?.dataset.itemId === undefined) event.preventDefault();
+                else setMenuItemId(row.dataset.itemId);
+              }}
+            >
+              <VirtualList
+                items={items}
+                rowHeight={rowHeight}
+                getKey={(item) => item.id}
+                renderItem={(item, index) => (
+                  <PlaylistItemRow
+                    item={item}
+                    index={index}
+                    playlistName={playlist.name}
+                    trackIds={trackIds}
+                    selected={selected.has(item.id)}
+                    selecting={selecting}
+                    dropEdge={dropTarget?.itemId === item.id ? dropTarget.edge : null}
+                    dragging={dragIds?.includes(item.id) === true}
+                    onSelect={selectRow}
+                    onToggle={toggleSelect}
+                    onDragStart={startItemDrag}
+                    onDragEnd={endDrag}
+                    onDragOverRow={overRow}
+                    onDragLeaveRow={leaveRow}
+                    onDropRow={dropRow}
+                  />
+                )}
+              />
+            </ContextMenuTrigger>
+            <ContextMenuContent>
+              {menuItem !== undefined && (
+                <TrackMenuItems
+                  trackIds={[menuItem.trackId]}
+                  onPlay={() => playTracks(trackIds, menuIndex, playlist.name)}
+                >
+                  <ContextMenuSeparator />
+                  <ContextMenuItem onClick={() => toggleSelect(menuItem.id)}>
+                    <CircleCheck className="size-(--icon)" />
+                    {selected.has(menuItem.id) ? "Deselect" : "Select"}
+                  </ContextMenuItem>
+                  <ContextMenuItem onClick={() => moveItems([menuItem.id], -1)}>
+                    <ArrowUp className="size-(--icon)" />
+                    Move up
+                  </ContextMenuItem>
+                  <ContextMenuItem onClick={() => moveItems([menuItem.id], 1)}>
+                    <ArrowDown className="size-(--icon)" />
+                    Move down
+                  </ContextMenuItem>
+                  <ContextMenuItem
+                    className="text-danger"
+                    onClick={() => void removePlaylistItems(playlistId, [menuItem.id])}
+                  >
+                    <X className="size-(--icon)" />
+                    Remove from playlist
+                  </ContextMenuItem>
+                </TrackMenuItems>
+              )}
+            </ContextMenuContent>
+          </ContextMenu>
+        )}
+      </div>
+      {selecting && (
+        <SelectionBar count={selectedOrdered.length} onClear={() => setSelected(new Set())}>
           <Button
             variant="ghost"
             size="icon"
-            aria-label="Delete playlist"
-            title="Delete playlist"
-            className="text-muted-foreground hover:text-red-500"
-            onClick={() => setConfirmOpen(true)}
+            aria-label="Move up"
+            title="Move up"
+            onClick={() => moveItems(selectedOrdered, -1)}
           >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            aria-label="Play playlist"
-            disabled={trackIds.length === 0}
-            data-testid="playlist-play"
-            onClick={() => playTracks(trackIds, 0, playlist.name)}
-          >
-            <Play className="size-4" />
-            Play
+            <ArrowUp />
           </Button>
           <Button
-            variant="outline"
-            aria-label="Shuffle playlist"
-            disabled={trackIds.length === 0}
-            data-testid="playlist-shuffle"
-            onClick={() => shuffleTracks(trackIds, playlist.name)}
+            variant="ghost"
+            size="icon"
+            aria-label="Move down"
+            title="Move down"
+            onClick={() => moveItems(selectedOrdered, 1)}
           >
-            <Shuffle className="size-4" />
-            Shuffle
-          </Button>
-          <span className="ml-auto text-sm text-muted-foreground tabular">
-            {formatCount(items.length, "track")} · {formatLongDuration(totalMs)}
-          </span>
-        </div>
-      </header>
-      {selectedOrdered.length > 0 && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border bg-muted/40 px-3 py-1.5 text-sm">
-          <span className="mr-1 tabular">{selectedOrdered.length} selected</span>
-          <Button variant="ghost" size="sm" onClick={() => moveSelection(-1)}>
-            <ArrowUp className="size-4" />
-            Move up
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => moveSelection(1)}>
-            <ArrowDown className="size-4" />
-            Move down
+            <ArrowDown />
           </Button>
           <Button
             variant="ghost"
             size="sm"
-            className="text-red-600 hover:text-red-600 dark:text-red-400"
+            className="text-danger"
             onClick={() => {
-              const ids = selectedOrdered;
               setSelected(new Set());
-              void removePlaylistItems(playlistId, ids);
+              void removePlaylistItems(playlistId, selectedOrdered);
             }}
           >
-            <Trash2 className="size-4" />
+            <Trash2 />
             Remove
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setSelected(new Set())}
-          >
-            Clear
-          </Button>
-        </div>
+        </SelectionBar>
       )}
-      <ContextMenu>
-        <ContextMenuTrigger
-          className="flex min-h-0 flex-1 flex-col"
-          onContextMenu={(event) => {
-            const element = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
-            if (element?.dataset.itemId === undefined) {
-              event.preventDefault();
-              return;
-            }
-            setMenuItemId(element.dataset.itemId);
-          }}
-        >
-          <div className="flex min-h-0 flex-1 flex-col">
-        {items.length === 0 ? (
-          <div className="p-6">
-            <EmptyState
-              icon={<ListMusic className="size-5" />}
-              title="No tracks yet"
-              description="Drop tracks onto this playlist in the sidebar or the page, or use Add to playlist."
-            />
-          </div>
-        ) : (
-          <VirtualList
-            items={items}
-            rowHeight={ROW_HEIGHT}
-            getKey={(item) => item.id}
-            testId="playlist-items"
-            renderItem={(item, index) => (
-              <PlaylistItemRow
-                item={item}
-                index={index}
-                playlistId={playlistId}
-                playlistName={playlist.name}
-                trackIds={trackIds}
-                selected={selected.has(item.id)}
-                dropEdge={dropTarget?.itemId === item.id ? dropTarget.edge : null}
-                dragging={dragIds?.includes(item.id) === true}
-                onSelect={selectRow}
-                onToggle={toggleSelect}
-                onDragStart={startItemDrag}
-                onDragEnd={endDrag}
-                onDragOverRow={overRow}
-                onDragLeaveRow={leaveRow}
-                onDropRow={dropRow}
-              />
-            )}
-          />
-        )}
-          </div>
-        </ContextMenuTrigger>
-        <ContextMenuContent>
-          {menuItem !== undefined && (
-            <>
-              <ContextMenuItem
-                onClick={() => {
-                  if (menuIndex >= 0) playTracks(trackIds, menuIndex, playlist.name);
-                }}
-              >
-                <Play className="size-4" />
-                Play
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => moveItems([menuItem.id], -1)}>
-                <ArrowUp className="size-4" />
-                Move up
-              </ContextMenuItem>
-              <ContextMenuItem onClick={() => moveItems([menuItem.id], 1)}>
-                <ArrowDown className="size-4" />
-                Move down
-              </ContextMenuItem>
-              <AddToPlaylistMenuItems trackIds={[menuItem.trackId]} />
-              <ContextMenuItem
-                className="text-red-600 dark:text-red-400"
-                onClick={() => void removePlaylistItems(playlistId, [menuItem.id])}
-              >
-                <X className="size-4" />
-                Remove from playlist
-              </ContextMenuItem>
-            </>
-          )}
-        </ContextMenuContent>
-      </ContextMenu>
       <Dialog
         open={confirmOpen}
         onOpenChange={(next) => {
@@ -619,6 +553,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </Page>
   );
 }

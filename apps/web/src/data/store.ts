@@ -82,8 +82,10 @@ export interface ArtistCounts {
 export interface PlaylistSummary {
   count: number;
   durationMs: number;
-  artworkId: string | null;
+  artworkIds: string[];
 }
+
+const SUMMARY_COVERS = 4;
 
 export function likeKey(kind: LikeKind, itemId: string): string {
   return `${kind}:${itemId}`;
@@ -772,19 +774,19 @@ export class LibraryStore {
     const cached = this.playlistSummaryCache.get(id);
     if (cached !== undefined) return cached;
     let durationMs = 0;
-    let artworkId: string | null = null;
-    let foundCover = false;
+    const artworkIds = new Set<string>();
     const items = this.getPlaylistItems(id);
     for (const item of items) {
       const track = this.tracks.get(item.trackId);
       if (track === undefined) continue;
       durationMs += track.durationMs;
-      if (!foundCover) {
-        foundCover = true;
-        artworkId = track.artworkId ?? null;
-      }
+      if (artworkIds.size < SUMMARY_COVERS && track.artworkId) artworkIds.add(track.artworkId);
     }
-    const summary: PlaylistSummary = { count: items.length, durationMs, artworkId };
+    const summary: PlaylistSummary = {
+      count: items.length,
+      durationMs,
+      artworkIds: [...artworkIds],
+    };
     this.playlistSummaryCache.set(id, summary);
     return summary;
   }

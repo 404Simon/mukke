@@ -246,7 +246,7 @@ test("tracks table sorts, multi-selects and uses the context menu", async ({ pag
     });
     expect(unliked.status()).toBe(204);
   }
-  await page.getByTestId("selection-bar").getByRole("button", { name: "Clear" }).click();
+  await page.getByTestId("selection-bar").getByRole("button", { name: "Clear selection" }).click();
   await expect(page.getByTestId("selection-bar")).toHaveCount(0);
 
   const playlistResponse = await page.request.post("/api/v1/playlists", {
@@ -330,9 +330,9 @@ test("artists page sorts and opens an artist", async ({ page }) => {
   await page.getByLabel("Sort artists").click();
   await page.getByRole("option", { name: "Track count" }).click();
   const rows = page.getByTestId("artist-row");
-  const row = page.locator(`[data-testid="artist-row"][data-artist-id="${artist.id}"]`);
+  const row = page.locator(`[data-testid="artist-row"][data-id="${artist.id}"]`);
   await expect(row).toHaveCount(1);
-  await row.click();
+  await row.getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/artists/${artist.id}$`));
   await expect(page.getByTestId("artist-title")).toHaveText(artist.name);
   await expect(page.getByTestId("artist-play")).toBeVisible();
@@ -444,7 +444,7 @@ async function phoneContext(browser: Browser) {
   });
 }
 
-test("phone: tapping a track row plays it, actions and checkbox are visible", async ({
+test("phone: tapping a track row plays it, the row menu starts a selection", async ({
   browser,
 }) => {
   const context = await phoneContext(browser);
@@ -471,9 +471,7 @@ test("phone: tapping a track row plays it, actions and checkbox are visible", as
     await expect(actions).toBeVisible();
     await actions.tap();
     await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toHaveCount(0);
-    await rows.first().getByTestId("track-select").tap();
+    await page.getByRole("menuitem", { name: "Select", exact: true }).tap();
     await expect(page.getByTestId("selection-bar")).toContainText("1 selected");
     expect(errors).toEqual([]);
   } finally {
@@ -494,10 +492,10 @@ test("phone: back from an album returns to the grid and unfolding keeps the firs
     const grid = page.getByTestId("album-grid");
     const firstCard = page.getByTestId("album-card").first();
     await expect(firstCard).toBeVisible();
-    const firstId = await firstCard.getAttribute("data-album-id");
+    const firstId = await firstCard.getAttribute("data-id");
     expect(firstId).toBeTruthy();
     const firstAfter = page.locator(
-      `[data-testid="album-card"][data-album-id="${firstId}"]`,
+      `[data-testid="album-card"][data-id="${firstId}"]`,
     );
     await firstCard.locator("a").first().tap();
     await expect(page).toHaveURL(new RegExp(`/albums/${firstId}$`));

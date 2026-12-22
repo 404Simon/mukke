@@ -16,7 +16,7 @@ interface ExtensionModule {
   keybindings?: Extension["keybindings"];
   playerBar?: Extension["playerBar"];
   rightPanel?: Extension["rightPanel"];
-  topbarRight?: Extension["topbarRight"];
+  hosts?: Extension["hosts"];
   sidebar?: Extension["sidebar"];
 }
 

@@ -28,8 +28,11 @@ export interface NavItem {
   id: string;
   label: string;
   to: string;
-  icon?: ComponentType<{ className?: string }>;
-  order?: number;
+  icon: ComponentType<{ className?: string }>;
+  order: number;
+  group: "main" | "library";
+  account?: boolean;
+  phoneOnly?: boolean;
 }
 
 export interface RightPanelTab {
@@ -44,7 +47,7 @@ export interface Extension {
   keybindings?: KeyBinding[];
   playerBar?: ComponentType | ComponentType[];
   rightPanel?: RightPanelTab | RightPanelTab[];
-  topbarRight?: ComponentType | ComponentType[];
+  hosts?: ComponentType | ComponentType[];
   sidebar?: ComponentType | ComponentType[];
 }
 
@@ -54,7 +57,7 @@ interface RegistryState {
   keybindings: KeyBinding[];
   playerBar: ComponentType[];
   rightPanels: RightPanelTab[];
-  topbarRight: ComponentType[];
+  hosts: ComponentType[];
   sidebar: ComponentType[];
   registerExtension: (extension: Extension) => void;
   registerCommand: (command: Command) => () => void;
@@ -72,7 +75,7 @@ export const useRegistry = create<RegistryState>((set) => ({
   keybindings: [],
   playerBar: [],
   rightPanels: [],
-  topbarRight: [],
+  hosts: [],
   sidebar: [],
   registerExtension: (extension) => {
     set((state) => ({
@@ -81,7 +84,7 @@ export const useRegistry = create<RegistryState>((set) => ({
       keybindings: [...state.keybindings, ...asArray(extension.keybindings)],
       playerBar: [...state.playerBar, ...asArray(extension.playerBar)],
       rightPanels: [...state.rightPanels, ...asArray(extension.rightPanel)],
-      topbarRight: [...state.topbarRight, ...asArray(extension.topbarRight)],
+      hosts: [...state.hosts, ...asArray(extension.hosts)],
       sidebar: [...state.sidebar, ...asArray(extension.sidebar)],
     }));
   },

@@ -1,5 +1,5 @@
 import { Link, useRouter } from "@tanstack/react-router";
-import { Disc3, Heart, ListEnd, Play, Shuffle, Ellipsis } from "lucide-react";
+import { Disc3, Ellipsis, Heart, ListEnd, Play, Shuffle } from "lucide-react";
 import { useMemo, useRef } from "react";
 import { useSession } from "../../data/session";
 import { useAlbum, useAlbumTracks, useArtist, useIsLiked } from "../../data/store";
@@ -12,11 +12,14 @@ import {
   ContextMenuTrigger,
 } from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
+import { Page } from "../../ui/page";
+import { useArtworkTone } from "../../ui/tone";
 import { AddToPlaylistMenuItems } from "../playlists";
 import { Cover } from "../playlists/Cover";
 import { formatCount, formatLongDuration } from "../playlists/format";
 import { LikeButton } from "../playlists/LikeButton";
 import { playTrackIds, queueIds, shuffleTrackIds, toggleLikeIds } from "./actions";
+import { CollectionHeader, Dot, HEADER_COVER_SIZES } from "./CollectionHeader";
 import { showContextMenuAt } from "./context-menu";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
@@ -34,8 +37,8 @@ export function AlbumPage({ albumId }: { albumId: string }) {
   const role = useSession((state) => state.user?.role);
   const guest = role === "guest";
   const liked = useIsLiked("album", albumId);
-  const moreRef = useRef<HTMLButtonElement | null>(null);
-  const title = album?.title ?? "Unknown album";
+  const moreRef = useRef<HTMLSpanElement | null>(null);
+  const tone = useArtworkTone(album?.artworkId, album?.title);
 
   useRegisterCommands(
     () => {
@@ -95,144 +98,123 @@ export function AlbumPage({ albumId }: { albumId: string }) {
 
   if (album === undefined) {
     return (
-      <div className="p-6">
+      <Page id="album-page">
         <EmptyState
-          icon={<Disc3 className="size-5" />}
+          className="min-h-dvh"
+          icon={<Disc3 />}
           title="Album not found"
           description="It may have been removed from the library."
-          action={
-            <Button variant="outline" onClick={() => router.history.push("/albums")}>
-              Back to albums
-            </Button>
-          }
+          action={<Button onClick={() => router.history.push("/albums")}>Back to albums</Button>}
         />
-      </div>
+      </Page>
     );
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <Page id="album-page" title={album.title} tone={tone} fade>
       <ContextMenu>
-        <ContextMenuTrigger
-          data-testid="album-header"
-          className="flex shrink-0 items-center gap-4 border-b border-border p-4 sm:gap-6 sm:p-6"
-        >
-          <Cover
-            artworkId={album.artworkId}
-            alt={album.title}
-            eager
-            className="size-24 shrink-0 rounded-[var(--radius-lg)] shadow-md sm:size-52"
-            sizes="(min-width: 640px) 208px, 96px"
-          />
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                Album
-              </p>
-              <h1
-                data-testid="album-title"
-                className="mt-1 truncate text-2xl font-semibold tracking-tight sm:text-3xl"
-              >
-                {album.title}
-              </h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+        <ContextMenuTrigger data-testid="album-header" className="block">
+          <CollectionHeader
+            title={album.title}
+            titleTestId="album-title"
+            cover={<Cover artworkId={album.artworkId} alt={album.title} eager sizes={HEADER_COVER_SIZES} />}
+            meta={
+              <>
                 <Link
                   to="/artists/$id"
                   params={{ id: album.artistId }}
-                  className="font-medium text-foreground hover:underline"
+                  className="font-semibold text-foreground hover:underline"
                 >
                   {artist?.name ?? "Unknown artist"}
                 </Link>
                 {album.year !== undefined && album.year !== null && (
                   <>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular">{album.year}</span>
+                    <Dot />
+                    <span>{album.year}</span>
                   </>
                 )}
-                <span aria-hidden="true">·</span>
-                <span className="tabular">{formatCount(tracks.length, "track")}</span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular">{formatLongDuration(totalMs)}</span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                data-testid="album-play"
-                disabled={trackIds.length === 0}
-                onClick={() => playTrackIds(trackIds, 0, album.title)}
-              >
-                <Play className="size-4" />
-                Play
-              </Button>
-              <Button
-                variant="outline"
-                data-testid="album-shuffle"
-                disabled={trackIds.length === 0}
-                onClick={() => shuffleTrackIds(trackIds, album.title)}
-              >
-                <Shuffle className="size-4" />
-                Shuffle
-              </Button>
-              <Button
-                variant="outline"
-                disabled={trackIds.length === 0}
-                onClick={() => queueIds(trackIds)}
-              >
-                <ListEnd className="size-4" />
-                Add to queue
-              </Button>
-              {!guest && <LikeButton kind="album" itemId={albumId} label={album.title} />}
-              <span ref={moreRef} className="inline-flex">
+                <Dot />
+                <span>{formatCount(tracks.length, "track")}</span>
+                <Dot />
+                <span>{formatLongDuration(totalMs)}</span>
+              </>
+            }
+            actions={
+              <>
                 <Button
-                  variant="ghost"
-                  size="icon"
-                  data-testid="album-actions"
-                  aria-label="Album actions"
-                  title="Album actions"
-                  className="text-muted-foreground"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    showContextMenuAt(event.currentTarget);
-                  }}
+                  size="lg"
+                  data-testid="album-play"
+                  disabled={trackIds.length === 0}
+                  onClick={() => playTrackIds(trackIds, 0, album.title)}
                 >
-                  <Ellipsis className="size-4" />
+                  <Play className="fill-current" />
+                  Play
                 </Button>
-              </span>
-            </div>
-          </div>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  data-testid="album-shuffle"
+                  disabled={trackIds.length === 0}
+                  onClick={() => shuffleTrackIds(trackIds, album.title)}
+                >
+                  <Shuffle />
+                  Shuffle
+                </Button>
+                {!guest && (
+                  <LikeButton kind="album" itemId={albumId} label={album.title} className="text-foreground" />
+                )}
+                <span ref={moreRef} className="inline-flex">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    data-testid="album-actions"
+                    aria-label="Album actions"
+                    title="Album actions"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      showContextMenuAt(event.currentTarget);
+                    }}
+                  >
+                    <Ellipsis />
+                  </Button>
+                </span>
+              </>
+            }
+          />
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem onClick={() => playTrackIds(trackIds, 0, album.title)}>
-            <Play className="size-4" />
+            <Play className="size-(--icon)" />
             Play
           </ContextMenuItem>
           <ContextMenuItem onClick={() => shuffleTrackIds(trackIds, album.title)}>
-            <Shuffle className="size-4" />
+            <Shuffle className="size-(--icon)" />
             Shuffle
           </ContextMenuItem>
           <ContextMenuItem onClick={() => queueIds(trackIds)}>
-            <ListEnd className="size-4" />
+            <ListEnd className="size-(--icon)" />
             Add to queue
           </ContextMenuItem>
-          {!guest && <AddToPlaylistMenuItems trackIds={trackIds} />}
           {!guest && (
             <>
               <ContextMenuSeparator />
+              <AddToPlaylistMenuItems trackIds={trackIds} />
               <ContextMenuItem onClick={() => toggleLikeIds("album", [albumId])}>
-                <Heart className="size-4" />
+                <Heart className="size-(--icon)" />
                 {liked ? "Unlike" : "Like"}
               </ContextMenuItem>
             </>
           )}
         </ContextMenuContent>
       </ContextMenu>
-      <TrackList
-        trackIds={trackIds}
-        contextLabel={title}
-        discHeaders
-        className="min-h-0 flex-1"
-        testId="album-tracks"
-      />
-    </div>
+      <div className="relative">
+        <TrackList
+          trackIds={trackIds}
+          contextLabel={album.title}
+          variant="album"
+          testId="album-tracks"
+        />
+      </div>
+    </Page>
   );
 }

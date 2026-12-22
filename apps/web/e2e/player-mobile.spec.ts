@@ -58,7 +58,7 @@ async function loginPhone(page: Page): Promise<void> {
   );
   await page.getByRole("button", { name: "Sign in" }).click();
   await sync;
-  await expect(page.getByTestId("search-trigger")).toBeVisible();
+  await expect(page.locator('[data-slot="bottom-tab-bar"]')).toBeVisible();
 }
 
 function origin(): string {
@@ -224,7 +224,7 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
     const toggleBox = await toggle.boundingBox();
     expect(toggleBox).not.toBeNull();
     if (toggleBox === null) return;
-    expect(toggleBox.y + toggleBox.height).toBeGreaterThan(850);
+    expect(toggleBox.y + toggleBox.height).toBeGreaterThan(700);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-label", "Play");
@@ -419,7 +419,7 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
     await login(page);
     await startNight(page);
     await setRepeatOne(page);
-    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByTestId("deck-queue").click();
     const panel = page.locator('[data-slot="right-panel"]');
     await expect(panel).toBeVisible();
     await panel.getByRole("button", { name: "Queue", exact: true }).click();

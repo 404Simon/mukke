@@ -177,6 +177,7 @@ test("create, rename, add, reorder, remove and delete a playlist", async ({ page
   const movedOrder = [expectedOrder[2], expectedOrder[0], expectedOrder[1]];
   await expect.poll(() => rowTitles(page)).toEqual(movedOrder);
 
+  await rows.nth(0).hover();
   await rows.nth(0).getByTestId("playlist-select").click();
   await rows.nth(1).getByTestId("playlist-select").click();
   await expect(page.getByText("2 selected")).toBeVisible();
@@ -264,9 +265,9 @@ test("like and unlike tracks, albums and artists", async ({ page }) => {
   await page.reload();
   await expect(page.locator("main [data-slot='spinner']")).toHaveCount(0);
   await page.getByRole("tab", { name: "Albums" }).click();
-  await expect(page.getByTestId("liked-album")).toContainText(album!.title);
+  await expect(page.getByTestId("liked-albums")).toContainText(album!.title);
   await page.getByRole("tab", { name: "Artists" }).click();
-  await expect(page.getByTestId("liked-artist")).toContainText(artist!.title);
+  await expect(page.getByTestId("liked-artists")).toContainText(artist!.title);
 
   await page.request.delete(`/api/v1/playlists/${playlistId}`, {
     headers: { "X-Mukke": "1" },
@@ -574,7 +575,7 @@ test("phone: tapping liked, playlist and history rows plays them", async ({ brow
     });
     expect(like.ok()).toBe(true);
     await page.goto("/liked");
-    const likedRow = page.locator(`[data-testid="liked-track"][data-item-id="${first.id}"]`);
+    const likedRow = page.locator(`[data-testid="liked-track"][data-track-id="${first.id}"]`);
     await expect(likedRow).toBeVisible();
     await expect(
       likedRow.getByRole("button", { name: `Actions for ${first.title}` }),
@@ -607,7 +608,8 @@ test("phone: tapping liked, playlist and history rows plays them", async ({ brow
     );
     await playlistRow.tap();
     await playlistMedia;
-    await playlistRow.getByTestId("playlist-select").tap();
+    await playlistRow.getByRole("button", { name: `Actions for ${first.title}` }).tap();
+    await page.getByRole("menuitem", { name: "Select", exact: true }).tap();
     await expect(page.getByText("1 selected")).toBeVisible();
 
     const seeded = await page.request.post("/api/v1/plays", {

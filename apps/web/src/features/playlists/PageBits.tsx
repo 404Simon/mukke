@@ -1,16 +1,22 @@
 import { ListMusic } from "lucide-react";
 import { useSession } from "../../data/session";
 import { EmptyState } from "../../ui/empty-state";
+import { Page } from "../../ui/page";
 
-export function GuestEmpty() {
+export function GuestEmpty({
+  description = "Sign in with an account to use playlists, likes and history.",
+}: {
+  description?: string;
+}) {
   return (
-    <div className="p-6">
+    <Page id="guest-page">
       <EmptyState
-        icon={<ListMusic className="size-5" />}
+        className="pt-32"
+        icon={<ListMusic />}
         title="Not available for guests"
-        description="Sign in with an account to use playlists, likes and history."
+        description={description}
       />
-    </div>
+    </Page>
   );
 }
 

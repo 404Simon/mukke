@@ -144,12 +144,12 @@ test("phone: toasts sit at the top centre", async ({ browser }) => {
   }
 });
 
-test("desktop: dialog is centred, buttons are 32px, toasts sit above the player bar", async ({ browser }) => {
+test("desktop: dialog is centred, buttons are 36px, toasts sit above the player bar", async ({ browser }) => {
   const { page, close } = await openDevUi(browser, false);
   try {
     const box = await page.getByRole("button", { name: "Open dialog" }).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(31);
-    expect(box?.height).toBeLessThanOrEqual(33);
+    expect(box?.height).toBeGreaterThanOrEqual(35);
+    expect(box?.height).toBeLessThanOrEqual(37);
 
     const dialog = await openDialog(page);
     const dialogBox = await dialog.boundingBox();
@@ -163,7 +163,7 @@ test("desktop: dialog is centred, buttons are 32px, toasts sit above the player 
     await expect(page.locator('[data-slot="toast"]')).toBeVisible();
     const toastBox = await page.locator('[data-slot="toast-viewport"]').boundingBox();
     expect(toastBox).not.toBeNull();
-    expect(Math.abs((toastBox?.y ?? 0) + (toastBox?.height ?? 0) - 712)).toBeLessThanOrEqual(4);
+    expect(Math.abs((toastBox?.y ?? 0) + (toastBox?.height ?? 0) - 696)).toBeLessThanOrEqual(4);
   } finally {
     await close();
   }

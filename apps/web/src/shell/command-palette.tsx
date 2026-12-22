@@ -1,13 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRouter } from "@tanstack/react-router";
 import {
-  Album as AlbumIcon,
   Command as CommandIcon,
-  ListMusic,
-  Music2,
   Search,
-  User as UserIcon,
-  X,
 } from "lucide-react";
 import {
   useEffect,
@@ -15,17 +10,19 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { search } from "../data/search";
 import { foldText } from "../data/text";
 import { store } from "../data/store";
+import { Cover } from "../features/playlists/Cover";
 import { Command, CommandInput } from "../ui/command";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";
 import { Kbd } from "../ui/kbd";
 import { cn } from "../ui/utils";
-import { cssPx, useMediaQuery } from "./media";
+import { useMediaQuery, useRowHeight } from "./media";
 import { isTypingTarget, useRegistry } from "./registry";
 import { useShellUi } from "./ui-state";
 
@@ -41,13 +38,33 @@ type PaletteRow =
       run: () => void;
     };
 
-const HEADER_HEIGHT = 28;
-const ITEM_HEIGHT = cssPx("--row-h", 48) - 16;
+const HEADER_HEIGHT = 36;
+const LIBRARY_HITS = 12;
 
 function includesTokens(haystack: string, tokens: string[]): boolean {
   if (tokens.length === 0) return true;
   const folded = foldText(haystack);
   return tokens.every((token) => folded.includes(token));
+}
+
+function PaletteIcon({ icon: Icon }: { icon: ComponentType<{ className?: string }> }) {
+  return (
+    <span className="grid size-10 place-items-center rounded-sm bg-foreground/8">
+      <Icon className="size-(--icon)" />
+    </span>
+  );
+}
+
+function PaletteCover({
+  artworkId,
+  title,
+  round = false,
+}: {
+  artworkId?: string | null;
+  title: string;
+  round?: boolean;
+}) {
+  return <Cover artworkId={artworkId} alt={title} className={cn("size-10", round && "rounded-full")} />;
 }
 
 export default function CommandPalette() {
@@ -62,6 +79,7 @@ export default function CommandPalette() {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const parentRef = useRef<HTMLDivElement | null>(null);
+  const rowHeight = useRowHeight();
   const showHints = useMediaQuery("(hover: hover) and (pointer: fine)");
 
   const rows = useMemo(() => {
@@ -73,7 +91,7 @@ export default function CommandPalette() {
       router.history.push(path);
     };
 
-    const hits = query.trim().length === 0 ? [] : search(query, 20);
+    const hits = query.trim().length === 0 ? [] : search(query, LIBRARY_HITS);
     if (hits.length > 0) {
       result.push({ type: "header", key: "header-library", label: "Library" });
       for (const hit of hits) {
@@ -89,7 +107,7 @@ export default function CommandPalette() {
             key: `track:${track.id}`,
             title: track.title,
             subtitle: [artists.join(", "), album?.title].filter(Boolean).join(" · "),
-            icon: <Music2 className="size-(--icon)" />,
+            icon: <PaletteCover artworkId={track.artworkId} title={track.title} />,
             run: () => navigate(`/albums/${track.albumId}`),
           });
         } else if (hit.kind === "album") {
@@ -100,8 +118,8 @@ export default function CommandPalette() {
             type: "item",
             key: `album:${album.id}`,
             title: album.title,
-            subtitle: artist?.name,
-            icon: <AlbumIcon className="size-(--icon)" />,
+            subtitle: `Album by ${artist?.name ?? "Unknown artist"}`,
+            icon: <PaletteCover artworkId={album.artworkId} title={album.title} />,
             run: () => navigate(`/albums/${album.id}`),
           });
         } else {
@@ -112,11 +130,18 @@ export default function CommandPalette() {
             key: `artist:${artist.id}`,
             title: artist.name,
             subtitle: "Artist",
-            icon: <UserIcon className="size-(--icon)" />,
+            icon: <PaletteCover title={artist.name} round />,
             run: () => navigate(`/artists/${artist.id}`),
           });
         }
       }
+      result.push({
+        type: "item",
+        key: "library:all",
+        title: "Show all results",
+        icon: <PaletteIcon icon={Search} />,
+        run: () => navigate(`/search?q=${encodeURIComponent(query.trim())}`),
+      });
     }
 
     const playlists = store
@@ -131,7 +156,9 @@ export default function CommandPalette() {
           key: `playlist:${playlist.id}`,
           title: playlist.name,
           subtitle: playlist.description.length > 0 ? playlist.description : "Playlist",
-          icon: <ListMusic className="size-(--icon)" />,
+          icon: (
+            <PaletteCover artworkId={store.playlistSummary(playlist.id).artworkIds[0]} title={playlist.name} />
+          ),
           run: () => navigate(`/playlists/${playlist.id}`),
         });
       }
@@ -153,7 +180,7 @@ export default function CommandPalette() {
           key: `command:${command.id}`,
           title: command.title,
           subtitle: command.section,
-          icon: Icon === undefined ? <CommandIcon className="size-(--icon)" /> : <Icon className="size-(--icon)" />,
+          icon: <PaletteIcon icon={Icon ?? CommandIcon} />,
           shortcut: command.shortcut,
           run: () => {
             closePalette();
@@ -175,7 +202,7 @@ export default function CommandPalette() {
         type: "item",
         key: `query:${command.id}`,
         title: `${command.title} “${trimmed}”`,
-        icon: <Icon className="size-(--icon)" />,
+        icon: <PaletteIcon icon={Icon} />,
         run: () => {
           closePalette();
           void command.run(trimmed);
@@ -193,7 +220,7 @@ export default function CommandPalette() {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (index) => (rows[index]?.type === "header" ? HEADER_HEIGHT : ITEM_HEIGHT),
+    estimateSize: (index) => (rows[index]?.type === "header" ? HEADER_HEIGHT : rowHeight),
     overscan: 12,
     useFlushSync: false,
   });
@@ -241,37 +268,26 @@ export default function CommandPalette() {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) closePalette(); }}>
       <DialogContent
-        className="max-w-xl overflow-hidden p-0"
+        className="overflow-hidden p-0 pb-0 max-sm:h-[90dvh] sm:max-w-2xl sm:self-start sm:pb-0 sm:mt-[10dvh]"
         aria-label="Command palette"
         onKeyDown={handleKeyDown}
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <Command className="rounded-none border-0 shadow-none">
-          <div className="relative">
-            <CommandInput
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search library, playlists and commands"
-              aria-label="Search library, playlists and commands"
-              aria-controls="command-palette-list"
-              autoFocus
-              className="pr-12"
-            />
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={closePalette}
-              className="absolute right-1 top-1/2 inline-flex size-(--control-h) min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
-            >
-              <X className="size-(--icon)" />
-            </button>
-          </div>
+        <Command>
+          <CommandInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search music, playlists and commands"
+            aria-label="Search library, playlists and commands"
+            aria-controls="command-palette-list"
+            autoFocus
+          />
           <div
             id="command-palette-list"
             ref={parentRef}
             data-slot="command-list"
             role="listbox"
-            className="relative h-[min(340px,55dvh)] overflow-y-auto p-1"
+            className="relative h-[min(30rem,60dvh)] overflow-y-auto overscroll-contain p-2 max-sm:h-[calc(90dvh-5.5rem)]"
           >
             {rows.length === 0 ? (
               <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -287,7 +303,7 @@ export default function CommandPalette() {
                     return (
                       <div
                         key={row.key}
-                        className="absolute left-0 top-0 flex w-full items-end px-2 pb-1 text-xs font-medium text-muted-foreground"
+                        className="absolute left-0 top-0 flex w-full items-end px-2.5 pb-1.5 text-sm font-semibold text-muted-foreground"
                         style={{
                           height: virtualRow.size,
                           transform: `translateY(${virtualRow.start}px)`,
@@ -305,9 +321,7 @@ export default function CommandPalette() {
                       role="option"
                       aria-selected={selected}
                       data-selected={selected ? "" : undefined}
-                      className={cn(
-                        "absolute left-0 top-0 flex min-h-(--control-h) w-full cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] px-2 text-left text-sm outline-none hover:bg-accent data-[selected]:bg-accent data-[selected]:text-accent-foreground after:absolute after:left-1/2 after:top-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']",
-                      )}
+                      className="absolute top-0 left-0 flex w-full cursor-pointer items-center gap-3 rounded-md px-2.5 text-left outline-none data-[selected]:bg-foreground/10"
                       style={{
                         height: virtualRow.size,
                         transform: `translateY(${virtualRow.start}px)`,
@@ -317,13 +331,15 @@ export default function CommandPalette() {
                       }}
                       onClick={row.run}
                     >
-                      <span className="shrink-0 text-muted-foreground">{row.icon}</span>
-                      <span className="min-w-0 flex-1 truncate">{row.title}</span>
-                      {row.subtitle !== undefined && row.subtitle.length > 0 && (
-                        <span className="hidden min-w-0 max-w-1/2 shrink truncate text-xs text-muted-foreground sm:block">
-                          {row.subtitle}
-                        </span>
-                      )}
+                      {row.icon}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{row.title}</span>
+                        {row.subtitle !== undefined && row.subtitle.length > 0 && (
+                          <span className="block truncate text-sm text-muted-foreground">
+                            {row.subtitle}
+                          </span>
+                        )}
+                      </span>
                       {row.shortcut !== undefined && <Kbd>{row.shortcut}</Kbd>}
                     </button>
                   );
@@ -332,7 +348,7 @@ export default function CommandPalette() {
             )}
           </div>
           {showHints && (
-          <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between border-t border-foreground/10 px-4 py-2.5 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd>

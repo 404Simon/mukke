@@ -16,9 +16,9 @@ function errorMessage(cause: unknown): string {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-border bg-card p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-lg font-semibold tabular">{value}</p>
+    <div className="rounded-lg bg-foreground/6 p-4">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="poster mt-1 pt-1 text-3xl tabular">{value}</p>
     </div>
   );
 }
@@ -66,7 +66,7 @@ export function LibraryPage() {
     return (
       <div className="p-4 sm:p-6">
         <EmptyState
-          icon={<AlertTriangle className="size-5" />}
+          icon={<AlertTriangle />}
           title="Couldn't load scan status"
           description={error}
           action={
@@ -88,17 +88,16 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-6">
+    <div className="flex flex-col gap-5 px-4 @2xl:px-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <ScanLine className="size-4" />
+          <h2 className="flex items-center gap-2 poster pt-1 text-3xl">
             Library scan
             <span
               className={
                 status.running
-                  ? "inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
-                  : "inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                  ? "inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 font-sans text-xs font-semibold text-primary-foreground"
+                  : "inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-2.5 py-1 font-sans text-xs font-semibold"
               }
             >
               {status.running && <Spinner className="size-3" />}
@@ -111,14 +110,14 @@ export function LibraryPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="icon" aria-label="Refresh scan status" title="Refresh" onClick={() => void load()}>
-            <RefreshCw className="size-4" />
+            <RefreshCw />
           </Button>
           <Button variant="outline" disabled={busy} onClick={() => void startScan(false)}>
-            <Play className="size-4" />
+            <Play />
             Rescan
           </Button>
           <Button disabled={busy} onClick={() => void startScan(true)}>
-            <RotateCcw className="size-4" />
+            <RotateCcw />
             Full rescan
           </Button>
         </div>
@@ -135,7 +134,7 @@ export function LibraryPage() {
       </div>
 
       <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold">
+        <h3 className="poster pt-1 text-2xl">
           Scan errors
           {status.errors.length > 0 && (
             <span className="ml-2 text-xs font-normal text-muted-foreground tabular">
@@ -145,26 +144,25 @@ export function LibraryPage() {
         </h3>
         {status.errors.length === 0 ? (
           <EmptyState
-            icon={<ScanLine className="size-5" />}
+            icon={<ScanLine />}
             title="No scan errors"
             description="Problems found while scanning files appear here."
           />
         ) : (
-          <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
+          <div>
             <VirtualList
-              className="max-h-[70dvh]"
-              items={status.errors}
+                items={status.errors}
               rowHeight={56}
               getKey={(item, index) => `${item.path}-${index}`}
               renderItem={(item: ScanError) => (
                 <div
                   data-testid="scan-error-row"
-                  className="flex min-h-14 flex-col justify-center border-b border-border/60 py-1.5 last:border-b-0"
+                  className="flex min-h-14 flex-col justify-center  py-1.5 "
                 >
                   <p className="break-all whitespace-normal font-mono text-xs text-foreground">
                     {item.path.length > 0 ? item.path : "(scan)"}
                   </p>
-                  <p className="break-all whitespace-normal text-xs text-red-600 dark:text-red-400">
+                  <p className="break-all whitespace-normal text-xs text-danger">
                     {item.message}
                   </p>
                 </div>

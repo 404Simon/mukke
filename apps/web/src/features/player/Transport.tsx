@@ -8,20 +8,20 @@ import { usePlayerSelector } from "./player-hooks";
 export function Transport({
   size = "md",
   showPrevious = true,
-  showNext = true,
 }: {
   size?: "md" | "lg";
   showPrevious?: boolean;
-  showNext?: boolean;
 }) {
   const playing = usePlayerSelector((state) => state.playing);
   const buffering = usePlayerSelector((state) => state.buffering);
-  const trackId = usePlayerSelector((state) => state.trackId);
-  const queueLength = usePlayerSelector((state) => state.queue.items.length);
-  const disabled = trackId === null || queueLength === 0;
+  const disabled = usePlayerSelector(
+    (state) => state.trackId === null || state.queue.items.length === 0,
+  );
   const large = size === "lg";
+  const skipClass = cn("[&_svg]:fill-current", large && "size-14 [&_svg]:size-7!");
+  const glyph = large ? "size-8" : "size-5";
   return (
-    <div className="flex items-center gap-1">
+    <div className={cn("flex shrink-0 items-center", large ? "gap-3" : "gap-1")}>
       {showPrevious && (
         <Button
           variant="ghost"
@@ -30,44 +30,41 @@ export function Transport({
           aria-label="Previous track"
           title="Previous"
           disabled={disabled}
-          className={cn(large && "size-12")}
+          className={skipClass}
           onClick={() => player.previous()}
         >
-          <SkipBack className={cn(large ? "size-6" : "size-4")} />
+          <SkipBack />
         </Button>
       )}
       <Button
-        variant="ghost"
         size="icon"
         data-testid="player-toggle"
         aria-label={playing ? "Pause" : "Play"}
         title={playing ? "Pause" : "Play"}
         disabled={disabled}
-        className={cn(large && "size-16")}
+        className={cn("[&_svg]:fill-current", large ? "size-18" : "size-11")}
         onClick={() => player.toggle()}
       >
         {buffering ? (
-          <Spinner className={cn(large ? "size-8" : "size-4")} />
+          <Spinner className={glyph} />
         ) : playing ? (
-          <Pause className={cn(large ? "size-8" : "size-4")} />
+          <Pause className={glyph} strokeWidth={0} />
         ) : (
-          <Play className={cn(large ? "size-8" : "size-4")} />
+          <Play className={cn(glyph, "ml-[8%]")} />
         )}
       </Button>
-      {showNext && (
-        <Button
-          variant="ghost"
-          size="icon"
-          data-testid="player-next"
-          aria-label="Next track"
-          title="Next"
-          disabled={disabled}
-          className={cn(large && "size-12")}
-          onClick={() => player.next()}
-        >
-          <SkipForward className={cn(large ? "size-6" : "size-4")} />
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        data-testid="player-next"
+        aria-label="Next track"
+        title="Next"
+        disabled={disabled}
+        className={skipClass}
+        onClick={() => player.next()}
+      >
+        <SkipForward />
+      </Button>
     </div>
   );
 }

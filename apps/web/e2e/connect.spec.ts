@@ -86,7 +86,7 @@ async function waitForPicker(page: Page): Promise<void> {
 async function openQueue(page: Page): Promise<void> {
   const panel = page.locator('[data-slot="right-panel"]');
   if (!(await panel.isVisible())) {
-    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByTestId("deck-queue").click();
   }
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Queue", exact: true }).click();

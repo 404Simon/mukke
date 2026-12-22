@@ -13,6 +13,7 @@ import {
 } from "../../audio";
 import { logout, useSession } from "../../data/session";
 import { getDeviceName, setDeviceName } from "../../data/ws";
+import { useRowHeight } from "../../shell/media";
 import { useTheme, type ThemeMode } from "../../shell/theme";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
@@ -24,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../ui/select";
+import { Page, PageHeader } from "../../ui/page";
 import { Slider } from "../../ui/slider";
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
@@ -45,14 +47,14 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-[var(--radius-lg)] border border-border bg-card p-4 text-card-foreground shadow-xs sm:p-5">
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold">{title}</h2>
+    <section className="grid gap-x-10 gap-y-3 @4xl:grid-cols-[16rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="poster pt-1 text-3xl">{title}</h2>
         {description !== undefined && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>
         )}
       </div>
-      {children}
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }
@@ -69,20 +71,20 @@ function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2 border-b border-border/60 py-3 first:pt-0 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-2  py-3 first:pt-0  last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       <div className="min-w-0">
         {htmlFor !== undefined ? (
-          <label htmlFor={htmlFor} className="text-sm font-medium">
+          <label htmlFor={htmlFor} className="font-medium">
             {label}
           </label>
         ) : (
-          <p className="text-sm font-medium">{label}</p>
+          <p className="font-medium">{label}</p>
         )}
         {description !== undefined && (
-          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
         )}
       </div>
-      <div className="shrink-0 sm:min-w-48">{children}</div>
+      <div className="shrink-0 sm:w-60">{children}</div>
     </div>
   );
 }
@@ -139,7 +141,7 @@ function AccountSection() {
       <form className="flex max-w-md flex-col gap-3" onSubmit={(event) => void submit(event)}>
         <input type="text" autoComplete="username" value={name} readOnly hidden />
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="settings-current-password" className="text-sm font-medium">
+          <label htmlFor="settings-current-password" className="font-medium">
             Current password
           </label>
           <PasswordInput
@@ -150,7 +152,7 @@ function AccountSection() {
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="settings-new-password" className="text-sm font-medium">
+          <label htmlFor="settings-new-password" className="font-medium">
             New password
           </label>
           <PasswordInput
@@ -164,7 +166,7 @@ function AccountSection() {
         {error !== null && (
           <p
             role="alert"
-            className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+            className="rounded-md bg-danger/15 px-3 py-2 text-sm text-danger"
           >
             {error}
           </p>
@@ -174,7 +176,7 @@ function AccountSection() {
             type="submit"
             disabled={busy || currentPassword.length === 0 || newPassword.length === 0}
           >
-            {busy && <Spinner className="text-primary-foreground" />}
+            {busy && <Spinner />}
             Change password
           </Button>
         </div>
@@ -187,6 +189,7 @@ function DevicesSection() {
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const rowHeight = useRowHeight();
 
   const load = useCallback(async () => {
     try {
@@ -253,30 +256,29 @@ function DevicesSection() {
   return (
     <Section title="Devices" description="Every device signed in to your account.">
       <VirtualList
-        className="max-h-[70dvh]"
         items={devices}
-        rowHeight={56}
+        rowHeight={rowHeight}
         getKey={(device) => device.id}
         renderItem={(device) => {
           const Icon = clientIcon(device.client);
           return (
             <div
               data-testid="device-row"
-              className="flex h-14 items-center gap-3 border-b border-border/60 pr-1"
+              className="flex h-(--row-h) items-center gap-3"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-[var(--control-radius)] bg-muted text-muted-foreground">
-                <Icon className="size-4" />
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground/8">
+                <Icon />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 truncate text-sm font-medium">
+                <p className="flex items-center gap-2 truncate font-medium">
                   {device.name}
                   {device.current && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <span className="rounded-full bg-foreground/12 px-2 py-0.5 text-xs font-semibold text-foreground">
                       This device
                     </span>
                   )}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-sm text-muted-foreground">
                   {device.client} · Last seen {formatTimestamp(device.lastSeenAt)}
                 </p>
               </div>
@@ -287,7 +289,7 @@ function DevicesSection() {
                 aria-label={`Log out ${device.name}`}
                 onClick={() => void logOutDevice(device)}
               >
-                {busyId === device.id ? <Spinner /> : <LogOut className="size-4" />}
+                {busyId === device.id ? <Spinner /> : <LogOut />}
                 Log out
               </Button>
             </div>
@@ -409,17 +411,13 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6">
-      <header>
-        <h1 className="text-xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          Personalize mukke on this browser and manage your account.
-        </p>
-      </header>
-
+    <Page id="settings-page" title="Settings">
+      <PageHeader title="Settings" />
+      <div className="flex max-w-5xl flex-col gap-12 px-4 @2xl:px-7">
       <Section title="Appearance" description="Choose how mukke looks on this browser.">
         <SettingRow label="Theme" description="Follow the system or pick a fixed mode.">
           <Select
+            items={{ system: "System", light: "Light", dark: "Dark" }}
             value={theme}
             onValueChange={(value) => {
               if (value === "system" || value === "light" || value === "dark") setTheme(value);
@@ -434,7 +432,7 @@ export function SettingsPage() {
                 return (
                   <SelectItem key={option.mode} value={option.mode}>
                     <span className="flex items-center gap-2">
-                      <Icon className="size-4" />
+                      <Icon />
                       {option.label}
                     </span>
                   </SelectItem>
@@ -473,6 +471,7 @@ export function SettingsPage() {
           <DevicesSection />
         </>
       )}
-    </div>
+      </div>
+    </Page>
   );
 }

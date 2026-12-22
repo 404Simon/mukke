@@ -1,79 +1,81 @@
-import { Infinity as InfinityIcon, Repeat, Repeat1, Shuffle } from "lucide-react";
+import { Infinity as InfinityIcon, Repeat, Repeat1, Shuffle, type LucideIcon } from "lucide-react";
 import { player } from "../../audio";
-import { Button } from "../../ui/button";
+import { Button, type ButtonProps } from "../../ui/button";
+import { Spinner } from "../../ui/spinner";
 import { cn } from "../../ui/utils";
 import { usePlayerSelector } from "./player-hooks";
 
 const NEXT_REPEAT = { off: "all", all: "one", one: "off" } as const;
 
-export function ShuffleButton() {
-  const shuffle = usePlayerSelector((state) => state.shuffle);
+export function ToggleButton({
+  label,
+  pressed,
+  icon: Icon,
+  busy = false,
+  ...props
+}: Omit<ButtonProps, "children"> & {
+  label: string;
+  pressed: boolean;
+  icon: LucideIcon;
+  busy?: boolean;
+}) {
   return (
     <Button
       variant="ghost"
       size="icon"
-      data-testid="player-shuffle"
-      aria-label="Shuffle"
-      title="Shuffle"
-      aria-pressed={shuffle}
-      className={cn("text-muted-foreground", shuffle && "text-primary")}
-      onClick={() => player.setShuffle(!shuffle)}
+      aria-label={label}
+      title={label}
+      aria-pressed={pressed}
+      {...props}
+      className={cn(
+        "text-foreground/75 hover:text-foreground aria-pressed:bg-foreground/15 aria-pressed:text-foreground",
+        props.className,
+      )}
     >
-      <Shuffle className="size-4" />
+      {busy ? <Spinner /> : <Icon />}
     </Button>
+  );
+}
+
+export function ShuffleButton() {
+  const shuffle = usePlayerSelector((state) => state.shuffle);
+  return (
+    <ToggleButton
+      data-testid="player-shuffle"
+      label="Shuffle"
+      pressed={shuffle}
+      icon={Shuffle}
+      onClick={() => player.setShuffle(!shuffle)}
+    />
   );
 }
 
 export function RepeatButton() {
   const repeat = usePlayerSelector((state) => state.repeat);
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <ToggleButton
       data-testid="player-repeat"
-      aria-label={`Repeat: ${repeat}`}
-      title={`Repeat: ${repeat}`}
-      aria-pressed={repeat !== "off"}
-      className={cn("text-muted-foreground", repeat !== "off" && "text-primary")}
+      label={`Repeat: ${repeat}`}
+      pressed={repeat !== "off"}
+      icon={repeat === "one" ? Repeat1 : Repeat}
       onClick={() => player.setRepeat(NEXT_REPEAT[repeat])}
-    >
-      {repeat === "one" ? <Repeat1 className="size-4" /> : <Repeat className="size-4" />}
-    </Button>
+    />
   );
 }
 
 export function EternalButton() {
-  const eternalEnabled = usePlayerSelector((state) => state.eternal.enabled);
-  const eternalStatus = usePlayerSelector((state) => state.eternal.status);
-  const trackId = usePlayerSelector((state) => state.trackId);
-  const eternalBusy = eternalStatus === "loading" || eternalStatus === "analysing";
+  const enabled = usePlayerSelector((state) => state.eternal.enabled);
+  const status = usePlayerSelector((state) => state.eternal.status);
+  const disabled = usePlayerSelector((state) => state.trackId === null);
   return (
-    <Button
-      variant="ghost"
-      size="icon"
+    <ToggleButton
       data-testid="player-eternal"
-      aria-label="Eternal mode"
-      title={eternalEnabled ? `Eternal mode (${eternalStatus})` : "Eternal mode"}
-      aria-pressed={eternalEnabled}
-      disabled={trackId === null}
-      className={cn("text-muted-foreground", eternalEnabled && "text-primary")}
-      onClick={() => player.setEternal(!eternalEnabled)}
-    >
-      {eternalBusy ? (
-        <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-      ) : (
-        <InfinityIcon className="size-4" />
-      )}
-    </Button>
-  );
-}
-
-export function ModeButtons({ showEternal = true }: { showEternal?: boolean }) {
-  return (
-    <div className="flex items-center gap-0.5">
-      <ShuffleButton />
-      <RepeatButton />
-      {showEternal && <EternalButton />}
-    </div>
+      label="Eternal mode"
+      pressed={enabled}
+      icon={InfinityIcon}
+      busy={status === "loading" || status === "analysing"}
+      disabled={disabled}
+      onClick={() => player.setEternal(!enabled)}
+    />
   );
 }

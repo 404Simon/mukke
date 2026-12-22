@@ -1,7 +1,7 @@
 import { Copy, KeyRound, Plus, RefreshCw, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
-import { cssPx, useMediaQuery } from "../../shell/media";
+import { useMediaQuery, useRowHeight } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../../ui/dialog";
 import { EmptyState } from "../../ui/empty-state";
@@ -136,7 +136,7 @@ function CreatePinDialog({
           {error !== null && (
             <p
               role="alert"
-              className="rounded-[var(--control-radius)] bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400"
+              className="rounded-md bg-danger/15 px-3 py-2 text-sm text-danger"
             >
               {error}
             </p>
@@ -146,7 +146,7 @@ function CreatePinDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={busy || label.trim().length === 0}>
-              {busy && <Spinner className="text-primary-foreground" />}
+              {busy && <Spinner />}
               Create PIN
             </Button>
           </div>
@@ -198,7 +198,7 @@ function CreatedPinDialog({
             {created.pin}
           </p>
           <Button variant="outline" onClick={() => void copy()}>
-            <Copy className="size-4" />
+            <Copy />
             Copy PIN
           </Button>
           <QrCode
@@ -206,7 +206,7 @@ function CreatedPinDialog({
             className="size-44 p-1"
             label={`Guest login QR code for ${created.label}`}
           />
-          <p className="max-w-full break-all text-center text-xs text-muted-foreground">{url}</p>
+          <p className="max-w-full break-all text-center text-sm text-muted-foreground">{url}</p>
           <Button className="w-full sm:w-auto" onClick={onClose}>
             Done
           </Button>
@@ -217,14 +217,14 @@ function CreatedPinDialog({
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  active: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  expired: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  active: "bg-success/15 text-success",
+  expired: "bg-warning/15 text-warning",
   revoked: "bg-muted text-muted-foreground",
 };
 
 export function GuestPinsPage() {
   const belowSm = useMediaQuery("(width < 40rem)");
-  const rowHeight = belowSm ? cssPx("--row-h", 48) + 48 : 80;
+  const rowHeight = useRowHeight() + (belowSm ? 60 : 16);
   const [pins, setPins] = useState<GuestPin[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -267,20 +267,20 @@ export function GuestPinsPage() {
   const now = Date.now();
 
   return (
-    <div className="flex flex-col gap-4 p-4 sm:p-6">
+    <div className="flex flex-col gap-5 px-4 @2xl:px-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">Guest PINs</h2>
+          <h2 className="poster pt-1 text-3xl">Guest PINs</h2>
           <p className="text-sm text-muted-foreground">
             Temporary access for guests. Revoking a PIN logs out all of its devices.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" aria-label="Refresh guest PINs" title="Refresh" onClick={() => void load()}>
-            <RefreshCw className="size-4" />
+            <RefreshCw />
           </Button>
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" />
+            <Plus />
             New PIN
           </Button>
         </div>
@@ -288,7 +288,7 @@ export function GuestPinsPage() {
 
       {error !== null ? (
         <EmptyState
-          icon={<KeyRound className="size-5" />}
+          icon={<KeyRound />}
           title="Couldn't load guest PINs"
           description={error}
           action={
@@ -301,20 +301,19 @@ export function GuestPinsPage() {
         <Spinner />
       ) : pins.length === 0 ? (
         <EmptyState
-          icon={<KeyRound className="size-5" />}
+          icon={<KeyRound />}
           title="No guest PINs yet"
           description="Create a PIN to let a guest listen without an account."
           action={
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus className="size-4" />
+              <Plus />
               New PIN
             </Button>
           }
         />
       ) : (
-        <div className="rounded-[var(--radius-lg)] border border-border bg-card px-4">
+        <div>
           <VirtualList
-            className="max-h-[70dvh]"
             items={pins}
             rowHeight={rowHeight}
             getKey={(pin) => pin.id}
@@ -326,21 +325,21 @@ export function GuestPinsPage() {
                   data-testid="guest-pin-row"
                   data-pin-id={pin.id}
                   data-pin-label={pin.label}
-                  className="flex h-full flex-col justify-center gap-1 border-b border-border/60 py-1 last:border-b-0 sm:h-20 sm:flex-row sm:items-center sm:gap-3 sm:py-0"
+                  className="flex h-full flex-col justify-center gap-1  py-1  sm:flex-row sm:items-center sm:gap-3 sm:py-0"
                 >
                   <div className="min-w-0 sm:flex-1">
-                    <p className="flex items-center gap-2 truncate text-sm font-medium">
+                    <p className="flex items-center gap-2 truncate font-semibold">
                       {pin.label}
                       <span
                         className={cn(
-                          "rounded-full px-2 py-0.5 text-[11px] font-medium capitalize",
+                          "rounded-full px-2 py-0.5 text-xs font-medium capitalize",
                           STATUS_STYLES[status],
                         )}
                       >
                         {status}
                       </span>
                     </p>
-                    <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">
+                    <p className="mt-0.5 whitespace-normal text-sm text-muted-foreground">
                       Created {formatDateTime(pin.createdAt)} ·{" "}
                       {pin.expiresAt === undefined || pin.expiresAt === null
                         ? "Never expires"
@@ -350,13 +349,13 @@ export function GuestPinsPage() {
                   <div className="flex items-center gap-2 sm:contents">
                     <div
                       data-testid="pin-active-devices"
-                      className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular"
+                      className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground tabular"
                     >
-                      <Smartphone className="size-4" />
+                      <Smartphone />
                       {activeDevices === 1 ? "1 active device" : `${activeDevices} active devices`}
                     </div>
                     {status === "revoked" ? (
-                      <span className="shrink-0 text-xs text-muted-foreground sm:w-20 sm:text-right">
+                      <span className="shrink-0 text-sm text-muted-foreground sm:w-20 sm:text-right">
                         Revoked
                       </span>
                     ) : (

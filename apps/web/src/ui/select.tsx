@@ -17,7 +17,7 @@ export function SelectTrigger({
     <BaseSelect.Trigger
       data-slot="select-trigger"
       className={cn(
-        "inline-flex h-(--control-h) cursor-pointer items-center justify-between gap-2 rounded-[var(--control-radius)] border border-border bg-background px-3 text-sm text-foreground shadow-xs outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-64",
+        "inline-flex h-(--control-h) cursor-pointer items-center justify-between gap-2 rounded-full bg-foreground/10 px-4 text-sm font-semibold text-foreground hover:bg-foreground/16 disabled:cursor-not-allowed disabled:opacity-64",
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ export function SelectContent({
         <BaseSelect.Popup
           data-slot="select-content"
           className={cn(
-            "glass max-h-[min(18rem,60dvh)] max-w-[calc(100dvw-1rem)] min-w-40 overflow-auto rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-h-[min(18rem,60dvh)] max-w-[calc(100dvw-1rem)] min-w-40 overflow-auto rounded-lg p-1.5 text-foreground shadow-xl ring-1 ring-foreground/10 outline-none",
             className,
           )}
           {...props}
@@ -62,7 +62,7 @@ export function SelectItem({
     <BaseSelect.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] py-1.5 pr-8 pl-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-8 pl-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}
@@ -82,7 +82,7 @@ export function SelectSeparator({
   return (
     <BaseSelect.Separator
       data-slot="select-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("mx-1 my-1.5 h-px bg-foreground/10", className)}
       {...props}
     />
   );

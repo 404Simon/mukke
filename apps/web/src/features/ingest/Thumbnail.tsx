@@ -20,7 +20,7 @@ export function Thumbnail({
       <div
         aria-hidden="true"
         className={cn(
-          "grid shrink-0 place-items-center overflow-hidden rounded-[var(--radius-sm)] bg-muted text-muted-foreground",
+          "grid shrink-0 place-items-center overflow-hidden rounded-sm bg-foreground/8 text-muted-foreground",
           className,
         )}
       >
@@ -29,7 +29,7 @@ export function Thumbnail({
     );
   }
   return (
-    <div className={cn("shrink-0 overflow-hidden rounded-[var(--radius-sm)] bg-muted", className)}>
+    <div className={cn("shrink-0 overflow-hidden rounded-sm bg-foreground/8", className)}>
       <img
         src={src}
         alt={alt}

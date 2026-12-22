@@ -11,13 +11,11 @@ export interface ShellUiState {
   helpOpen: boolean;
   toggleHelp: () => void;
   setHelpOpen: (open: boolean) => void;
-  mobileDrawerOpen: boolean;
-  setMobileDrawerOpen: (open: boolean) => void;
   rightPanelOpen: boolean;
   activeRightTab: string | null;
   openRightPanel: (name: string) => void;
   closeRightPanel: () => void;
-  toggleRightPanel: () => void;
+  toggleRightPanel: (name: string) => void;
 }
 
 function initialCollapsed(): boolean {
@@ -47,11 +45,13 @@ export const useShellUi = create<ShellUiState>((set, get) => ({
   helpOpen: false,
   toggleHelp: () => set({ helpOpen: !get().helpOpen }),
   setHelpOpen: (open) => set({ helpOpen: open }),
-  mobileDrawerOpen: false,
-  setMobileDrawerOpen: (open) => set({ mobileDrawerOpen: open }),
   rightPanelOpen: false,
   activeRightTab: null,
   openRightPanel: (name) => set({ rightPanelOpen: true, activeRightTab: name }),
   closeRightPanel: () => set({ rightPanelOpen: false }),
-  toggleRightPanel: () => set({ rightPanelOpen: !get().rightPanelOpen }),
+  toggleRightPanel: (name) =>
+    set((state) => ({
+      rightPanelOpen: !(state.rightPanelOpen && state.activeRightTab === name),
+      activeRightTab: name,
+    })),
 }));

@@ -1,4 +1,3 @@
-import { useRouter } from "@tanstack/react-router";
 import {
   useEffect,
   useRef,
@@ -6,19 +5,22 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { ListMusic, MicVocal } from "lucide-react";
 import { player } from "../../audio";
-import { useTrack } from "../../data/store";
-import { activateScope } from "../../shell/registry";
-import { ModeButtons } from "./ModeButtons";
-import { setOpenNowPlaying, transitionNavigate } from "./navigation";
+import { useLayoutMode } from "../../shell/media";
+import { useShellUi } from "../../shell/ui-state";
+import { useArtworkTone } from "../../ui/tone";
+import { cn } from "../../ui/utils";
+import DevicePicker from "../connect/DevicePicker";
+import { EternalButton, RepeatButton, ShuffleButton, ToggleButton } from "./ModeButtons";
+import { openNowPlayingView } from "./navigation";
 import { ProgressLine } from "./ProgressLine";
-import { useDocumentTitle, usePlayerSelector } from "./player-hooks";
 import { SeekBar } from "./SeekBar";
-import { TrackInfo } from "./TrackInfo";
+import { TrackInfo, useCurrentTrack } from "./TrackInfo";
 import { Transport } from "./Transport";
 import { VolumeControl } from "./VolumeControl";
 
-const COMPACT_WIDTH_PX = 640;
+const COMPACT_WIDTH_PX = 740;
 const SWIPE_THRESHOLD_PX = 48;
 const GESTURE_SLOP_PX = 8;
 
@@ -29,62 +31,43 @@ interface Gesture {
   captured: boolean;
 }
 
+function PanelToggle({ name, label, icon }: { name: string; label: string; icon: typeof ListMusic }) {
+  const pressed = useShellUi((state) => state.rightPanelOpen && state.activeRightTab === name);
+  const toggle = useShellUi((state) => state.toggleRightPanel);
+  return (
+    <ToggleButton
+      data-testid={`deck-${name}`}
+      label={label}
+      pressed={pressed}
+      icon={icon}
+      onClick={() => toggle(name)}
+    />
+  );
+}
+
+function useCompact(rootRef: { current: HTMLElement | null }): boolean {
+  const phone = useLayoutMode() === "phone";
+  const [compact, setCompact] = useState(phone);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (root === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) setCompact(entry.contentRect.width < COMPACT_WIDTH_PX);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [rootRef]);
+  return compact;
+}
+
 export default function PlayerBar() {
-  const router = useRouter();
-  useDocumentTitle();
-  const trackId = usePlayerSelector((state) => state.trackId);
-  const track = useTrack(trackId ?? "");
+  const { trackId, track, artworkId } = useCurrentTrack();
+  const tone = useArtworkTone(artworkId, track?.title);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const suppressClickRef = useRef(false);
-  const [compact, setCompact] = useState(false);
-
-  useEffect(() => {
-    const releaseScope = activateScope("player");
-    const releaseNavigation = setOpenNowPlaying(() => {
-      transitionNavigate(() => router.history.push("/now-playing"));
-    });
-    return () => {
-      releaseNavigation();
-      releaseScope();
-    };
-  }, [router]);
-
-  useEffect(() => {
-    const root = rootRef.current;
-    if (root === null) return;
-    let frame = 0;
-    let pendingWidth = -1;
-    const measure = (width: number) => {
-      pendingWidth = width;
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (pendingWidth < 0) return;
-        const next = pendingWidth < COMPACT_WIDTH_PX;
-        pendingWidth = -1;
-        setCompact((previous) => (previous === next ? previous : next));
-      });
-    };
-    measure(root.getBoundingClientRect().width);
-    if (typeof ResizeObserver === "undefined") {
-      return () => cancelAnimationFrame(frame);
-    }
-    const observer = new ResizeObserver((entries) => {
-      const width = entries[0]?.contentRect.width;
-      if (width !== undefined) measure(width);
-    });
-    observer.observe(root);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    };
-  }, [compact]);
-
-  const openNowPlaying = () => {
-    transitionNavigate(() => router.history.push("/now-playing"));
-  };
+  const compact = useCompact(rootRef);
 
   const clearGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
     const gesture = gestureRef.current;
@@ -143,7 +126,7 @@ export default function PlayerBar() {
       suppressClickRef.current = false;
     }, 100);
     if (Math.abs(dy) > SWIPE_THRESHOLD_PX && Math.abs(dy) >= Math.abs(dx)) {
-      openNowPlaying();
+      openNowPlayingView();
       return;
     }
     if (Math.abs(dx) > SWIPE_THRESHOLD_PX && Math.abs(dx) > Math.abs(dy)) {
@@ -156,58 +139,67 @@ export default function PlayerBar() {
     if (suppressClickRef.current) return;
     const target = event.target;
     if (target instanceof HTMLElement && target.closest("button") !== null) return;
-    openNowPlaying();
+    openNowPlayingView();
   };
 
-  if (!compact) {
-    return (
-      <div
-        ref={rootRef}
-        data-testid="player-bar-component"
-        className="order-first grid h-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-2 px-3"
-      >
-        <TrackInfo onOpen={openNowPlaying} />
-        <div className="flex min-w-0 flex-col items-center justify-center">
-          <SeekBar
-            className="w-full max-w-2xl"
-            fallbackDurationMs={track?.durationMs ?? 0}
-            disabled={trackId === null}
-          />
-          <div className="-mt-3 flex items-center gap-1">
-            <Transport size="md" />
-          </div>
-        </div>
-        <div className="flex min-w-0 items-center justify-end gap-0.5">
-          <ModeButtons />
-          <VolumeControl className="ml-1 hidden lg:flex" />
-        </div>
-      </div>
-    );
-  }
+  if (compact && trackId === null) return <div ref={rootRef} />;
 
   return (
     <div
       ref={rootRef}
       data-testid="player-bar-component"
-      data-compact="true"
-      className="relative order-first h-full min-w-0 flex-1 touch-none select-none"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={(event) => clearGesture(event)}
-      onClickCapture={(event) => {
-        if (!suppressClickRef.current) return;
-        event.stopPropagation();
-        event.preventDefault();
-        suppressClickRef.current = false;
-      }}
-      onClick={onClick}
+      data-compact={compact ? "true" : undefined}
+      style={tone}
+      className={cn(
+        "toned inked @container relative overflow-hidden rounded-xl bg-deck",
+        compact ? "h-16 touch-none select-none" : "h-(--player-height)",
+      )}
+      {...(compact && {
+        onPointerDown,
+        onPointerMove,
+        onPointerUp,
+        onPointerCancel: clearGesture,
+        onClick,
+        onClickCapture: (event: ReactMouseEvent) => {
+          if (!suppressClickRef.current) return;
+          event.stopPropagation();
+          event.preventDefault();
+          suppressClickRef.current = false;
+        },
+      })}
     >
-      <ProgressLine fallbackDurationMs={track?.durationMs ?? 0} />
-      <div ref={contentRef} className="flex h-full items-center gap-2 px-3 will-change-transform">
-        <TrackInfo compact onOpen={openNowPlaying} />
-        <Transport size="md" showPrevious={false} />
-      </div>
+      {compact ? (
+        <>
+          <div ref={contentRef} className="flex h-full items-center gap-2 pr-2 pl-2.5">
+            <TrackInfo compact onOpen={openNowPlayingView} />
+            <Transport showPrevious={false} />
+          </div>
+          <ProgressLine fallbackDurationMs={track?.durationMs ?? 0} />
+        </>
+      ) : (
+        <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-4 px-4 @5xl:gap-8">
+          <TrackInfo onOpen={openNowPlayingView} />
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex items-center gap-1">
+              <ShuffleButton />
+              <Transport />
+              <RepeatButton />
+            </div>
+            <SeekBar variant="inline" className="flex-1" track={track} disabled={trackId === null} />
+          </div>
+          <div className="flex items-center gap-0.5">
+            <span className="hidden @4xl:block">
+              <PanelToggle name="lyrics" label="Lyrics panel" icon={MicVocal} />
+            </span>
+            <PanelToggle name="queue" label="Queue panel" icon={ListMusic} />
+            <span className="hidden @4xl:block">
+              <EternalButton />
+            </span>
+            <DevicePicker />
+            <VolumeControl className="ml-1 hidden @6xl:flex" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

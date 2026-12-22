@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { Check, Download, Link2, Music2, Search, X } from "lucide-react";
+import { Check, ChevronRight, Download, Link2, Search, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, unwrap } from "../../api/client";
 import { useTrack } from "../../data/store";
@@ -13,12 +13,13 @@ import {
 import { EmptyState } from "../../ui/empty-state";
 import { Input } from "../../ui/input";
 import { Spinner } from "../../ui/spinner";
-import { cn } from "../../ui/utils";
 import {
   errorMessage,
   formatDuration,
   looksLikeUrl,
 } from "./helpers";
+import { cn } from "../../ui/utils";
+import { pillClass, pillGroupClass } from "../../ui/tabs";
 import { useIngest } from "./store";
 import { Thumbnail } from "./Thumbnail";
 import type {
@@ -27,8 +28,6 @@ import type {
   IngestSearchResult,
 } from "./types";
 
-type Mode = "search" | "import";
-
 function InLibraryLink({ result }: { result: IngestSearchResult }) {
   const router = useRouter();
   const trackId = result.inLibrary?.trackId ?? "";
@@ -36,7 +35,7 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
   if (result.inLibrary === null || result.inLibrary === undefined) return null;
   const albumId = result.inLibrary.albumId ?? track?.albumId ?? null;
   const className =
-    "inline-flex min-h-(--control-h) shrink-0 items-center gap-1 rounded-full border border-border bg-muted px-2.5 text-[11px] font-medium text-muted-foreground hover:text-foreground";
+    "absolute top-2.5 right-15 z-10 rounded-full bg-foreground/10 px-2.5 py-0.5 text-xs font-semibold";
   if (albumId === null) {
     return (
       <span data-testid="in-library-badge" className={className}>
@@ -61,22 +60,11 @@ function InLibraryLink({ result }: { result: IngestSearchResult }) {
   );
 }
 
-function modeButtonClass(active: boolean): string {
-  return cn(
-    "inline-flex h-(--control-h) cursor-pointer items-center rounded-[var(--radius-sm)] px-2.5 text-xs font-medium",
-    active
-      ? "bg-background text-foreground shadow-xs"
-      : "text-muted-foreground hover:text-foreground",
-  );
-}
-
 export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   const createJob = useIngest((state) => state.createJob);
   const searchRequest = useIngest((state) => state.searchRequest);
-  const [mode, setMode] = useState<Mode>("search");
   const [kind, setKind] = useState<IngestKind>("song");
   const [query, setQuery] = useState("");
-  const [url, setUrl] = useState("");
   const [results, setResults] = useState<IngestSearchResult[]>([]);
   const [searchedFor, setSearchedFor] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
@@ -89,6 +77,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   const [previewError, setPreviewError] = useState<string | null>(null);
 
   const trimmedQuery = query.trim();
+  const isUrl = looksLikeUrl(trimmedQuery);
 
   useEffect(() => {
     if (!useIngest.getState().loaded && !useIngest.getState().loading) {
@@ -98,7 +87,6 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
 
   useEffect(() => {
     if (searchRequest.nonce === 0) return;
-    setMode("search");
     if (searchRequest.kind !== undefined) setKind(searchRequest.kind);
     if (searchRequest.query !== undefined) setQuery(searchRequest.query);
     const frame = requestAnimationFrame(() => {
@@ -108,7 +96,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   }, [searchRequest]);
 
   useEffect(() => {
-    if (mode !== "search" || trimmedQuery.length === 0) {
+    if (isUrl || trimmedQuery.length === 0) {
       setResults([]);
       setSearchedFor(null);
       setSearching(false);
@@ -143,7 +131,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [trimmedQuery, kind, mode]);
+  }, [trimmedQuery, kind, isUrl]);
 
   useEffect(() => {
     if (preview === null) {
@@ -177,19 +165,6 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
     };
   }, [preview]);
 
-  function handleQueryChange(value: string) {
-    if (looksLikeUrl(value)) {
-      setQuery("");
-      setUrl(value.trim());
-      setMode("import");
-      requestAnimationFrame(() => {
-        document.getElementById("ingest-import-url")?.focus();
-      });
-      return;
-    }
-    setQuery(value);
-  }
-
   async function startDownload(
     source: { type: "ytmusic"; kind: IngestKind; sourceId: string } | { type: "url"; url: string },
     key: string,
@@ -215,18 +190,14 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
     }
   }
 
-  function submitSearch(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (trimmedQuery.length === 0 || searchedFor !== trimmedQuery) return;
+    if (isUrl) {
+      void startDownload({ type: "url", url: trimmedQuery }, "import", () => setQuery(""));
+      return;
+    }
     const first = results[0];
-    if (first !== undefined) void startSearchResult(first);
-  }
-
-  async function submitImport(event: FormEvent) {
-    event.preventDefault();
-    const trimmed = url.trim();
-    if (trimmed.length === 0) return;
-    await startDownload({ type: "url", url: trimmed }, "import", () => setUrl(""));
+    if (first !== undefined && searchedFor === trimmedQuery) void startSearchResult(first);
   }
 
   async function downloadAlbum(result: IngestSearchResult) {
@@ -238,132 +209,79 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="group"
-          aria-label="Ingest mode"
-          className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
-        >
-          <button
-            type="button"
-            className={modeButtonClass(mode === "search")}
-            aria-pressed={mode === "search"}
-            onClick={() => setMode("search")}
-          >
-            Search
-          </button>
-          <button
-            type="button"
-            className={modeButtonClass(mode === "import")}
-            aria-pressed={mode === "import"}
-            onClick={() => setMode("import")}
-          >
-            Import URL
-          </button>
-        </div>
-        {mode === "search" && (
-          <div
-            role="group"
-            aria-label="Search kind"
-            className="inline-flex h-[calc(var(--control-h)+8px)] items-center gap-0.5 rounded-[var(--control-radius)] bg-muted p-0.5"
-          >
-            <button
-              type="button"
-              className={modeButtonClass(kind === "song")}
-              aria-pressed={kind === "song"}
-              onClick={() => setKind("song")}
-            >
-              Songs
-            </button>
-            <button
-              type="button"
-              className={modeButtonClass(kind === "album")}
-              aria-pressed={kind === "album"}
-              onClick={() => setKind("album")}
-            >
-              Albums
-            </button>
-          </div>
-        )}
-      </div>
-
-      {mode === "search" ? (
-        <form onSubmit={submitSearch} className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="ingest-search-input"
-              type="search"
-              enterKeyHint="search"
-              autoCapitalize="none"
-              autoComplete="off"
-              aria-label="Search YouTube Music"
-              placeholder={
-                kind === "song" ? "Search songs on YouTube Music" : "Search albums on YouTube Music"
-              }
-              className="pr-11 pl-8"
-              value={query}
-              onChange={(event) => handleQueryChange(event.target.value)}
-            />
-            {query.length > 0 && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                className="absolute top-1/2 right-1 inline-flex min-h-(--control-h) min-w-(--control-h) -translate-y-1/2 cursor-pointer items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
-                onClick={() => {
-                  setQuery("");
-                  document.getElementById("ingest-search-input")?.focus();
-                }}
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </div>
-        </form>
-      ) : (
-        <form onSubmit={(event) => void submitImport(event)} className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Link2 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="ingest-import-url"
-              type="url"
-              inputMode="url"
-              enterKeyHint="go"
-              autoCapitalize="none"
-              autoCorrect="off"
-              aria-label="Import URL"
-              placeholder="Paste any URL yt-dlp supports"
-              className="pl-8"
-              value={url}
-              onChange={(event) => setUrl(event.target.value)}
-            />
-          </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      <form onSubmit={submit} className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          id="ingest-search-input"
+          type="text"
+          inputMode="search"
+          enterKeyHint={isUrl ? "go" : "search"}
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          aria-label={isUrl ? "Import URL" : "Search YouTube Music"}
+          placeholder="Song, album or link"
+          className="h-13 pr-13 pl-12 text-lg"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {query.length > 0 && (
           <Button
-            type="submit"
-            disabled={url.trim().length === 0 || busyKey === "import"}
+            variant="ghost"
+            size="icon"
+            aria-label="Clear search"
+            className="absolute! top-1/2 right-1.5 -translate-y-1/2"
+            onClick={() => {
+              setQuery("");
+              document.getElementById("ingest-search-input")?.focus();
+            }}
           >
-            {busyKey === "import" ? <Spinner /> : <Download className="size-4" />}
-            Import
+            <X />
           </Button>
-        </form>
+        )}
+      </form>
+      {isUrl ? (
+        <Button
+          size="lg"
+          className="self-start"
+          disabled={busyKey === "import"}
+          onClick={submit}
+        >
+          {busyKey === "import" ? <Spinner /> : <Link2 />}
+          Import this link
+        </Button>
+      ) : (
+        <div role="group" aria-label="Search kind" className={pillGroupClass}>
+          {(["song", "album"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={pillClass}
+              aria-pressed={kind === option}
+              onClick={() => setKind(option)}
+            >
+              {option === "song" ? "Songs" : "Albums"}
+            </button>
+          ))}
+        </div>
       )}
 
-      {mode === "search" && trimmedQuery.length > 0 && (
-        <div className="flex max-h-[42dvh] flex-col gap-1.5 overflow-auto overscroll-contain">
+      {!isUrl && trimmedQuery.length > 0 && (
+        <div className="-mx-2 flex flex-col">
           {searching && results.length === 0 && (
-            <div className="flex items-center gap-2 px-1 py-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 px-2 py-2 text-muted-foreground">
               <Spinner />
               Searching…
             </div>
           )}
           {error !== null && (
-            <p role="alert" className="px-1 py-2 text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="px-2 py-2 text-danger">
               {error}
             </p>
           )}
           {!searching && error === null && searchedFor === trimmedQuery && results.length === 0 && (
-            <p className="px-1 py-2 text-sm text-muted-foreground">No results for “{trimmedQuery}”.</p>
+            <p className="px-2 py-2 text-muted-foreground">No results for “{trimmedQuery}”.</p>
           )}
           {results.map((result) => {
             const badge = <InLibraryLink result={result} />;
@@ -391,8 +309,9 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                 data-testid="search-result"
                 data-kind={result.kind}
                 data-source-id={result.sourceId}
-                className="flex items-center gap-2 rounded-[var(--radius-md)] border border-border bg-card p-2 shadow-xs"
+                className="relative flex items-center rounded-md hover:bg-foreground/7"
               >
+                {badge}
                 <button
                   type="button"
                   aria-label={
@@ -401,45 +320,42 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                       : `Preview ${result.title}`
                   }
                   disabled={busy || queued}
-                  className="relative flex min-h-(--control-h) min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] p-1 text-left outline-none enabled:hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-default after:absolute after:top-1/2 after:left-1/2 after:-translate-x-1/2 after:-translate-y-1/2 after:min-h-(--hit) after:min-w-(--hit) after:content-['']"
+                  className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md p-2 text-left disabled:cursor-default"
                   onClick={() => void startSearchResult(result)}
                 >
                   <Thumbnail
                     src={result.thumbnailUrl}
                     alt={result.title}
-                    className="size-12"
+                    className="size-14"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{result.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="truncate font-semibold">{result.title}</p>
+                    <p className="truncate text-sm text-muted-foreground">
                       {result.artists.join(", ")}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground tabular">
+                    <p className="truncate text-sm text-muted-foreground tabular">
                       {meta
                         .filter((part): part is string => typeof part === "string" && part.length > 0)
                         .join(" · ")}
                     </p>
                   </div>
-                  {busy ? (
-                    <Spinner />
-                  ) : queued ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
-                      <Check className="size-4" />
-                      Queued
-                    </span>
-                  ) : result.kind === "song" ? (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-                      <Download className="size-4" />
-                      Download
-                    </span>
-                  ) : (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
-                      <Music2 className="size-4" />
-                      Preview
-                    </span>
-                  )}
+                  <span
+                    className={cn(
+                      "grid size-10 shrink-0 place-items-center rounded-full bg-foreground/10 text-tint group-enabled:group-hover:bg-primary group-enabled:group-hover:text-primary-foreground [&_svg]:size-5",
+                      queued && "bg-transparent text-success",
+                    )}
+                  >
+                    {busy ? (
+                      <Spinner />
+                    ) : queued ? (
+                      <Check aria-label="Queued" />
+                    ) : result.kind === "song" ? (
+                      <Download />
+                    ) : (
+                      <ChevronRight />
+                    )}
+                  </span>
                 </button>
-                {badge}
               </div>
             );
           })}
@@ -456,7 +372,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
           {preview !== null && (
             <>
               <div className="flex items-start gap-3">
-                <Thumbnail src={preview.thumbnailUrl} alt={preview.title} className="size-16" />
+                <Thumbnail src={preview.thumbnailUrl} alt={preview.title} className="size-20 rounded-md" />
                 <div className="min-w-0 flex-1">
                   <DialogTitle>{preview.title}</DialogTitle>
                   <DialogDescription>
@@ -472,7 +388,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                   </DialogDescription>
                 </div>
               </div>
-              <div className="mt-4 max-h-[50vh] overflow-auto rounded-[var(--radius-md)] border border-border">
+              <div className="mt-4 max-h-[50dvh] overflow-auto">
                 {previewLoading ? (
                   <div className="grid h-24 place-items-center">
                     <Spinner />
@@ -482,19 +398,19 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                     <EmptyState title="Couldn't load tracks" description={previewError} />
                   </div>
                 ) : albumTracks !== null && albumTracks.length > 0 ? (
-                  <ol className="divide-y divide-border/60">
+                  <ol>
                     {albumTracks.map((track, index) => (
                       <li
                         key={track.sourceId}
                         data-testid="album-preview-track"
-                        className="flex items-center gap-3 px-3 py-2"
+                        className="flex items-center gap-3 py-2"
                       >
                         <span className="w-5 shrink-0 text-right text-xs text-muted-foreground tabular">
                           {track.trackNumber ?? index + 1}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium">{track.title}</p>
-                          <p className="truncate text-xs text-muted-foreground">
+                          <p className="truncate font-medium">{track.title}</p>
+                          <p className="truncate text-sm text-muted-foreground">
                             {track.artists.join(", ")}
                           </p>
                         </div>

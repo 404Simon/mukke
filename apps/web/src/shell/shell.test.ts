@@ -27,7 +27,7 @@ function resetRegistry() {
     keybindings: [],
     playerBar: [],
     rightPanels: [],
-    topbarRight: [],
+    hosts: [],
     sidebar: [],
   });
 }
@@ -102,12 +102,12 @@ describe("keybinding registry", () => {
   test("loads extensions with single or array slots", () => {
     const Component = () => null;
     const extension = {
-      nav: [{ id: "x", label: "X", to: "/x" }],
+      nav: [{ id: "x", label: "X", to: "/x", icon: Component, order: 0, group: "main" as const }],
       commands: [{ id: "x.cmd", title: "X", run: () => undefined }],
       keybindings: [{ keys: "p", description: "Play" }],
       playerBar: Component,
       rightPanel: [{ name: "queue", component: Component }],
-      topbarRight: [Component],
+      hosts: [Component],
       sidebar: Component,
     };
     useRegistry.getState().registerExtension(extension);
@@ -117,7 +117,7 @@ describe("keybinding registry", () => {
     expect(state.keybindings.map((item) => item.keys)).toContain("p");
     expect(state.playerBar).toEqual([Component]);
     expect(state.rightPanels[0]?.name).toBe("queue");
-    expect(state.topbarRight).toEqual([Component]);
+    expect(state.hosts).toEqual([Component]);
     expect(state.sidebar).toEqual([Component]);
     resetRegistry();
     loadExtensions();

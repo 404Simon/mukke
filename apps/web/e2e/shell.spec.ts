@@ -140,28 +140,29 @@ test("PWA manifest and service worker are served", async ({ request }) => {
 test.describe("phone shell", () => {
   test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true });
 
-  test("tab bar, drawer and immersive now-playing", async ({ page }) => {
+  test("tab bar, library hub and immersive now-playing", async ({ page }) => {
     const errors = watchErrors(page);
     await signIn(page);
 
     const tabBar = page.locator('[data-slot="bottom-tab-bar"]');
     await expect(tabBar).toBeVisible();
     await expect(tabBar.locator("a")).toHaveCount(4);
-    await expect(page.getByRole("button", { name: "More" })).toBeVisible();
     await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="nav-rail"]')).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Toggle right panel" })).toHaveCount(0);
-    await expect(page.locator('[data-slot="player-bar"]')).toBeVisible();
 
-    await page.getByRole("button", { name: "More" }).click();
-    const drawer = page.locator('[data-slot="sheet-content"]');
-    await expect(drawer).toBeVisible();
-    for (const label of ["Home", "Downloads", "Albums", "Artists", "Tracks", "Search"]) {
-      await expect(drawer.getByRole("link", { name: label })).toBeVisible();
+    for (const label of ["Home", "Search", "Library", "Add music"]) {
+      await expect(tabBar.getByRole("link", { name: label })).toBeVisible();
     }
-    await expect(drawer.getByRole("heading", { name: "Your playlists" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
+    await tabBar.getByRole("link", { name: "Library" }).click();
+    await expect(page).toHaveURL(/\/library$/);
+    const library = page.getByTestId("library-page");
+    for (const label of ["Albums", "Artists", "Tracks", "Playlists", "Liked", "History"]) {
+      await expect(library.getByRole("link", { name: label })).toBeVisible();
+    }
+    await expect(library.getByRole("heading", { name: "Your playlists" })).toBeVisible();
+    await library.getByRole("link", { name: "Albums" }).click();
+    await expect(page).toHaveURL(/\/albums$/);
+    await expect(tabBar.getByRole("link", { name: "Library" })).toHaveAttribute("aria-current", "page");
 
     await page.goto("/now-playing");
     await expect(page.locator('[data-slot="topbar"]')).toHaveCount(0);
@@ -174,24 +175,17 @@ test.describe("phone shell", () => {
 test.describe("fold inner shell", () => {
   test.use({ viewport: { width: 840, height: 880 }, hasTouch: true });
 
-  test("rail, drawer and docked right panel", async ({ page }) => {
+  test("rail and docked right panel", async ({ page }) => {
     const errors = watchErrors(page);
     await signIn(page);
 
     const rail = page.locator('[data-slot="nav-rail"]');
     await expect(rail).toBeVisible();
-    await expect(rail.locator("a")).toHaveCount(6);
+    await expect(rail.locator("a")).toHaveCount(8);
     await expect(page.locator('[data-slot="sidebar"]')).toHaveCount(0);
     await expect(page.locator('[data-slot="bottom-tab-bar"]')).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Open menu" }).click();
-    const drawer = page.locator('[data-slot="sheet-content"]');
-    await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "Tracks" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(drawer).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByRole("button", { name: "Queue panel" }).click();
     const panel = page.locator('[data-slot="right-panel"]');
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("button", { name: "Queue", exact: true })).toBeVisible();

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Disc3, Play, RefreshCw, Sparkles } from "lucide-react";
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Disc3, RefreshCw, Shuffle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { api, unwrap } from "../../api/client";
 import type { Album } from "../../api/types";
 import { useSession } from "../../data/session";
@@ -9,157 +9,138 @@ import {
   useAlbum,
   useAlbums,
   useArtist,
-  useLibraryCounts,
   useLiked,
-  useTrack,
+  useLibraryCounts,
 } from "../../data/store";
 import { Button } from "../../ui/button";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuTrigger,
+} from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
-import { Skeleton } from "../../ui/skeleton";
+import { Page, PageHeader } from "../../ui/page";
+import { useArtworkTone } from "../../ui/tone";
 import { Cover } from "../playlists/Cover";
-import { formatCount } from "../playlists/format";
-import { playTrackIds } from "./actions";
-import { AlbumRow } from "./AlbumCard";
+import { playTrackIds, shuffleTrackIds } from "./actions";
+import { AlbumShelf } from "./AlbumCard";
 import { useEntityVersion } from "./hooks";
 import { sampleAlbums, uniqueIds } from "./logic";
+import { SectionTitle } from "./Shelf";
+import { isRowControl, TrackLine } from "./TrackLine";
+import { TrackMenuItems } from "./TrackMenuItems";
 import { useRegisterCommands } from "./use-register-commands";
 
-const RecentTrackCard = memo(function RecentTrackCard({
-  trackId,
-  index,
-  ids,
-}: {
-  trackId: string;
-  index: number;
-  ids: readonly string[];
-}) {
-  const track = useTrack(trackId);
-  const album = useAlbum(track?.albumId ?? "");
-  const artist = useArtist(track?.artistIds[0] ?? "");
-  const title = track?.title ?? "Unknown track";
-  if (track === undefined) return null;
-  return (
-    <div
-      data-testid="recent-track-card"
-      data-track-id={trackId}
-      className="group relative flex w-36 shrink-0 flex-col gap-2 rounded-[var(--radius-md)] p-1.5 hover:bg-accent/40 active:bg-accent/70 focus-within:bg-accent/40 sm:w-40"
-    >
-      <div className="relative">
-        <Link
-          to="/albums/$id"
-          params={{ id: track.albumId }}
-          aria-label={`Open album ${album?.title ?? title}`}
-          className="block rounded-[var(--radius-md)]"
-        >
-          <Cover
-            artworkId={track.artworkId ?? album?.artworkId}
-            alt={title}
-            className="aspect-square w-full rounded-[var(--radius-md)]"
-            sizes="(min-width: 640px) 168px, 148px"
-          />
-        </Link>
-        <Button
-          size="icon"
-          aria-label={`Play ${title}`}
-          className="absolute right-2 bottom-2 opacity-0 shadow-lg group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-100"
-          onClick={() => playTrackIds(ids, index, "Recently played")}
-        >
-          <Play className="size-4" />
-        </Button>
-      </div>
-      <div className="min-w-0 px-0.5">
-        <Link
-          to="/albums/$id"
-          params={{ id: track.albumId }}
-          className="block truncate text-sm font-medium hover:underline"
-        >
-          {title}
-        </Link>
-        <p className="truncate text-xs text-muted-foreground">
-          {artist?.name ?? "Unknown artist"}
-        </p>
-      </div>
-    </div>
-  );
-});
+const SHELF_SIZE = 16;
+const TILE_COUNT = 8;
+const RECENT_TRACKS = 9;
 
-function RecentTracks({ ids }: { ids: readonly string[] }) {
+function AlbumTile({ albumId }: { albumId: string }) {
+  const album = useAlbum(albumId);
+  const artist = useArtist(album?.artistId ?? "");
+  const tone = useArtworkTone(album?.artworkId, album?.title);
+  if (album === undefined) return null;
   return (
-    <div data-testid="home-recently-played" className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:thin]">
-      {ids.map((id, index) => (
-        <RecentTrackCard key={id} trackId={id} index={index} ids={ids} />
-      ))}
-    </div>
+    <Link
+      to="/albums/$id"
+      params={{ id: album.id }}
+      style={tone}
+      className="toned flex h-16 items-center gap-3 overflow-hidden rounded-lg bg-poster pr-3 transition-transform duration-150 hover:brightness-110 active:scale-[0.98] @2xl:h-24 @2xl:gap-4"
+    >
+      <Cover
+        artworkId={album.artworkId}
+        alt={album.title}
+        sizes="96px"
+        className="aspect-square h-full rounded-none"
+      />
+      <span className="min-w-0">
+        <span className="poster line-clamp-2 text-xl @2xl:text-3xl">{album.title}</span>
+        <span className="mt-0.5 hidden truncate text-sm text-foreground/80 @2xl:block">
+          {artist?.name}
+        </span>
+      </span>
+    </Link>
   );
 }
 
-function HomeSection({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
+function RecentTracks({ ids }: { ids: readonly string[] }) {
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const play = (id: string) => playTrackIds(ids, ids.indexOf(id), "Recently played");
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-        {action}
-      </div>
-      {children}
+      <SectionTitle title="Recently played" />
+      <ContextMenu>
+        <ContextMenuTrigger
+          onContextMenu={(event) => {
+            const row = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+            setMenuId(row?.dataset.trackId ?? null);
+          }}
+        >
+          <div
+            data-testid="home-recently-played"
+            className="grid gap-x-2 px-2 @2xl:grid-cols-2 @2xl:px-4 @5xl:grid-cols-3"
+          >
+            {ids.map((id) => (
+              <div key={id} className="@container min-w-0">
+                <TrackLine
+                  trackId={id}
+                  onPlay={() => play(id)}
+                  onClick={(event) => {
+                    if (!isRowControl(event.target)) play(id);
+                  }}
+                  className="mx-0 @2xl:mx-0"
+                />
+              </div>
+            ))}
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent>
+          {menuId !== null && <TrackMenuItems trackIds={[menuId]} onPlay={() => play(menuId)} />}
+        </ContextMenuContent>
+      </ContextMenu>
     </section>
   );
 }
 
-export function HomePage() {
-  const role = useSession((state) => state.user?.role);
-  const guest = role === "guest";
-  const canHistory = role === "admin" || role === "user";
-  const counts = useLibraryCounts();
-  const added = useAlbums("added");
-  const recentAdded = useMemo(() => added.slice(0, 12), [added]);
-  const likedIds = useLiked("album");
-  const storeVersion = useEntityVersion("albums", "likes");
-  const allAlbums = useAlbums("title");
-  const [seed, setSeed] = useState(0);
-  const [recentIds, setRecentIds] = useState<string[] | null>(null);
-  const [recentError, setRecentError] = useState(false);
-
+function useRecentTrackIds(enabled: boolean): string[] {
+  const [ids, setIds] = useState<string[]>([]);
   useEffect(() => {
-    if (!canHistory) {
-      setRecentIds(null);
-      setRecentError(false);
-      return;
-    }
+    if (!enabled) return;
     let cancelled = false;
-    setRecentError(false);
-    unwrap(api.GET("/api/v1/history", { params: { query: { limit: 50 } } }))
+    unwrap(api.GET("/api/v1/history", { params: { query: { limit: 100 } } }))
       .then((page) => {
-        if (cancelled) return;
-        setRecentIds(uniqueIds(page.items.map((item) => item.trackId)).slice(0, 12));
+        if (!cancelled) setIds(uniqueIds(page.items.map((item) => item.trackId)));
       })
-      .catch(() => {
-        if (cancelled) return;
-        setRecentError(true);
-        setRecentIds([]);
-      });
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [canHistory]);
+  }, [enabled]);
+  return ids;
+}
 
-  const randomAlbums = useMemo(
-    () => sampleAlbums(allAlbums, 12, seed),
-    [allAlbums, seed],
+export function HomePage() {
+  const account = useSession((state) => state.user?.role !== "guest");
+  const added = useAlbums("added");
+  const empty = useLibraryCounts().tracks === 0;
+  const likedIds = useLiked("album");
+  const libraryVersion = useEntityVersion("albums", "tracks");
+  const [seed, setSeed] = useState(0);
+  const recentIds = useRecentTrackIds(account);
+
+  const recentTracks = useMemo(() => {
+    void libraryVersion;
+    return recentIds.filter((id) => store.getTrack(id) !== undefined);
+  }, [recentIds, libraryVersion]);
+  const tileIds = useMemo(
+    () => uniqueIds(recentTracks.map((id) => store.getTrack(id)?.albumId ?? "")).slice(0, TILE_COUNT),
+    [recentTracks],
   );
   const likedAlbums = useMemo(() => {
-    void storeVersion;
-    return likedIds
-      .map((id) => store.getAlbum(id))
-      .filter((album): album is Album => album !== undefined);
-  }, [likedIds, storeVersion]);
+    void libraryVersion;
+    return likedIds.map((id) => store.getAlbum(id)).filter((album): album is Album => album !== undefined);
+  }, [likedIds, libraryVersion]);
+  const picks = useMemo(() => sampleAlbums(added, SHELF_SIZE, seed), [added, seed]);
 
   useRegisterCommands(
     () => [
@@ -175,81 +156,65 @@ export function HomePage() {
     [],
   );
 
-  const emptyLibrary = counts.albums === 0 && counts.tracks === 0;
-
   return (
-    <div className="flex flex-col">
-      <header className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
-        <h1 className="text-xl font-semibold tracking-tight">Home</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
-          {formatCount(counts.tracks, "track")} · {formatCount(counts.albums, "album")}
-        </p>
-      </header>
-      <div className="flex flex-col gap-6 p-4 sm:p-6">
-        {emptyLibrary ? (
-          <EmptyState
-            icon={<Disc3 className="size-5" />}
-            title="Your library is empty"
-            description="Music that is scanned, uploaded or downloaded appears here."
-          />
-        ) : (
-          <>
-            <HomeSection title="Recently added">
-              <AlbumRow albums={recentAdded} testId="home-recently-added" />
-            </HomeSection>
-            {canHistory && (
-              <HomeSection title="Recently played">
-                {recentIds === null ? (
-                  <div className="flex gap-2">
-                    {[0, 1, 2, 3, 4].map((index) => (
-                      <Skeleton key={index} className="aspect-square w-36 shrink-0 sm:w-40" />
-                    ))}
-                  </div>
-                ) : recentError ? (
-                  <p className="text-sm text-muted-foreground">Couldn't load recently played.</p>
-                ) : recentIds.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Nothing played yet.</p>
-                ) : (
-                  <RecentTracks ids={recentIds} />
-                )}
-              </HomeSection>
-            )}
-            {!guest && (
-              <HomeSection title="Liked albums">
-                {likedAlbums.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Albums you like appear here.</p>
-                ) : (
-                  <AlbumRow albums={likedAlbums} testId="home-liked-albums" />
-                )}
-              </HomeSection>
-            )}
-            <HomeSection
-              title="Random albums"
-              action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  aria-label="Refresh random albums"
-                  data-testid="refresh-random-albums"
-                  onClick={() => setSeed((value) => value + 1)}
-                >
-                  <RefreshCw className="size-3.5" />
-                  Refresh
-                </Button>
+    <Page id="home-page" title="Home" className="flex flex-col gap-9">
+      <div>
+        <PageHeader title="Home">
+          {!empty && (
+            <Button
+              onClick={() =>
+                shuffleTrackIds(
+                  store.getSortedTracks().map((track) => track.id),
+                  "All tracks",
+                )
               }
             >
-              {randomAlbums.length === 0 ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Sparkles className="size-4" />
-                  No albums to discover yet.
-                </p>
-              ) : (
-                <AlbumRow albums={randomAlbums} testId="home-random-albums" />
-              )}
-            </HomeSection>
-          </>
+              <Shuffle />
+              Shuffle everything
+            </Button>
+          )}
+        </PageHeader>
+        {tileIds.length > 0 && (
+          <div className="grid grid-cols-2 gap-2 px-4 @2xl:gap-3 @2xl:px-7 @5xl:grid-cols-4">
+            {tileIds.map((id) => (
+              <AlbumTile key={id} albumId={id} />
+            ))}
+          </div>
         )}
       </div>
-    </div>
+      {empty ? (
+        <EmptyState
+          icon={<Disc3 />}
+          title="Your library is empty"
+          description="Music that is scanned, uploaded or downloaded appears here."
+        />
+      ) : (
+        <>
+          <AlbumShelf
+            title="Recently added"
+            albums={added.slice(0, SHELF_SIZE)}
+            testId="home-recently-added"
+          />
+          {recentTracks.length > 0 && <RecentTracks ids={recentTracks.slice(0, RECENT_TRACKS)} />}
+          <AlbumShelf title="Liked albums" albums={likedAlbums} testId="home-liked-albums" />
+          <AlbumShelf
+            title="Pulled from the shelf"
+            albums={picks}
+            testId="home-random-albums"
+            action={
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Refresh random albums"
+                data-testid="refresh-random-albums"
+                onClick={() => setSeed((value) => value + 1)}
+              >
+                <RefreshCw />
+              </Button>
+            }
+          />
+        </>
+      )}
+    </Page>
   );
 }

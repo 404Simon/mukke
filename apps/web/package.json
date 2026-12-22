@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/sofia-sans-extra-condensed": "^5.3.1",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.15.0",
     "class-variance-authority": "^0.7.1",

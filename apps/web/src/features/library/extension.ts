@@ -1,4 +1,4 @@
-import { ListMusic, ListPlus, Music2, Play, Search, User } from "lucide-react";
+import { Disc3, House, LibraryBig, ListMusic, ListPlus, MicVocal, Music2, Play, Search, User } from "lucide-react";
 import { Suspense, createElement, lazy } from "react";
 import { isTypingTarget, type Extension, type KeyBinding } from "../../shell/registry";
 import { moveListFocus, runListCommand } from "./list-control";
@@ -74,10 +74,12 @@ const keybindings: KeyBinding[] = [
 
 const extension: Extension = {
   nav: [
-    { id: "albums", label: "Albums", to: "/albums", icon: Music2, order: 10 },
-    { id: "artists", label: "Artists", to: "/artists", icon: User, order: 20 },
-    { id: "tracks", label: "Tracks", to: "/tracks", icon: ListMusic, order: 30 },
-    { id: "search", label: "Search", to: "/search", icon: Search, order: 40 },
+    { id: "home", label: "Home", to: "/", icon: House, order: 0, group: "main" },
+    { id: "search", label: "Search", to: "/search", icon: Search, order: 10, group: "main", phoneOnly: true },
+    { id: "library", label: "Library", to: "/library", icon: LibraryBig, order: 20, group: "main", phoneOnly: true },
+    { id: "albums", label: "Albums", to: "/albums", icon: Disc3, order: 0, group: "library" },
+    { id: "artists", label: "Artists", to: "/artists", icon: MicVocal, order: 10, group: "library" },
+    { id: "tracks", label: "Tracks", to: "/tracks", icon: Music2, order: 20, group: "library" },
   ],
   commands: [
     {
@@ -132,7 +134,7 @@ const extension: Extension = {
     },
   ],
   keybindings,
-  topbarRight: LibraryCommandHostSlot,
+  hosts: LibraryCommandHostSlot,
 };
 
 export default extension;

@@ -1,9 +1,9 @@
-import { Download, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
-import { useSession } from "../../data/session";
 import { usePlaylists } from "../../data/store";
 import { Button } from "../../ui/button";
-import { EmptyState } from "../../ui/empty-state";
+import { Page, PageHeader } from "../../ui/page";
+import { GuestEmpty, useIsGuest } from "../playlists/PageBits";
 import { JobsPanel } from "./JobsPanel";
 import { NO_PLAYLIST, PlaylistSelect } from "./PlaylistSelect";
 import { SearchPanel } from "./SearchPanel";
@@ -26,7 +26,7 @@ function hasFiles(event: DragEvent): boolean {
 }
 
 export function DownloadsPage() {
-  const role = useSession((state) => state.user?.role);
+  const guest = useIsGuest();
   const playlists = usePlaylists();
   const uploadFiles = useIngest((state) => state.uploadFiles);
   const [playlistId, setPlaylistId] = useState(storedPlaylist);
@@ -50,16 +50,8 @@ export function DownloadsPage() {
     }
   }, [playlistId, playlists]);
 
-  if (role !== "admin" && role !== "user") {
-    return (
-      <div className="p-6">
-        <EmptyState
-          icon={<Download className="size-5" />}
-          title="Not available for guests"
-          description="Sign in with an account to download and upload music."
-        />
-      </div>
-    );
+  if (guest) {
+    return <GuestEmpty description="Sign in with an account to download and upload music." />;
   }
 
   const targetPlaylist = playlistId === NO_PLAYLIST ? null : playlistId;
@@ -99,27 +91,20 @@ export function DownloadsPage() {
   }
 
   return (
-    <div
-      data-testid="downloads-page"
-      className="relative flex h-full min-h-0 flex-col"
-      onDragEnter={onDragEnter}
-      onDragOver={onDragOver}
-      onDragLeave={onDragLeave}
-      onDrop={onDrop}
-    >
-      <header className="flex shrink-0 flex-wrap items-end justify-between gap-3 border-b border-border p-4 sm:p-6">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Downloads</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Search YouTube Music, import a URL or upload audio files.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <PlaylistSelect value={playlistId} onChange={setPlaylistId} />
+    <Page id="downloads-page" title="Add music">
+      <div
+        className="min-h-[calc(100dvh-10rem)]"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
+        <PageHeader title="Add music">
           <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="size-4" />
+            <Upload />
             Upload files
           </Button>
+          <PlaylistSelect value={playlistId} onChange={setPlaylistId} />
           <input
             ref={fileInputRef}
             type="file"
@@ -130,24 +115,23 @@ export function DownloadsPage() {
             className="sr-only"
             onChange={onFileChange}
           />
-        </div>
-      </header>
-      <div className="shrink-0 border-b border-border p-4 sm:px-6 sm:py-4">
-        <SearchPanel playlistId={targetPlaylist} />
-        <UploadList />
-      </div>
-      <JobsPanel />
-      {dragOver && (
-        <div
-          data-testid="drop-overlay"
-          className="pointer-events-none absolute inset-0 z-40 grid place-items-center bg-primary/10 p-6"
-        >
-          <div className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-primary bg-background/90 px-4 py-3 text-sm font-medium text-foreground shadow-md">
-            <Upload className="size-4" />
-            Drop audio files to upload
+        </PageHeader>
+        <div className="grid gap-x-10 gap-y-8 px-4 @2xl:px-7 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <SearchPanel playlistId={targetPlaylist} />
+          <div className="min-w-0">
+            <UploadList />
+            <JobsPanel />
           </div>
         </div>
-      )}
-    </div>
+        {dragOver && (
+          <div
+            data-testid="drop-overlay"
+            className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-primary text-primary-foreground"
+          >
+            <p className="poster text-7xl">Drop it</p>
+          </div>
+        )}
+      </div>
+    </Page>
   );
 }

@@ -8,7 +8,7 @@ export function UploadList() {
   const dismissUpload = useIngest((state) => state.dismissUpload);
   if (uploads.length === 0) return null;
   return (
-    <section aria-label="Uploads" data-testid="upload-list" className="mt-3 flex flex-col gap-2">
+    <section aria-label="Uploads" data-testid="upload-list" className="mb-8 flex flex-col gap-4">
       {uploads.map((entry) => {
         const percent =
           entry.status === "done"
@@ -21,11 +21,11 @@ export function UploadList() {
             key={entry.id}
             data-testid="upload-item"
             data-status={entry.status}
-            className="rounded-[var(--radius-md)] border border-border bg-card px-3 py-2 shadow-xs"
+            
           >
             <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.name}</span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular">
+              <span className="min-w-0 flex-1 truncate font-medium">{entry.name}</span>
+              <span className="shrink-0 text-sm text-muted-foreground tabular">
                 {entry.status === "error"
                   ? "Failed"
                   : entry.status === "done"
@@ -33,7 +33,7 @@ export function UploadList() {
                     : `${percent}%`}
               </span>
               {entry.status === "done" ? (
-                <Check className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <Check className="size-5 shrink-0 text-success" />
               ) : entry.status === "error" ? (
                 <Button
                   variant="ghost"
@@ -52,14 +52,14 @@ export function UploadList() {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percent}
-              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+              className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-foreground/15"
             >
               <div
-                className="h-full origin-left bg-primary transition-transform duration-200"
+                className="h-full origin-left bg-tint transition-transform duration-200"
                 style={{ transform: `scaleX(${percent / 100})` }}
               />
             </div>
-            <p className="mt-1 text-[11px] text-muted-foreground tabular">
+            <p className="mt-1 text-sm text-muted-foreground tabular">
               {formatBytes(entry.loaded)} / {formatBytes(entry.size)}
               {entry.error !== undefined ? ` · ${entry.error}` : ""}
             </p>

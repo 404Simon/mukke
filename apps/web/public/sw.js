@@ -1,4 +1,4 @@
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL_CACHE = `mukke-shell-${VERSION}`;
 const ASSET_CACHE = `mukke-assets-${VERSION}`;
 const ARTWORK_CACHE = `mukke-artwork-${VERSION}`;

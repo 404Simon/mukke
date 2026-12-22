@@ -16,11 +16,21 @@ export function useMediaQuery(query: string): boolean {
 
 export function useLayoutMode(): LayoutMode {
   const rail = useMediaQuery("(width >= 48rem)");
-  const full = useMediaQuery("(width >= 64rem)");
-  return full ? "full" : rail ? "rail" : "phone";
+  const full = useMediaQuery("(width >= 64rem) and (height >= 30rem)");
+  const shortLandscape = useMediaQuery("(orientation: landscape) and (height < 30rem)");
+  return full ? "full" : rail || shortLandscape ? "rail" : "phone";
 }
 
-export function cssPx(name: string, fallback: number): number {
-  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
-  return Number.isFinite(value) ? value : fallback;
+function subscribeResize(onChange: () => void): () => void {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+function rowHeight(): number {
+  const token = getComputedStyle(document.documentElement).getPropertyValue("--row-h");
+  return Number.parseFloat(token) || 56;
+}
+
+export function useRowHeight(): number {
+  return useSyncExternalStore(subscribeResize, rowHeight);
 }

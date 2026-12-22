@@ -26,7 +26,7 @@ export function toast(options: ToastOptions): string {
             children: options.action.label,
             onClick: options.action.onClick,
             className:
-              "ml-auto min-h-(--hit) min-w-(--hit) rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent",
+              "ml-auto min-h-(--hit) min-w-(--hit) rounded-full bg-background/15 px-3 text-xs font-semibold hover:bg-background/25",
           },
   });
 }
@@ -37,24 +37,24 @@ function ToastViewport() {
     <BaseToast.Portal>
       <BaseToast.Viewport
         data-slot="toast-viewport"
-        className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 z-[100] flex w-[min(24rem,calc(100vw-1rem))] -translate-x-1/2 flex-col gap-2 outline-none md:top-auto md:right-4 md:bottom-[calc(var(--player-height)+1rem)] md:left-auto md:w-full md:max-w-sm md:translate-x-0"
+        className="fixed top-[calc(env(safe-area-inset-top)+0.5rem)] left-1/2 z-[100] flex w-[min(24rem,calc(100vw-1rem))] -translate-x-1/2 flex-col gap-2 outline-none md:top-auto md:right-4 md:bottom-[calc(var(--player-height)+1.25rem)] md:left-auto md:w-full md:max-w-sm md:translate-x-0"
       >
         {manager.toasts.map((item) => (
           <BaseToast.Root
             key={item.id}
             toast={item}
             data-slot="toast"
-            className="glass rounded-[var(--radius-md)] border border-border bg-card p-3 text-card-foreground shadow-lg"
+            className="rounded-xl bg-foreground p-1.5 pl-4 text-background shadow-xl transition-[transform,opacity] duration-200 data-[ending-style]:opacity-0 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0"
           >
-            <BaseToast.Content className="flex items-start gap-3">
-              <div className="flex-1">
-                <BaseToast.Title className="text-sm font-medium" />
-                <BaseToast.Description className="mt-0.5 text-sm text-muted-foreground" />
+            <BaseToast.Content className="flex items-center gap-2">
+              <div className="flex-1 py-1.5">
+                <BaseToast.Title className="text-sm font-semibold" />
+                <BaseToast.Description className="text-sm opacity-75" />
               </div>
-              <BaseToast.Action className="min-h-(--hit) min-w-(--hit) rounded-[var(--radius-sm)] border border-border px-2 py-1 text-xs font-medium hover:bg-accent" />
+              <BaseToast.Action className="min-h-(--hit) min-w-(--hit) rounded-full bg-background/15 px-3 text-xs font-semibold hover:bg-background/25" />
               <BaseToast.Close
                 aria-label="Dismiss notification"
-                className="inline-flex min-h-(--hit) min-w-(--hit) items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+                className="inline-flex min-h-(--hit) min-w-(--hit) items-center justify-center rounded-full opacity-75 hover:bg-background/15 hover:opacity-100"
               >
                 <X className="size-4" />
               </BaseToast.Close>

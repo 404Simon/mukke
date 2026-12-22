@@ -1,4 +1,4 @@
-import { Check, Laptop, Monitor, Smartphone, Speaker } from "lucide-react";
+import { Check, Laptop, Monitor, Smartphone, MonitorSpeaker } from "lucide-react";
 import { sendFrame } from "../../data/ws";
 import { Button } from "../../ui/button";
 import {
@@ -9,6 +9,7 @@ import {
   MenuTrigger,
 } from "../../ui/menu";
 import { toast } from "../../ui/toast";
+import { cn } from "../../ui/utils";
 import { useConnectUi } from "./state";
 
 function ClientIcon({
@@ -46,13 +47,14 @@ export default function DevicePicker() {
             <Button
               variant="ghost"
               size="icon"
+              className={cn("text-foreground/75 hover:text-foreground", otherActive && "bg-foreground/15 text-foreground")}
               data-testid="connect-device-picker"
               aria-label={triggerLabel}
               title={triggerLabel}
             />
           }
         >
-          <Speaker className="size-4 shrink-0" />
+          <MonitorSpeaker />
         </MenuTrigger>
         <MenuContent align="end">
           <MenuLabel>Devices</MenuLabel>
@@ -84,13 +86,13 @@ export default function DevicePicker() {
                   }
                 }}
               >
-                <ClientIcon client={device.client} className="size-4 shrink-0 text-muted-foreground" />
+                <ClientIcon client={device.client} className="size-(--icon) shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{device.name}</span>
                 {device.id === selfDeviceId && (
                   <span className="shrink-0 text-xs text-muted-foreground">this device</span>
                 )}
                 {isActive && (
-                  <Check data-testid="connect-device-active" className="size-4 shrink-0 text-primary" />
+                  <Check data-testid="connect-device-active" className="size-(--icon) shrink-0 text-tint" />
                 )}
               </MenuItem>
             );
@@ -98,7 +100,7 @@ export default function DevicePicker() {
           {eternalEnabled && (
             <p
               data-testid="connect-eternal-note"
-              className="border-t border-border px-2 pt-1.5 pb-1 text-xs text-muted-foreground"
+              className="px-2.5 pt-1.5 pb-1 text-xs text-muted-foreground"
             >
               Eternal mode restarts on the new device
             </p>

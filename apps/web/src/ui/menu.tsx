@@ -34,7 +34,7 @@ export function MenuContent({
         <BaseMenu.Popup
           data-slot="menu-content"
           className={cn(
-            "glass max-w-[calc(100dvw-1rem)] min-w-44 rounded-[var(--radius-md)] border border-border bg-card p-1 text-card-foreground shadow-md outline-none",
+            "glass max-w-[calc(100dvw-1rem)] min-w-52 rounded-lg p-1.5 text-foreground shadow-xl ring-1 ring-foreground/10 outline-none",
             className,
           )}
           {...props}
@@ -52,7 +52,7 @@ export function MenuItem({
     <BaseMenu.Item
       data-slot="menu-item"
       className={cn(
-        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-2 rounded-[var(--radius-sm)] px-2 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
+        "relative flex min-h-(--control-h) cursor-pointer select-none items-center gap-3 rounded-md px-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-64",
         className,
       )}
       {...props}
@@ -71,7 +71,7 @@ export function MenuSeparator({
   return (
     <BaseMenu.Separator
       data-slot="menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-border", className)}
+      className={cn("mx-1 my-1.5 h-px bg-foreground/10", className)}
       {...props}
     />
   );

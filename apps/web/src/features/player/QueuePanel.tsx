@@ -12,8 +12,9 @@ import {
 } from "react";
 import { player, type QueueItem } from "../../audio";
 import { useTrack } from "../../data/store";
+import { useRowHeight } from "../../shell/media";
 import { showContextMenuAt } from "../library/context-menu";
-import { AddToPlaylistMenuItems } from "../playlists";
+import { TrackMenuItems } from "../library/TrackMenuItems";
 import { Button } from "../../ui/button";
 import {
   ContextMenu,
@@ -24,8 +25,8 @@ import {
 } from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
 import { cn } from "../../ui/utils";
+import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
-import { ArtistNames } from "./TrackInfo";
 import { usePlayerSelector } from "./player-hooks";
 import {
   buildQueueDropLayout,
@@ -39,8 +40,7 @@ import {
   type QueueRow,
 } from "./player-utils";
 
-const HEADER_HEIGHT = 28;
-const ITEM_HEIGHT = 56;
+const HEADER_HEIGHT = 44;
 const AUTOSCROLL_EDGE_PX = 56;
 const AUTOSCROLL_STEP_PX = 12;
 const SWIPE_START_PX = 8;
@@ -93,15 +93,15 @@ function CurrentItem({
   const track = useTrack(item.trackId);
   const title = track?.title ?? "Unknown track";
   return (
-    <div data-testid="queue-current" className="border-b border-border px-3 py-2.5">
-      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        Now playing{contextLabel === null ? "" : ` · ${contextLabel}`}
+    <div data-testid="queue-current" className="mx-2 mb-1 rounded-lg bg-foreground/8 p-3">
+      <p className="mb-2 truncate text-sm font-semibold text-muted-foreground">
+        {contextLabel === null ? "Now playing" : `Playing from ${contextLabel}`}
       </p>
       <div className="flex items-center gap-2.5">
-        <Cover artworkId={track?.artworkId} alt={title} className="size-10" sizes="40px" />
+        <Cover artworkId={track?.artworkId} alt={title} className="size-12" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate font-medium">{title}</p>
+          <p className="truncate text-sm text-muted-foreground">
             <ArtistNames ids={track?.artistIds ?? []} />
           </p>
         </div>
@@ -159,6 +159,7 @@ const QueueItemRow = memo(function QueueItemRow({
   const resetSwipe = () => {
     swipeRef.current = null;
     if (contentRef.current !== null) {
+      delete contentRef.current.parentElement?.dataset.swiping;
       contentRef.current.style.transform = "";
       contentRef.current.style.transition = "";
     }
@@ -217,6 +218,7 @@ const QueueItemRow = memo(function QueueItemRow({
         return;
       }
       swipe.active = true;
+      event.currentTarget.dataset.swiping = "";
       if (contentRef.current !== null) contentRef.current.style.transition = "none";
     }
     const offset = Math.min(0, Math.max(-SWIPE_MAX_PX, dx));
@@ -276,21 +278,21 @@ const QueueItemRow = memo(function QueueItemRow({
         player.jump(queueIndex);
       }}
       className={cn(
-        "group relative h-14 touch-pan-y overflow-hidden border-b border-border/60 outline-none",
+        "group relative mx-2 h-(--row-h) touch-pan-y overflow-hidden rounded-md -outline-offset-2",
         dragging && "opacity-50",
       )}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 flex w-28 items-center justify-end bg-red-600 pr-5 text-white"
+        className="pointer-events-none absolute inset-y-0 right-0 flex w-28 items-center justify-end pr-5 text-danger opacity-0 group-data-[swiping]:opacity-100"
       >
         <Trash2 className="size-5" />
       </div>
       <div
         ref={contentRef}
         className={cn(
-          "relative flex h-full items-center gap-2 bg-background px-2 transition-transform duration-150 ease-out group-hover:bg-accent/40 group-focus-visible:bg-accent/60",
-          isCurrent && "bg-accent/30",
+          "relative flex h-full items-center gap-2 rounded-md px-1 transition-transform duration-150 ease-out group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
+          isCurrent && "bg-foreground/10 text-tint",
         )}
       >
         <button
@@ -304,18 +306,18 @@ const QueueItemRow = memo(function QueueItemRow({
           onPointerUp={onGripPointerUp}
           onPointerCancel={onGripPointerCancel}
           onClick={(event) => event.stopPropagation()}
-          className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
         >
           <GripVertical className="size-4" />
         </button>
-        <Cover artworkId={track?.artworkId} alt={title} className="size-9" sizes="36px" />
+        <Cover artworkId={track?.artworkId} alt={title} className="size-10" />
         <div data-testid={isCurrent ? "queue-current" : undefined} className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{title}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate font-medium">{title}</p>
+          <p className="truncate text-sm text-muted-foreground">
             <ArtistNames ids={track?.artistIds ?? []} />
           </p>
         </div>
-        <span className="hidden w-10 shrink-0 text-right text-xs text-muted-foreground tabular sm:block">
+        <span className="hidden w-10 shrink-0 text-right text-sm text-muted-foreground tabular sm:block">
           {track === undefined ? "" : formatTime(track.durationMs)}
         </span>
         <Button
@@ -352,6 +354,7 @@ export default function QueuePanel({
   onClose?: () => void;
 } = {}) {
   const queue = usePlayerSelector((state) => state.queue);
+  const rowHeight = useRowHeight();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
     itemId: string;
@@ -383,13 +386,13 @@ export default function QueuePanel({
     [fullscreenRows, queue.items, queue.index],
   );
   const dropLayout = useMemo(
-    () => (fullscreen ? null : buildQueueDropLayout(rows, HEADER_HEIGHT, ITEM_HEIGHT)),
-    [fullscreen, rows],
+    () => (fullscreen ? null : buildQueueDropLayout(rows, HEADER_HEIGHT, rowHeight)),
+    [fullscreen, rows, rowHeight],
   );
   const currentItem = queue.items[queue.index];
   const estimateSize = useCallback(
-    (index: number) => (rows[index]?.type === "header" ? HEADER_HEIGHT : ITEM_HEIGHT),
-    [rows],
+    (index: number) => (rows[index]?.type === "header" ? HEADER_HEIGHT : rowHeight),
+    [rows, rowHeight],
   );
   const getScrollElement = useCallback(() => parentRef.current, []);
   const virtualizer = useVirtualizer({
@@ -454,7 +457,7 @@ export default function QueuePanel({
       }
       const listY = scroller.scrollTop + (event.clientY - rect.top);
       const found = fullscreen
-        ? findFullscreenDropTarget(rows.length, listY, ITEM_HEIGHT, targetScratchRef.current)
+        ? findFullscreenDropTarget(rows.length, listY, rowHeight, targetScratchRef.current)
         : dropLayout === null
           ? null
           : findDropTarget(dropLayout, listY, targetScratchRef.current);
@@ -471,7 +474,7 @@ export default function QueuePanel({
       dropTargetRef.current = next;
       setDropTarget(next);
     },
-    [dropLayout, fullscreen, rows.length],
+    [dropLayout, fullscreen, rows.length, rowHeight],
   );
 
   const onGripPointerUp = useCallback(
@@ -540,7 +543,7 @@ export default function QueuePanel({
         }}
       >
         <div data-testid="queue-panel" className="flex h-full min-h-0 flex-col">
-          <div className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2">
+          <div className="flex shrink-0 items-center gap-2 px-4 pt-1 pb-3">
             {onClose !== undefined && (
               <Button
                 variant="ghost"
@@ -554,17 +557,15 @@ export default function QueuePanel({
               </Button>
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {fullscreen ? "Queue" : queue.contextLabel ?? "Queue"}
-              </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="poster truncate pt-1 text-3xl">Queue</p>
+              <p className="truncate text-sm text-muted-foreground">
                 {fullscreen && queue.contextLabel !== null
                   ? `${queue.contextLabel} · ${countLabel}`
                   : countLabel}
               </p>
             </div>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               data-testid="queue-clear"
               disabled={queue.items.length === 0}
@@ -574,9 +575,9 @@ export default function QueuePanel({
             </Button>
           </div>
           {queue.items.length === 0 ? (
-            <div className="p-3">
+            <div className="grid flex-1 place-items-center">
               <EmptyState
-                icon={<ListMusic className="size-5" />}
+                icon={<ListMusic />}
                 title="Queue is empty"
                 description="Play an album, playlist or track to fill the queue."
               />
@@ -586,9 +587,9 @@ export default function QueuePanel({
               {!fullscreen && currentItem !== undefined && (
                 <CurrentItem item={currentItem} contextLabel={queue.contextLabel} />
               )}
-              <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
+              <div ref={parentRef} className="min-h-0 flex-1 overflow-auto overscroll-contain pb-4">
                 {rows.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-muted-foreground">
+                  <p className="px-3 py-4 text-center text-sm text-muted-foreground">
                     Nothing up next
                   </p>
                 ) : (
@@ -606,7 +607,7 @@ export default function QueuePanel({
                           }}
                         >
                           {row.type === "header" ? (
-                            <div className="flex h-7 items-end px-3 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            <div className="flex h-full items-end px-4 pb-1.5 text-sm font-semibold text-muted-foreground">
                               {row.label}
                             </div>
                           ) : (
@@ -638,10 +639,10 @@ export default function QueuePanel({
       <ContextMenuContent>
         {menu !== null && (
           <>
-            <ContextMenuItem onClick={() => player.jump(menu.queueIndex)}>Play</ContextMenuItem>
-            <AddToPlaylistMenuItems trackIds={[menu.trackId]} />
+            <TrackMenuItems trackIds={[menu.trackId]} onPlay={() => player.jump(menu.queueIndex)} />
             <ContextMenuSeparator />
             <ContextMenuItem onClick={() => player.removeFromQueue([menu.itemId])}>
+              <X className="size-(--icon)" />
               Remove from queue
             </ContextMenuItem>
           </>
