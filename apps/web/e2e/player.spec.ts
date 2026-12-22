@@ -178,6 +178,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   ).toBeVisible();
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(new RegExp(`/playlists/${playlistId}$`));
+  await expect(page.getByTestId("now-playing")).toHaveCount(0);
 
   const eternalButton = page.getByTestId("player-eternal");
   await eternalButton.click();

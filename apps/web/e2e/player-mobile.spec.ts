@@ -152,6 +152,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
+  await expect(page.getByTestId("now-playing")).toHaveCount(0);
   await narrow();
 
   const boxAgain = await bar.boundingBox();
@@ -174,6 +175,7 @@ test("compact bar in a narrow container: tap opens, swipe left is next, swipe up
   await expect(page).toHaveURL(/\/now-playing$/);
   await page.getByTestId("now-playing-back").click();
   await expect(page).toHaveURL(/\/playlists\//);
+  await expect(page.getByTestId("now-playing")).toHaveCount(0);
   await narrow();
 
   const toggle = page.getByTestId("player-toggle");
@@ -399,6 +401,79 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
     await expect(queue).toHaveCount(0);
     await expect(nowPlaying.getByTestId("now-playing-title")).toHaveText("Noon");
     await expect(nowPlaying.getByTestId("player-toggle")).toBeVisible();
+
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("phone full player slides over the page and follows a pull down", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: origin(),
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await loginPhone(page);
+    await startNight(page);
+    const pageUrl = page.url();
+    const sheet = page.getByTestId("now-playing");
+    const sheetTop = async () => Math.round((await sheet.boundingBox())?.y ?? -1);
+    const row = page.getByTestId("playlist-item").first();
+    await row.evaluate((element) => element.setAttribute("data-kept", "true"));
+
+    await page.getByTestId("player-cover").tap();
+    await expect(page).toHaveURL(/\/now-playing$/);
+    await expect.poll(sheetTop).toBe(0);
+    await expect(row).toHaveAttribute("data-kept", "true");
+
+    const session = await context.newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x: 206, y, id: 1 }],
+      });
+
+    await touch("touchStart", 300);
+    await touch("touchMove", 340);
+    await touch("touchMove", 360);
+    await expect.poll(sheetTop).toBe(60);
+    await page.waitForTimeout(400);
+    await touch("touchMove", 350);
+    await touch("touchEnd");
+    await expect.poll(sheetTop).toBe(0);
+    await expect(page).toHaveURL(/\/now-playing$/);
+
+    await touch("touchStart", 300);
+    await touch("touchMove", 400);
+    await touch("touchMove", 500);
+    await expect.poll(sheetTop).toBe(200);
+    await page.waitForTimeout(200);
+    await touch("touchEnd");
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(pageUrl);
+    await expect(row).toHaveAttribute("data-kept", "true");
+
+    await page.getByTestId("player-cover").tap();
+    await expect.poll(sheetTop).toBe(0);
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("combobox")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+    await expect(sheet).toBeVisible();
+    await expect.poll(() => page.evaluate(() => history.state.mukkeOverlay)).toBeUndefined();
+
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await page.goForward();
+    await expect(sheet).toBeVisible();
+    await sheet.getByRole("link").last().click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/albums\//);
 
     expect(errors).toEqual([]);
   } finally {

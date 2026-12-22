@@ -31,7 +31,6 @@ export function TrackInfo({ compact = false, onOpen }: { compact?: boolean; onOp
             className={cn("rounded-md", compact ? "size-11" : "size-14")}
             sizes="64px"
             eager
-            transitionName="player-cover"
           />
         </button>
       )}

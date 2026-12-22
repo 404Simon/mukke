@@ -22,6 +22,7 @@ import { AccountButton } from "./account-menu";
 import { loadExtensions } from "./extension";
 import { useLayoutMode, type LayoutMode } from "./media";
 import { NavRail, Sidebar, TabBar } from "./navigation";
+import { useNowPlayingOpen } from "./now-playing";
 import { dispatchKeyBinding, useRegistry } from "./registry";
 import { RouteSkeleton } from "./route-skeleton";
 import { ShortcutHelp } from "./shortcut-help";
@@ -287,6 +288,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const firstSync = useSyncStatus((state) => state.syncing && state.firstSync);
   const tabRoot = useNavItems("main").some((item) => item.to === pathname);
   const immersive = pathname === "/now-playing";
+  const nowPlayingOpen = useNowPlayingOpen();
   const phone = mode === "phone";
   const content = ready && !firstSync ? children : <RouteSkeleton />;
 
@@ -294,36 +296,38 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex h-full min-h-0 flex-col bg-sidebar">
       <DeviceLockBanner />
       <SyncProgress />
-      {immersive ? (
-        <main className="min-h-0 flex-1">{content}</main>
-      ) : (
-        <>
-          <div className={cn("flex min-h-0 flex-1", !phone && "gap-2 pt-2 pr-2")}>
-            {mode === "full" && <Sidebar />}
-            {mode === "rail" && <NavRail />}
-            <div
-              className={cn(
-                "relative min-w-0 flex-1 overflow-hidden bg-background",
-                !phone && "rounded-xl first:ml-2",
-                phone && tabRoot && "[--page-top:0.25rem]",
-              )}
-            >
-              <Topbar mode={mode} tabRoot={tabRoot} />
-              <main className="h-full">{content}</main>
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {immersive ? (
+          <main className="h-full">{content}</main>
+        ) : (
+          <div inert={nowPlayingOpen} className="flex h-full flex-col">
+            <div className={cn("flex min-h-0 flex-1", !phone && "gap-2 pt-2 pr-2")}>
+              {mode === "full" && <Sidebar />}
+              {mode === "rail" && <NavRail />}
+              <div
+                className={cn(
+                  "relative min-w-0 flex-1 overflow-hidden bg-background",
+                  !phone && "rounded-xl first:ml-2",
+                  phone && tabRoot && "[--page-top:0.25rem]",
+                )}
+              >
+                <Topbar mode={mode} tabRoot={tabRoot} />
+                <main className="h-full">{content}</main>
+              </div>
+              {!phone && <RightPanel />}
             </div>
-            {!phone && <RightPanel />}
+            <footer data-slot="player-bar" className={cn("shrink-0", phone ? "px-2 pt-2" : "p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]")}>
+              {playerBar.map((Slot, index) => (
+                <Slot key={index} />
+              ))}
+            </footer>
+            {phone && <TabBar />}
           </div>
-          <footer data-slot="player-bar" className={cn("shrink-0", phone ? "px-2 pt-2" : "p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]")}>
-            {playerBar.map((Slot, index) => (
-              <Slot key={index} />
-            ))}
-          </footer>
-          {phone && <TabBar />}
-        </>
-      )}
-      {hosts.map((Host, index) => (
-        <Host key={index} />
-      ))}
+        )}
+        {hosts.map((Host, index) => (
+          <Host key={index} />
+        ))}
+      </div>
       <ShortcutHelp />
       {paletteOpen && (
         <Suspense fallback={null}>

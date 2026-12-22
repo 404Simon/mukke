@@ -62,6 +62,7 @@ export function useSwipeDismiss({
     const element = targetRef.current;
     if (element === null) return;
     const distance = Math.max(0, along * direction);
+    element.style.transitionDuration = "0s";
     element.style.transform =
       axis === "y"
         ? `translateY(${distance}px)`
@@ -73,7 +74,10 @@ export function useSwipeDismiss({
     if (drag === null || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
     const element = targetRef.current;
-    if (element !== null) element.style.transform = "";
+    if (element !== null) {
+      element.style.transitionDuration = "";
+      element.style.transform = "";
+    }
     if (cancelled) return;
     const raw =
       axis === "y"

@@ -117,18 +117,20 @@ vi.mock("../../shell/registry", () => ({
 vi.mock("@tanstack/react-router", () => ({
   Link: () => null,
   useRouter: () => ({
+    state: { location: { pathname: "/" } },
+    navigate: ({ mask }: { mask: { to: string } }) => {
+      fake.calls.push.push(mask.to);
+      return Promise.resolve();
+    },
     history: {
-      push: (path: string) => {
-        fake.calls.push.push(path);
-      },
       canGoBack: () => true,
       back: () => undefined,
       forward: () => undefined,
     },
   }),
   useRouterState: (options: {
-    select: (state: { location: { pathname: string } }) => unknown;
-  }) => options.select({ location: { pathname: "/" } }),
+    select: (state: { location: { pathname: string; state: object } }) => unknown;
+  }) => options.select({ location: { pathname: "/", state: {} } }),
 }));
 
 const rafQueue = new Map<number, FrameRequestCallback>();

@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { ChevronDown, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
-import { useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import { useLayoutMode, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
@@ -12,7 +12,6 @@ import { Cover } from "../playlists/Cover";
 import { EternalButton, RepeatButton, ShuffleButton } from "./ModeButtons";
 import { NowPlayingTitle } from "./NowPlayingTitle";
 import { PhoneNowPlaying } from "./PhoneNowPlaying";
-import { transitionNavigate } from "./navigation";
 import { EternalTab, LyricsTab, QueueTab } from "./panels";
 import { SeekBar } from "./SeekBar";
 import { useCurrentTrack } from "./TrackInfo";
@@ -53,23 +52,19 @@ function Backdrop({ artworkId }: { artworkId: string | null | undefined }) {
   );
 }
 
-export function NowPlayingPage() {
+export function NowPlayingPage({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const phone = useLayoutMode() === "phone";
   const tall = useMediaQuery("(max-aspect-ratio: 5/6)");
   const { trackId, track, artworkId } = useCurrentTrack();
   const tone = useArtworkTone(artworkId, track?.title);
-  const goBack = () => {
-    transitionNavigate(() => {
-      if (router.history.canGoBack()) router.history.back();
-      else router.history.push("/");
-    });
-  };
   return (
     <div
+      ref={rootRef}
       data-testid="now-playing"
       style={tone}
-      className="toned inked relative h-full overflow-hidden bg-background"
+      className="toned inked relative h-full overflow-hidden bg-background transition-transform duration-300 ease-out will-change-transform"
     >
       <Backdrop artworkId={artworkId} />
       {trackId === null ? (
@@ -81,9 +76,9 @@ export function NowPlayingPage() {
           />
         </div>
       ) : phone || tall ? (
-        <PhoneNowPlaying goBack={goBack} />
+        <PhoneNowPlaying sheetRef={rootRef} onClose={onClose} />
       ) : (
-        <WideNowPlaying goBack={goBack} />
+        <WideNowPlaying onClose={onClose} />
       )}
     </div>
   );
@@ -92,7 +87,7 @@ export function NowPlayingPage() {
 const HINGE_LAYOUT =
   "[@media(horizontal-viewport-segments:2)]:p-0 [@media(horizontal-viewport-segments:2)]:gap-x-0 [@media(horizontal-viewport-segments:2)]:[grid-template-areas:'cover_gap_panel'_'controls_gap_panel'] [@media(horizontal-viewport-segments:2)]:[grid-template-columns:env(viewport-segment-right_0_0)_calc(env(viewport-segment-left_1_0)-env(viewport-segment-right_0_0))_minmax(0,1fr)] [@media(vertical-viewport-segments:2)]:p-0 [@media(vertical-viewport-segments:2)]:[grid-template-areas:'cover'_'.'_'controls'_'panel'] [@media(vertical-viewport-segments:2)]:[grid-template-rows:env(viewport-segment-height_0_0)_calc(env(viewport-segment-top_0_1)-env(viewport-segment-bottom_0_0))_auto_minmax(0,1fr)] [@media(vertical-viewport-segments:2)]:[grid-template-columns:minmax(0,1fr)]";
 
-function WideNowPlaying({ goBack }: { goBack: () => void }) {
+function WideNowPlaying({ onClose }: { onClose: () => void }) {
   const { track, artworkId, album } = useCurrentTrack();
   const showVolume = useMediaQuery("(hover: hover) and (pointer: fine)");
   const [tab, setTab] = useState(storedTab);
@@ -116,7 +111,7 @@ function WideNowPlaying({ goBack }: { goBack: () => void }) {
           data-testid="now-playing-back"
           aria-label="Back"
           title="Close player"
-          onClick={goBack}
+          onClick={onClose}
         >
           <ChevronDown />
         </Button>
@@ -151,7 +146,6 @@ function WideNowPlaying({ goBack }: { goBack: () => void }) {
             className="size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
             sizes="(min-width: 1536px) 720px, 45vw"
             eager
-            transitionName="player-cover"
           />
         </section>
         <section

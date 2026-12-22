@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { toneOfText, toneStyle } from "../../ui/tone";
 import { cn } from "../../ui/utils";
 
@@ -10,25 +10,21 @@ export function Cover({
   className,
   sizes = "48px",
   eager = false,
-  transitionName,
 }: {
   artworkId?: string | null;
   alt: string;
   className?: string;
   sizes?: string;
   eager?: boolean;
-  transitionName?: string;
 }) {
   const [failedId, setFailedId] = useState<string | null>(null);
-  const transition: CSSProperties | undefined =
-    transitionName === undefined ? undefined : { viewTransitionName: transitionName };
 
   if (artworkId === undefined || artworkId === null || failedId === artworkId) {
     return (
       <div
         data-slot="cover-fallback"
         aria-hidden="true"
-        style={{ ...toneStyle(toneOfText(alt)), ...transition }}
+        style={toneStyle(toneOfText(alt))}
         className={cn(
           "toned @container-[size] shrink-0 overflow-hidden rounded-sm bg-poster",
           className,
@@ -56,7 +52,6 @@ export function Cover({
         fetchPriority={eager ? "high" : undefined}
         decoding="async"
         draggable={false}
-        style={transition}
         className="size-full object-cover"
         onError={() => setFailedId(artworkId)}
       />

@@ -1,7 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { activateScope } from "../../shell/registry";
-import { setOpenNowPlaying, transitionNavigate } from "./navigation";
+import { setOpenNowPlaying } from "./navigation";
+import { NowPlayingSheet } from "./NowPlayingSheet";
 import { useDocumentTitle } from "./player-hooks";
 import { useCurrentTrack } from "./TrackInfo";
 import { useWaveform } from "./waveform";
@@ -13,12 +14,19 @@ export default function PlayerHost() {
   useEffect(() => {
     const releaseScope = activateScope("player");
     const releaseNavigation = setOpenNowPlaying(() => {
-      transitionNavigate(() => router.history.push("/now-playing"));
+      if (router.state.location.pathname === "/now-playing") return;
+      void router.navigate({
+        to: ".",
+        search: true,
+        state: { nowPlaying: true },
+        mask: { to: "/now-playing" },
+        resetScroll: false,
+      });
     });
     return () => {
       releaseNavigation();
       releaseScope();
     };
   }, [router]);
-  return null;
+  return <NowPlayingSheet />;
 }

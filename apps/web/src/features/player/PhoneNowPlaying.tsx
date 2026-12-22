@@ -1,5 +1,5 @@
 import { ChevronDown, ListMusic, MicVocal, Waypoints } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState, type RefObject } from "react";
 import { Button } from "../../ui/button";
 import { useSwipeDismiss } from "../../ui/swipe-dismiss";
 import DevicePicker from "../connect/DevicePicker";
@@ -14,12 +14,17 @@ import { Transport } from "./Transport";
 
 type View = "cover" | "lyrics" | "eternal" | "queue";
 
-export function PhoneNowPlaying({ goBack }: { goBack: () => void }) {
+export function PhoneNowPlaying({
+  sheetRef,
+  onClose,
+}: {
+  sheetRef: RefObject<HTMLDivElement | null>;
+  onClose: () => void;
+}) {
   const { track, artworkId, album } = useCurrentTrack();
   const contextLabel = usePlayerSelector((state) => state.queue.contextLabel);
   const [view, setView] = useState<View>("cover");
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const swipe = useSwipeDismiss({ axis: "y", direction: 1, targetRef: rootRef, onClose: goBack });
+  const swipe = useSwipeDismiss({ axis: "y", direction: 1, targetRef: sheetRef, onClose });
   const toggle = (next: View) => setView((current) => (current === next ? "cover" : next));
 
   if (view === "queue") {
@@ -34,10 +39,7 @@ export function PhoneNowPlaying({ goBack }: { goBack: () => void }) {
   }
 
   return (
-    <div
-      ref={rootRef}
-      className="relative flex h-full flex-col gap-3 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
-    >
+    <div className="relative flex h-full flex-col gap-3 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header {...swipe} className="flex shrink-0 touch-none items-center gap-2">
         <Button
           variant="ghost"
@@ -45,7 +47,7 @@ export function PhoneNowPlaying({ goBack }: { goBack: () => void }) {
           data-testid="now-playing-back"
           aria-label="Back"
           className="-ml-2"
-          onClick={goBack}
+          onClick={onClose}
         >
           <ChevronDown className="size-6" />
         </Button>
@@ -69,7 +71,6 @@ export function PhoneNowPlaying({ goBack }: { goBack: () => void }) {
             className="size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
             sizes="92vw"
             eager
-            transitionName="player-cover"
           />
         ) : (
           <div className="size-full overflow-hidden">
