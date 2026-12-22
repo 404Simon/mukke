@@ -9,8 +9,9 @@ import type {
   SyncResponse,
   Track,
 } from "../api/types";
-import { SearchIndex, foldText, initSearch, rebuildSearchIndex, search, tokenize } from "./search";
+import { SearchIndex, initSearch, rebuildSearchIndex, search } from "./search";
 import { LibraryStore, likeKey, store as liveStore } from "./store";
+import { foldText, tokenize } from "./text";
 import { SyncController, useSyncStatus, type SyncApi, type SyncPersistence } from "./sync";
 
 function artist(id: string, name: string): Artist {

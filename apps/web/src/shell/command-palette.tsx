@@ -18,7 +18,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { foldText, search } from "../data/search";
+import { search } from "../data/search";
+import { foldText } from "../data/text";
 import { store } from "../data/store";
 import { Command, CommandInput } from "../ui/command";
 import { Dialog, DialogContent, DialogTitle } from "../ui/dialog";

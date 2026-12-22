@@ -1,5 +1,6 @@
 import type { Album } from "../../api/types";
-import { foldText, type SearchHit } from "../../data/search";
+import type { SearchHit } from "../../data/search";
+import { foldText } from "../../data/text";
 
 export function filterAlbums(
   albums: readonly Album[],

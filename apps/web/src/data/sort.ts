@@ -1,5 +1,5 @@
 import type { Track } from "../api/types";
-import { foldText } from "./search";
+import { foldText } from "./text";
 
 export type TrackSort = "title" | "artist" | "album" | "duration" | "added";
 export type SortDir = "asc" | "desc";

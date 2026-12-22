@@ -1,5 +1,6 @@
 import type { Album, Artist, LikeKind, Track } from "../api/types";
 import { store } from "./store";
+import { tokenize } from "./text";
 
 export type SearchKind = "artist" | "album" | "track";
 
@@ -28,27 +29,6 @@ const ALBUM_WEIGHT = 0.45;
 const EXACT_BONUS = 1.6;
 const LIKED_BONUS = 1.08;
 const SLICE_MS = 4;
-const FOLD_CACHE_LIMIT = 50_000;
-
-const foldCache = new Map<string, string>();
-
-export function foldText(text: string): string {
-  const cached = foldCache.get(text);
-  if (cached !== undefined) return cached;
-  const folded = text
-    .normalize("NFKD")
-    .replace(/\p{M}+/gu, "")
-    .toLowerCase()
-    .replace(/ß/g, "ss");
-  if (foldCache.size < FOLD_CACHE_LIMIT) foldCache.set(text, folded);
-  return folded;
-}
-
-export function tokenize(text: string): string[] {
-  return foldText(text)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((token) => token.length > 0);
-}
 
 function entryKey(kind: SearchKind, id: string): string {
   return `${kind}:${id}`;
