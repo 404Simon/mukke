@@ -194,7 +194,8 @@ export default function CommandPalette() {
     count: rows.length,
     getScrollElement: () => parentRef.current,
     estimateSize: (index) => (rows[index]?.type === "header" ? HEADER_HEIGHT : ITEM_HEIGHT),
-    overscan: 8,
+    overscan: 12,
+    useFlushSync: false,
   });
 
   function moveActive(delta: number) {

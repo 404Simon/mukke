@@ -274,7 +274,8 @@ export function JobsPanel() {
     getScrollElement: () => parentRef.current,
     estimateSize: (index) => (rows[index]?.type === "header" ? 32 : 112),
     getItemKey: (index) => rows[index]?.key ?? index,
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
   });
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems.at(-1)?.index ?? -1;

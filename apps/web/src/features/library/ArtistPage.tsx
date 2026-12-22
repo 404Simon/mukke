@@ -114,7 +114,11 @@ export function ArtistPage({ artistId }: { artistId: string }) {
   }
 
   return (
-    <div ref={pageRef} className="h-full min-h-0 overflow-auto overscroll-contain">
+    <div
+      ref={pageRef}
+      data-scroll-restoration-id="artist-page"
+      className="h-full min-h-0 overflow-auto overscroll-contain"
+    >
       <header className="flex items-center gap-4 border-b border-border p-4 sm:gap-6 sm:p-6">
         <Cover
           artworkId={artist.artworkId}

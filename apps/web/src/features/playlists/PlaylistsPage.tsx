@@ -91,7 +91,8 @@ export function PlaylistsPage() {
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
   });
 
   useEffect(() => {
@@ -144,6 +145,7 @@ export function PlaylistsPage() {
         <div
           ref={parentRef}
           data-testid="playlists-grid"
+          data-scroll-restoration-id="playlists-grid"
           className="min-h-0 flex-1 overflow-auto overscroll-contain"
         >
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>

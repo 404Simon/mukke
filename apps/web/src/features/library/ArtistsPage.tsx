@@ -61,7 +61,8 @@ export function ArtistsPage() {
     getScrollElement: () => parentRef.current,
     estimateSize: () => ROW_HEIGHT,
     getItemKey: (index) => artists[index]?.id ?? index,
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
   });
 
   return (
@@ -100,7 +101,11 @@ export function ArtistsPage() {
           />
         </div>
       ) : (
-        <div ref={parentRef} data-testid="artists-list" className="min-h-0 flex-1 overflow-auto overscroll-contain">
+        <div
+          ref={parentRef}
+          data-testid="artists-list"
+          data-scroll-restoration-id="artists-list"
+          className="min-h-0 flex-1 overflow-auto overscroll-contain">
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((virtualRow) => {
               const artist = artists[virtualRow.index];

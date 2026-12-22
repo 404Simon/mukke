@@ -11,6 +11,8 @@ const router = createRouter({
   routeTree,
   defaultPreload: "intent",
   defaultPendingComponent: RouteSkeleton,
+  scrollRestoration: true,
+  scrollToTopSelectors: ["main"],
 });
 
 declare module "@tanstack/react-router" {

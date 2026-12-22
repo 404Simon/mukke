@@ -14,7 +14,6 @@ import {
 import { formatCount } from "../playlists/format";
 import { AlbumCard } from "./AlbumCard";
 import { filterAlbums } from "./logic";
-import { useScrollRestore } from "./use-scroll-restore";
 
 const COLUMN_GAP = 12;
 const CARD_MIN = 160;
@@ -96,9 +95,9 @@ export function AlbumsPage() {
     count: rowCount,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
   });
-  useScrollRestore("album-grid", parentRef, virtualizer);
 
   useEffect(() => {
     virtualizer.measure();
@@ -183,6 +182,7 @@ export function AlbumsPage() {
         <div
           ref={parentRef}
           data-testid="album-grid"
+          data-scroll-restoration-id="album-grid"
           className="min-h-0 flex-1 overflow-auto overscroll-contain"
         >
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>

@@ -51,7 +51,6 @@ import { useCurrentTrackId, useEntityVersion, useIsPlaying } from "./hooks";
 import { setActiveList, type ListCommand, type ListController } from "./list-control";
 import type { SortDir, TrackSort } from "../../data/sort";
 import type { SelectionMods } from "./logic";
-import { useScrollRestore } from "./use-scroll-restore";
 
 // Read once: the coarse token is fixed for the session, HTML5 drag is mouse-only.
 const FINE_POINTER =
@@ -414,7 +413,6 @@ export function TrackList({
   });
   const virtualizerRef = useRef(virtualizer);
   virtualizerRef.current = virtualizer;
-  useScrollRestore(testId ?? "track-list", scrollElement ?? parentRef, virtualizer);
 
   useLayoutEffect(() => {
     const element = wrapperRef.current;
@@ -738,6 +736,7 @@ export function TrackList({
             <div
               ref={parentRef}
               data-testid={testId ?? "track-list"}
+              data-scroll-restoration-id={testId ?? "track-list"}
               role="rowgroup"
               className="min-h-0 flex-1 overflow-auto overscroll-contain"
             >

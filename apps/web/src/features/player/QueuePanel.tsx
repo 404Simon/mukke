@@ -396,7 +396,8 @@ export default function QueuePanel({
     count: rows.length,
     getScrollElement,
     estimateSize,
-    overscan: 6,
+    overscan: 12,
+    useFlushSync: false,
   });
 
   const finishDrag = useCallback((commit: boolean) => {
