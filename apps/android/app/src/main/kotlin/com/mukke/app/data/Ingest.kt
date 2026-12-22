@@ -1,0 +1,89 @@
+package com.mukke.app.data
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import java.io.IOException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
+import okio.source
+
+private const val PAGE_SIZE = 100
+private val AUDIO = "application/octet-stream".toMediaType()
+
+class Ingest(private val api: Api, private val resolver: ContentResolver) {
+    private val current = MutableStateFlow(emptyList<IngestJob>())
+    val jobs: StateFlow<List<IngestJob>> = current
+
+    fun receive(message: ServerMessage) {
+        when (message) {
+            is ServerMessage.Job -> store(message.job)
+            is ServerMessage.JobRemoved -> forget(message.id)
+            else -> return
+        }
+    }
+
+    suspend fun load() {
+        current.value = api.get<IngestJobsPage>(api.url("ingest/jobs", "limit" to PAGE_SIZE)).items
+    }
+
+    suspend fun search(query: String, kind: IngestKind): List<IngestResult> =
+        api.get(api.url("ingest/search", "q" to query, "kind" to kind.name.lowercase()))
+
+    suspend fun albumTracks(sourceId: String): List<IngestAlbumTrack> = api.get(api.url("ingest/albums/$sourceId"))
+
+    suspend fun add(source: IngestSource, playlistId: String?, force: Boolean = false) =
+        store(api.exchange("POST", api.url("ingest/jobs"), CreateIngestJob(source, playlistId, force)))
+
+    suspend fun retry(job: IngestJob) =
+        store(api.exchange("POST", api.url("ingest/jobs/${job.id}/retry"), RetryIngestJob))
+
+    suspend fun dismiss(job: IngestJob) {
+        api.send("DELETE", api.url("ingest/jobs/${job.id}"))
+        forget(job.id)
+    }
+
+    suspend fun clearFinished() {
+        api.send("DELETE", api.url("ingest/jobs"))
+        current.update { jobs -> jobs.filter(IngestJob::isActive) }
+    }
+
+    suspend fun upload(files: List<Uri>, playlistId: String?) {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+        playlistId?.let { form.addFormDataPart("playlistId", it) }
+        files.forEach { form.addFormDataPart("files[]", nameOf(it), FileBody(it)) }
+        val request = Request.Builder().url(api.url("ingest/uploads")).post(form.build()).build()
+        store(api.execute(request) { AppJson.decodeFromString(it.body.string()) })
+    }
+
+    fun clear() {
+        current.value = emptyList()
+    }
+
+    private fun store(job: IngestJob) = current.update { jobs ->
+        val known = jobs.find { it.id == job.id }
+        if (known != null && known.updatedAt > job.updatedAt) jobs else jobs.filterNot { it.id == job.id } + job
+    }
+
+    private fun forget(id: String) = current.update { jobs -> jobs.filterNot { it.id == id } }
+
+    private fun nameOf(file: Uri): String =
+        resolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            ?: throw IOException("Unreadable file")
+
+    private inner class FileBody(private val file: Uri) : RequestBody() {
+        override fun contentType() = AUDIO
+
+        override fun writeTo(sink: BufferedSink) {
+            val input = resolver.openInputStream(file) ?: throw IOException("Unreadable file")
+            input.source().use(sink::writeAll)
+        }
+    }
+}

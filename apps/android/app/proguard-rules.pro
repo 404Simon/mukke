@@ -1,0 +1,1 @@
+-keep class com.mukke.app.player.EternalCore { native <methods>; }

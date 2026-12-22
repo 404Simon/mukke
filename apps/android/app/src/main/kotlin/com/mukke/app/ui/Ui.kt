@@ -13,6 +13,7 @@ import com.mukke.app.data.LikeKind
 import com.mukke.app.data.Pin
 import com.mukke.app.data.PlaylistEntry
 import com.mukke.app.data.Track
+import com.mukke.app.player.ConnectState
 import com.mukke.app.player.PlaybackState
 
 data class TrackMenu(
@@ -35,6 +36,7 @@ class Ui(val app: MukkeApp, val nav: NavHostController) {
     var menu by mutableStateOf<TrackMenu?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
     var playerOpen by mutableStateOf(false)
+    var choosingDevice by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
 
     fun toggle(next: Panel) {
@@ -69,6 +71,7 @@ val LocalUi = staticCompositionLocalOf<Ui> { error("No Ui") }
 val LocalLibrary = compositionLocalOf<Library> { error("No Library") }
 val LocalDownloads = compositionLocalOf<DownloadState> { error("No DownloadState") }
 val LocalPlayback = compositionLocalOf { PlaybackState() }
+val LocalConnect = compositionLocalOf { ConnectState(selfId = "") }
 val LocalOnline = compositionLocalOf { true }
 val LocalWide = compositionLocalOf { false }
 val LocalGuest = staticCompositionLocalOf { false }

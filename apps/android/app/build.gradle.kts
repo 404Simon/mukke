@@ -7,6 +7,8 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+
 val keystore = Properties().apply {
     rootProject.file("keystore.properties").takeIf(File::exists)?.inputStream()?.use(::load)
 }
@@ -17,9 +19,12 @@ android {
         version = release(37) { minorApiLevel = 1 }
     }
 
+    ndkVersion = "28.2.13676358"
+
     defaultConfig {
         applicationId = "com.mukke.app"
         minSdk = 26
+        ndk.abiFilters += ABIS
         targetSdk = 36
         versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
         versionName = providers.gradleProperty("versionName").orNull ?: "0.1.0"
@@ -40,7 +45,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -74,10 +79,53 @@ abstract class FontResources : DefaultTask() {
     }
 }
 
+abstract class NativeLibraries @Inject constructor(private val process: ExecOperations) : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: ConfigurableFileCollection
+
+    @get:Internal
+    abstract val workspace: DirectoryProperty
+
+    @get:Internal
+    abstract val ndk: DirectoryProperty
+
+    @get:Input
+    abstract val abis: ListProperty<String>
+
+    @get:Input
+    abstract val minSdk: Property<Int>
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        process.exec {
+            workingDir(workspace)
+            environment("ANDROID_NDK_HOME", ndk.get().asFile.path)
+            environment("CARGO_PROFILE_RELEASE_LTO", "fat")
+            environment("CARGO_PROFILE_RELEASE_STRIP", "symbols")
+            commandLine(listOf("cargo", "ndk", "--platform", minSdk.get().toString(), "-o", output.get().asFile.path))
+            args(abis.get().flatMap { listOf("-t", it) } + listOf("build", "--release", "--locked", "-p", "eternal-jni"))
+        }
+    }
+}
+
+val nativeLibraries = tasks.register<NativeLibraries>("nativeLibraries") {
+    val root = rootProject.layout.projectDirectory.dir("../..")
+    workspace = root
+    sources.from(root.file("Cargo.lock"), root.file("rust-toolchain.toml"), root.dir("crates/eternal-jni"))
+    ndk = androidComponents.sdkComponents.ndkDirectory
+    abis = ABIS
+    minSdk = 26
+}
+
 val fontResources = tasks.register<FontResources>("fontResources") { fonts.from(configurations["fonts"]) }
 
 androidComponents.onVariants { variant ->
     variant.sources.res?.addGeneratedSourceDirectory(fontResources, FontResources::output)
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(nativeLibraries, NativeLibraries::output)
 }
 
 dependencies {

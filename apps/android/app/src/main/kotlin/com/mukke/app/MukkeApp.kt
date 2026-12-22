@@ -13,27 +13,56 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.mukke.app.data.Account
 import com.mukke.app.data.Api
 import com.mukke.app.data.ApiException
+import com.mukke.app.data.ClientMessage
 import com.mukke.app.data.Downloads
+import com.mukke.app.data.Ingest
 import com.mukke.app.data.LibraryRepository
 import com.mukke.app.data.MediaFiles
 import com.mukke.app.data.MukkeDatabase
+import com.mukke.app.data.ServerMessage
 import com.mukke.app.data.Session
 import com.mukke.app.data.Settings
+import com.mukke.app.data.Socket
 import com.mukke.app.data.Stored
+import com.mukke.app.player.Connect
+import com.mukke.app.player.LocalPlayer
 import com.mukke.app.player.Playback
 import com.mukke.app.player.SavedPosition
 import com.mukke.app.player.SavedQueue
+import com.mukke.app.player.SystemVolume
 import com.mukke.app.ui.Artwork
 import com.mukke.app.ui.Tones
 import java.io.IOException
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
+
+private val REPORT_INTERVAL = 10.seconds
+private val LINGER = 10.minutes
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun lingering(inUse: Flow<Boolean>) = inUse.transformLatest {
+    if (!it) delay(LINGER)
+    emit(it)
+}
 
 val Context.app get() = applicationContext as MukkeApp
 
@@ -51,22 +80,36 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     val downloads by lazy {
         Downloads(this, database, files, repository.library, account, settings, api.online, scope)
     }
-    val playback by lazy {
-        Playback(
+    val ingest by lazy { Ingest(api, contentResolver) }
+    val visible = MutableStateFlow(false)
+    val playback: Playback by lazy {
+        val local = LocalPlayer(
             this, api, files, downloads, repository, settings,
             Stored(preferences, "queue", SavedQueue.serializer(), SavedQueue()),
             Stored(preferences, "position", SavedPosition.serializer(), SavedPosition()),
             scope,
         ) { messages.tryEmit(it) }
+        val connect = Connect(deviceId.value, local, SystemVolume(this), System::currentTimeMillis) { socket.send(it) }
+        Playback(local, connect, scope) { messages.tryEmit(it) }
     }
     val session by lazy { Session(api, account, ::wipe) }
     val tones by lazy { Tones(this) }
+    private val deviceId by lazy {
+        Stored(preferences, "device", String.serializer(), UUID.randomUUID().toString()).also { it.update { id -> id } }
+    }
+    private val inUse by lazy {
+        combine(visible, playback.local.state) { visible, state -> visible || state.playing }.distinctUntilChanged()
+    }
+    private val socket by lazy {
+        Socket(api, account, lingering(inUse), ClientMessage.Hello(deviceId.value), scope)
+    }
 
     private val database by lazy { Room.databaseBuilder(this, MukkeDatabase::class.java, "mukke.db").build() }
 
     override fun onCreate() {
         super.onCreate()
         downloads
+        followServer()
         getSystemService<ConnectivityManager>()?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
@@ -100,8 +143,38 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    private fun followServer() {
+        val connect = playback.connect
+        scope.launch {
+            socket.messages.collect { message ->
+                when (message) {
+                    null -> connect.disconnected()
+                    ServerMessage.Changed -> repository.sync()
+                    ServerMessage.Logout -> account.update { it?.copy(token = null) }
+                    else -> {
+                        connect.receive(message)
+                        ingest.receive(message)
+                    }
+                }
+            }
+        }
+        scope.launch {
+            playback.local.state.distinctUntilChangedBy { listOf(it.playing, it.index, it.current?.trackId, it.eternal) }
+                .collect { connect.onEngineChanged() }
+        }
+        scope.launch {
+            playback.local.state.map { it.playing }.distinctUntilChanged().collectLatest { playing ->
+                while (playing) {
+                    delay(REPORT_INTERVAL)
+                    connect.sendState()
+                }
+            }
+        }
+    }
+
     private suspend fun wipe() {
-        playback.clear()
+        playback.local.clear()
+        ingest.clear()
         downloads.clear()
         repository.clear()
         SingletonImageLoader.get(this).run {

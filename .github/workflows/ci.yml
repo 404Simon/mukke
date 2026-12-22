@@ -27,7 +27,7 @@ jobs:
           filters: |
             rust: ['crates/**', 'Cargo.*', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
             web: ['apps/web/**', 'openapi.json', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
-            android: ['apps/android/**', '.github/workflows/ci.yml']
+            android: ['apps/android/**', 'crates/eternal-jni/**', 'Cargo.lock', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 
   rust:
     needs: changes
@@ -101,6 +101,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
         working-directory: apps/android

@@ -66,7 +66,7 @@ private fun TrackRow(
     val playable = ready || LocalOnline.current
     val current = playback.current?.trackId == track.id
     val artists = library.artistNames(track)
-    val play = { ui.app.playback.playFrom(tracks, index, label) }
+    val play = { ui.app.playback.play(tracks, label, start = index) }
     val openMenu = {
         ui.menu = TrackMenu(
             track.title, artists, track.artworkId, listOf(track),

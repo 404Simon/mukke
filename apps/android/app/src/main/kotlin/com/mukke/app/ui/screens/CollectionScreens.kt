@@ -62,7 +62,7 @@ private fun PlayActions(tracks: List<Track>, label: String) {
     IconAction(
         Lucide.Shuffle,
         "Shuffle",
-        { playback.shuffle(tracks, label) },
+        { playback.play(tracks, label, shuffle = true) },
         size = 52.dp,
         style = ButtonStyle.OUTLINE,
         enabled = enabled,

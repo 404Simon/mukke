@@ -2,6 +2,7 @@ package com.mukke.app.data
 
 import java.io.File
 import java.io.IOException
+import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -20,21 +21,39 @@ class MediaFiles(private val directory: File, private val api: Api) {
 
     fun audio(track: Track) = file("audio-${track.id}-${track.contentHash}")
     fun artwork(id: String) = file("artwork-$id")
+    fun audioUrl(track: Track) = api.url("media/tracks/${track.id}/original", "h" to track.contentHash)
 
     suspend fun waveform(track: Track): ByteArray = read(fetchWaveform(track))
 
     suspend fun lyrics(track: Track): Lyrics = AppJson.decodeFromString(read(fetchLyrics(track)).decodeToString())
 
+    suspend fun eternal(track: Track) = read(fetchEternal(track)).decodeToString()
+
+    suspend fun <T> withAudio(track: Track, use: (File) -> T): T {
+        val stored = audio(track)
+        if (withContext(Dispatchers.IO) { stored.exists() }) return withContext(Dispatchers.IO) { use(stored) }
+        val temporary = file("playing-${UUID.randomUUID()}")
+        try {
+            return fetch(temporary, audioUrl(track)).let { withContext(Dispatchers.IO) { use(it) } }
+        } finally {
+            temporary.delete()
+        }
+    }
+
     suspend fun download(track: Track, artworkIds: List<String>) {
         artworkIds.forEach { fetch(artwork(it), api.url("media/artwork/$it", "size" to DOWNLOADED_ARTWORK_SIZE)) }
         fetchWaveform(track)
         if (track.hasLyrics) fetchLyrics(track)
-        fetch(audio(track), api.url("media/tracks/${track.id}/original", "h" to track.contentHash))
+        try {
+            fetchEternal(track)
+        } catch (_: ApiException) {
+        }
+        fetch(audio(track), audioUrl(track))
     }
 
     suspend fun retain(tracks: List<Track>, artworkIds: Collection<String>) = withContext(Dispatchers.IO) {
         val names = buildSet {
-            tracks.forEach { listOf(audio(it), waveformFile(it), lyricsFile(it)).mapTo(this, File::getName) }
+            tracks.forEach { listOf(audio(it), waveformFile(it), lyricsFile(it), eternalFile(it)).mapTo(this, File::getName) }
             artworkIds.mapTo(this) { artwork(it).name }
         }
         directory.listFiles().orEmpty()
@@ -44,10 +63,14 @@ class MediaFiles(private val directory: File, private val api: Api) {
 
     private fun file(name: String) = File(directory, name)
     private fun waveformFile(track: Track) = file("waveform-${track.contentHash}")
+    private fun eternalFile(track: Track) = file("eternal-${track.contentHash}")
     private fun lyricsFile(track: Track) = file("lyrics-${track.id}-${track.updatedAt}")
 
     private suspend fun fetchWaveform(track: Track) =
         fetch(waveformFile(track), api.url("media/tracks/${track.id}/waveform", "h" to track.contentHash))
+
+    private suspend fun fetchEternal(track: Track) =
+        fetch(eternalFile(track), api.url("media/tracks/${track.id}/eternal"))
 
     private suspend fun fetchLyrics(track: Track) = fetch(lyricsFile(track), api.url("tracks/${track.id}/lyrics"))
 

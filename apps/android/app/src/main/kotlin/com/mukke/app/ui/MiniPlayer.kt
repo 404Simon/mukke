@@ -77,7 +77,8 @@ fun MiniPlayer(track: Track, wide: Boolean, open: () -> Unit) {
                 Cover(track.artworkId, track.title, Modifier.size(44.dp))
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Line(track.title)
-                    Line(LocalLibrary.current.artistNames(track), muted = true)
+                    val remote = LocalConnect.current.remote
+                    Line(remote?.let { "Playing on ${it.name}" } ?: LocalLibrary.current.artistNames(track), muted = true)
                 }
                 if (wide) IconAction(FilledIcons.SkipBack, "Previous track", player::previous)
                 PlayButton(44, 20)
@@ -85,6 +86,7 @@ fun MiniPlayer(track: Track, wide: Boolean, open: () -> Unit) {
                 if (wide) {
                     SeekBar(track, Modifier.weight(1.4f).padding(horizontal = 8.dp), compact = true)
                     Panel.entries.forEach { PanelToggle(it) }
+                    DevicesButton()
                 }
             }
             if (!wide) Box(

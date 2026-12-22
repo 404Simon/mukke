@@ -6,8 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runInterruptible
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -89,7 +89,9 @@ class Api(private val account: Stored<Account?>) {
 
     private fun authorize(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val token = account.value?.takeIf { request.url.toString().startsWith(it.server) }?.token
+        val known = account.value ?: return chain.proceed(request)
+        if (!request.url.toString().startsWith(known.server)) return chain.proceed(request)
+        val token = known.token
         val response = try {
             chain.proceed(
                 if (token == null) request

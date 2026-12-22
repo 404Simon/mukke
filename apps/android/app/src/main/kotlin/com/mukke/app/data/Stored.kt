@@ -35,4 +35,5 @@ data class Settings(
     val theme: Theme = Theme.SYSTEM,
     val replayGain: ReplayGainMode = ReplayGainMode.AUTO,
     val downloadOnWifiOnly: Boolean = true,
+    val crossfadeSeconds: Int = 0,
 )

@@ -73,7 +73,7 @@ fun HomeScreen() {
                 if (!library.isEmpty) {
                     Pill(
                         "Shuffle everything",
-                        { ui.app.playback.shuffle(library.tracks.values.toList(), "All tracks") },
+                        { ui.app.playback.play(library.tracks.values.toList(), "All tracks", shuffle = true) },
                         icon = Lucide.Shuffle,
                     )
                 }

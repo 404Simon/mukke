@@ -63,6 +63,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.composables.icons.lucide.CircleArrowDown
+import com.composables.icons.lucide.CirclePlus
 import com.composables.icons.lucide.CloudOff
 import com.composables.icons.lucide.Disc3
 import com.composables.icons.lucide.Heart
@@ -80,6 +81,7 @@ import com.mukke.app.data.Account
 import com.mukke.app.data.DownloadState
 import com.mukke.app.data.Library
 import com.mukke.app.data.Track
+import com.mukke.app.ui.screens.AddMusicScreen
 import com.mukke.app.ui.screens.AlbumScreen
 import com.mukke.app.ui.screens.AlbumsScreen
 import com.mukke.app.ui.screens.ArtistScreen
@@ -134,6 +136,7 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
     val downloads by app.downloads.state.collectAsStateWithLifecycle()
     val playback by app.playback.state.collectAsStateWithLifecycle()
     val online by app.api.online.collectAsStateWithLifecycle()
+    val connect by app.playback.connect.devices.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         app.messages.collect { message ->
@@ -146,6 +149,7 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
         LocalLibrary provides library,
         LocalDownloads provides (downloads ?: remember(library) { DownloadState(library, emptySet(), emptyList()) }),
         LocalPlayback provides playback,
+        LocalConnect provides connect,
         LocalOnline provides online,
         LocalGuest provides account.isGuest,
     ) {
@@ -185,6 +189,7 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
             }
         }
         MenuHost()
+        DevicesHost()
         PromptHost()
     }
 }
@@ -206,6 +211,7 @@ private fun Pages(nav: NavHostController) = NavHost(
     composable<PlaylistsRoute> { PlaylistsScreen() }
     composable<LikedRoute> { LikedScreen() }
     composable<HistoryRoute> { HistoryScreen() }
+    composable<AddMusicRoute> { AddMusicScreen() }
     composable<SettingsRoute> { SettingsScreen() }
     composable<AlbumRoute> { AlbumScreen(it.toRoute<AlbumRoute>().id) }
     composable<ArtistRoute> { ArtistScreen(it.toRoute<ArtistRoute>().id) }
@@ -249,6 +255,7 @@ private val RAIL = listOf(
     HOME,
     SEARCH,
     DOWNLOADS,
+    Tab("Add", Lucide.CirclePlus, AddMusicRoute, personal = true),
     Tab("Albums", Lucide.Disc3, AlbumsRoute),
     Tab("Artists", Lucide.MicVocal, ArtistsRoute),
     Tab("Tracks", Lucide.Music2, TracksRoute),

@@ -37,8 +37,12 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -321,3 +325,27 @@ fun Line(text: String, modifier: Modifier = Modifier, muted: Boolean = false, ce
     maxLines = 1,
     overflow = TextOverflow.Ellipsis,
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LevelSlider(
+    value: Float,
+    label: String,
+    modifier: Modifier = Modifier,
+    maximum: Float = 1f,
+    steps: Int = 0,
+    onChange: (Float) -> Unit,
+) {
+    val state = remember(value) { SliderState(value, steps, 0f..maximum) }
+    Slider(
+        state,
+        { state.value = it },
+        modifier.semantics { contentDescription = label },
+        onValueChangeFinished = { onChange(state.value) },
+        colors = SliderDefaults.colors(
+            inactiveTrackColor = LocalPalette.current.foreground.copy(alpha = 0.15f),
+            activeTickColor = Color.Transparent,
+            inactiveTickColor = Color.Transparent,
+        ),
+    )
+}

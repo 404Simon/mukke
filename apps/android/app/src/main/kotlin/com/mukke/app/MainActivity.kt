@@ -17,6 +17,7 @@ import com.mukke.app.ui.Shell
 import com.mukke.app.ui.isDark
 import com.mukke.app.ui.screens.LoginScreen
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -50,6 +51,14 @@ class MainActivity : ComponentActivity() {
     private fun keepInSync() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    app.visible.value = true
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        app.visible.value = false
+                    }
+                }
                 app.account.flow.map { it?.token }.combine(app.api.online, ::Pair).distinctUntilChanged()
                     .collectLatest { (_, online) ->
                         while (true) {

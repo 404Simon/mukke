@@ -11,11 +11,13 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.MicVocal
+import com.composables.icons.lucide.Waypoints
 import com.mukke.app.data.Track
 
 enum class Panel(val label: String, val icon: ImageVector) {
     LYRICS("Lyrics", Lucide.MicVocal),
     QUEUE("Queue", Lucide.ListMusic),
+    BEATS("Beat map", Lucide.Waypoints),
 }
 
 @Composable
@@ -29,8 +31,8 @@ fun PanelTabs(selected: Panel, modifier: Modifier = Modifier) {
     val ui = LocalUi.current
     Row(modifier, Arrangement.spacedBy(4.dp)) {
         Panel.entries.forEach { panel ->
-            val style = if (panel == selected) ButtonStyle.PRIMARY else ButtonStyle.GHOST
-            Pill(panel.label, { ui.panel = panel }, icon = panel.icon, style = style)
+            if (panel == selected) Pill(panel.label, {}, icon = panel.icon)
+            else IconAction(panel.icon, panel.label, { ui.panel = panel })
         }
     }
 }
@@ -40,5 +42,6 @@ fun PanelContent(panel: Panel, track: Track, modifier: Modifier = Modifier) = Bo
     when (panel) {
         Panel.LYRICS -> LyricsView(track)
         Panel.QUEUE -> Queue()
+        Panel.BEATS -> BeatMap()
     }
 }

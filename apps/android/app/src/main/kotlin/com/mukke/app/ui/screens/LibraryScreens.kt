@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CirclePlus
 import com.composables.icons.lucide.Disc3
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
@@ -50,6 +51,7 @@ import com.mukke.app.data.PinKind
 import com.mukke.app.data.Playlist
 import com.mukke.app.data.TrackSort
 import com.mukke.app.data.foldText
+import com.mukke.app.ui.AddMusicRoute
 import com.mukke.app.ui.AlbumCard
 import com.mukke.app.ui.AlbumsRoute
 import com.mukke.app.ui.ArtistCard
@@ -95,6 +97,7 @@ fun LibraryScreen() {
         wide { LibraryLink(Lucide.ListMusic, "Playlists", library.playlists.size, PlaylistsRoute) }
         wide { LibraryLink(Lucide.Heart, "Liked", library.likedTracks().size, LikedRoute) }
         wide { LibraryLink(Lucide.History, "History", null, HistoryRoute) }
+        wide { LibraryLink(Lucide.CirclePlus, "Add music", null, AddMusicRoute) }
         wide {
             SectionTitle("Your playlists") {
                 IconAction(Lucide.Plus, "New playlist", { ui.newPlaylist() }, style = ButtonStyle.OUTLINE)
@@ -194,7 +197,7 @@ fun TracksScreen() {
     Page("Tracks") {
         wide {
             PageHeader("Tracks", meta = formatCount(tracks.size, "track")) {
-                Pill("Shuffle all", { ui.app.playback.shuffle(tracks, "All tracks") }, icon = Lucide.Shuffle)
+                Pill("Shuffle all", { ui.app.playback.play(tracks, "All tracks", shuffle = true) }, icon = Lucide.Shuffle)
                 Picker(sort, TrackSort.entries, TrackSort::label) { sort = it }
             }
         }
@@ -250,7 +253,7 @@ fun LikedScreen() {
                         Pill("Play", { ui.app.playback.play(tracks, "Liked") }, icon = Lucide.Play, large = true)
                         Pill(
                             "Shuffle",
-                            { ui.app.playback.shuffle(tracks, "Liked") },
+                            { ui.app.playback.play(tracks, "Liked", shuffle = true) },
                             icon = Lucide.Shuffle,
                             style = ButtonStyle.OUTLINE,
                             large = true,

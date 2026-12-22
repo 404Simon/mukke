@@ -36,7 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import androidx.media3.common.Player
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Ellipsis
@@ -47,6 +46,7 @@ import com.composables.icons.lucide.Shuffle
 import com.mukke.app.data.LikeKind
 import com.mukke.app.data.Pin
 import com.mukke.app.data.PinKind
+import com.mukke.app.data.Repeat
 import com.mukke.app.data.Track
 import kotlinx.coroutines.launch
 
@@ -196,22 +196,32 @@ private fun Controls(track: Track, panels: Boolean = false, titleLines: Int = 2)
         }
         SeekBar(track)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            ToggleAction(Lucide.Shuffle, "Shuffle", playback.shuffle, player::toggleShuffle)
+            ToggleAction(Lucide.Shuffle, "Shuffle", playback.shuffle) { player.setShuffle(!playback.shuffle) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconAction(FilledIcons.SkipBack, "Previous track", player::previous, size = 56.dp, iconSize = 28.dp)
                 PlayButton(72, 32)
                 IconAction(FilledIcons.SkipForward, "Next track", player::next, size = 56.dp, iconSize = 28.dp)
             }
-            val one = playback.repeat == Player.REPEAT_MODE_ONE
+            val one = playback.repeat == Repeat.ONE
             ToggleAction(
                 if (one) Lucide.Repeat1 else Lucide.Repeat,
                 if (one) "Repeat one" else "Repeat",
-                playback.repeat != Player.REPEAT_MODE_OFF,
-                player::cycleRepeat,
-            )
+                playback.repeat != Repeat.OFF,
+            ) { player.setRepeat(playback.repeat.next()) }
         }
         if (panels) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Panel.entries.forEach { PanelToggle(it) } }
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                PanelToggle(Panel.LYRICS)
+                PanelToggle(Panel.BEATS)
+                EternalToggle()
+                DevicesButton()
+                PanelToggle(Panel.QUEUE)
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+                EternalToggle()
+                DevicesButton()
+            }
         }
     }
 }
@@ -231,4 +241,10 @@ fun PlayButton(size: Int, iconSize: Int) {
         )
         if (playback.buffering) Spinner(LocalPalette.current.primaryForeground, (size - 8).dp)
     }
+}
+
+private fun Repeat.next() = when (this) {
+    Repeat.OFF -> Repeat.ALL
+    Repeat.ALL -> Repeat.ONE
+    Repeat.ONE -> Repeat.OFF
 }

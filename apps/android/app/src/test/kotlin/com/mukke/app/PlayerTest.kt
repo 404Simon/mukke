@@ -3,11 +3,17 @@ package com.mukke.app
 import com.mukke.app.data.LyricLine
 import com.mukke.app.data.ReplayGain
 import com.mukke.app.data.ReplayGainMode
+import com.mukke.app.player.Beat
 import com.mukke.app.player.PlayTimer
+import com.mukke.app.player.WalkHistory
+import com.mukke.app.player.crossfadeMs
+import com.mukke.app.player.fadeIn
+import com.mukke.app.player.fadeOut
 import com.mukke.app.player.volume
 import com.mukke.app.ui.Tone
 import com.mukke.app.ui.activeLine
 import com.mukke.app.ui.barLevels
+import kotlin.math.pow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -80,5 +86,32 @@ class PlayerTest {
         assertEquals(29f, red.hue, 1f)
         assertEquals(1f, red.strength)
         assertEquals(97f, Tone.of("a").hue)
+    }
+
+    @Test
+    fun `a crossfade never covers more than half a track`() {
+        assertEquals(5_000L, crossfadeMs(5_000, 180_000, 200_000))
+        assertEquals(1_000L, crossfadeMs(5_000, 180_000, 2_000))
+        assertEquals(1_000L, crossfadeMs(5_000, 2_000, 180_000))
+    }
+
+    @Test
+    fun `a crossfade keeps the loudness constant`() {
+        listOf(0f, 0.3f, 0.5f, 1f).forEach { progress ->
+            val power = fadeIn(progress).pow(2) + fadeOut(progress).pow(2)
+            assertEquals(1f, power, 0.001f)
+        }
+    }
+
+    @Test
+    fun `an endless stream maps back to the song`() {
+        val history = WalkHistory()
+        assertNull(history.sourcePosition(0))
+        history.add(Beat(4, null, startMs = 0, sourceMs = 2_000, durationMs = 500))
+        history.add(Beat(1, 5, startMs = 500, sourceMs = 500, durationMs = 500))
+        assertEquals(2_250L, history.sourcePosition(250))
+        assertEquals(500L, history.sourcePosition(500))
+        assertEquals(1_000L, history.sourcePosition(9_000))
+        assertEquals(5, history.at(700)?.jumpedFrom)
     }
 }

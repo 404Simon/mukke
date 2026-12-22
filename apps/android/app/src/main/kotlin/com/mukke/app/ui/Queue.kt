@@ -38,9 +38,9 @@ fun Queue(leading: @Composable () -> Unit = {}) {
     val ui = LocalUi.current
     val library = LocalLibrary.current
     val playback = LocalPlayback.current
-    val player = ui.app.playback.player
+    val player = ui.app.playback
     val list = rememberLazyListState(playback.index)
-    val reorder = rememberReorderableLazyListState(list) { from, to -> player.moveMediaItem(from.index, to.index) }
+    val reorder = rememberReorderableLazyListState(list) { from, to -> player.move(from.index, to.index) }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             leading()
@@ -49,7 +49,7 @@ fun Queue(leading: @Composable () -> Unit = {}) {
                 Line(joinFacts(playback.label, formatCount(playback.queue.size, "track")), muted = true)
             }
             Pill("Clear", {
-                ui.app.playback.clear()
+                player.clear()
                 ui.playerOpen = false
                 ui.panel = null
             }, style = ButtonStyle.OUTLINE)
@@ -61,8 +61,8 @@ fun Queue(leading: @Composable () -> Unit = {}) {
                     QueueRow(
                         track,
                         index == playback.index,
-                        { ui.app.playback.jump(index) },
-                        { player.removeMediaItem(playback.queue.indexOfFirst { it.key == item.key }) },
+                        { player.jump(index) },
+                        { player.remove(playback.queue.indexOfFirst { it.key == item.key }) },
                     ) {
                         Icon(
                             Lucide.GripVertical,

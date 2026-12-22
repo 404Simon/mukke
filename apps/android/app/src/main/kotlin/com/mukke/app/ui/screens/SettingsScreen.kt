@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -21,6 +22,7 @@ import com.mukke.app.data.ReplayGainMode
 import com.mukke.app.data.Theme
 import com.mukke.app.ui.Body
 import com.mukke.app.ui.ButtonStyle
+import com.mukke.app.ui.LevelSlider
 import com.mukke.app.ui.LocalPalette
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.Page
@@ -31,6 +33,9 @@ import com.mukke.app.ui.Prompt
 import com.mukke.app.ui.SectionTitle
 import com.mukke.app.ui.Small
 import com.mukke.app.ui.wide
+import kotlin.math.roundToInt
+
+private const val MAX_CROSSFADE_SECONDS = 12
 
 @Composable
 fun SettingsScreen() {
@@ -57,6 +62,16 @@ fun SettingsScreen() {
                     Picker(settings.replayGain, ReplayGainMode.entries, ReplayGainMode::label) { mode ->
                         ui.app.settings.update { it.copy(replayGain = mode) }
                     }
+                }
+                val seconds = settings.crossfadeSeconds
+                Setting("Crossfade", if (seconds == 0) "Off. Albums play gapless." else "Overlap tracks by $seconds s.") {
+                    LevelSlider(
+                        seconds.toFloat(),
+                        "Crossfade length",
+                        Modifier.width(160.dp),
+                        MAX_CROSSFADE_SECONDS.toFloat(),
+                        MAX_CROSSFADE_SECONDS - 1,
+                    ) { value -> ui.app.settings.update { it.copy(crossfadeSeconds = value.roundToInt()) } }
                 }
             }
         }

@@ -43,11 +43,11 @@ private val BarGap = 2.5.dp
 
 @Composable
 fun rememberPosition(): State<Long> {
-    val player = LocalUi.current.app.playback.player
+    val player = LocalUi.current.app.playback
     val playback = LocalPlayback.current
-    return produceState(player.currentPosition, playback) {
+    return produceState(player.positionMs, playback) {
         do {
-            value = player.currentPosition
+            value = player.positionMs
             delay(POSITION_INTERVAL_MS)
         } while (playback.playing)
     }
@@ -68,7 +68,7 @@ fun SeekBar(track: Track, modifier: Modifier = Modifier, compact: Boolean = fals
             null
         }
     }
-    val seek = { ratio: Float -> app.playback.player.seekTo((ratio * track.durationMs).toLong()) }
+    val seek = { ratio: Float -> app.playback.seekTo((ratio * track.durationMs).toLong()) }
     val ratio = preview ?: (position.toFloat() / track.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
     Column(modifier) {
         Canvas(

@@ -66,7 +66,7 @@ fun DownloadsScreen() {
             val size = Formatter.formatShortFileSize(context, downloads.bytes).takeIf { ready.isNotEmpty() }
             PageHeader("Downloads", root = true, meta = joinFacts(formatCount(ready.size, "track"), size)) {
                 if (ready.isNotEmpty()) {
-                    Pill("Shuffle downloads", { ui.app.playback.shuffle(ready, "Downloads") }, icon = Lucide.Shuffle)
+                    Pill("Shuffle downloads", { ui.app.playback.play(ready, "Downloads", shuffle = true) }, icon = Lucide.Shuffle)
                 }
                 if (downloads.pins.isNotEmpty()) {
                     Pill("Remove all", {

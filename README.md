@@ -23,4 +23,4 @@ just dev
 
 Open http://localhost:5173 and log in as `dev` with password `dev`. Run `just check` before you push, and `just` to list the other commands.
 
-`just android` tests the Android app and builds `apps/android/app/build/outputs/apk/release/app-release.apk`. It needs JDK 21 and the Android SDK. Builds are signed with the debug key unless `apps/android/keystore.properties` sets `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
+`just android` tests the Android app and builds `apps/android/app/build/outputs/apk/release/app-release.apk`. It needs JDK 21, the Android SDK with NDK 28.2.13676358, `cargo-ndk` and the Rust targets `aarch64-linux-android`, `armv7-linux-androideabi` and `x86_64-linux-android`. Builds are signed with the debug key unless `apps/android/keystore.properties` sets `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.

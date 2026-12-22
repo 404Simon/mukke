@@ -85,8 +85,8 @@ private fun TrackActions(menu: TrackMenu, choosePlaylist: () -> Unit) {
     }
     HorizontalDivider()
     Action(Lucide.Play, "Play", onClick = menu.play)
-    Action(Lucide.ListStart, "Play next") { playback.playNext(menu.tracks) }
-    Action(Lucide.ListEnd, "Add to queue") { playback.addToQueue(menu.tracks) }
+    Action(Lucide.ListStart, "Play next") { playback.enqueue(menu.tracks, next = true) }
+    Action(Lucide.ListEnd, "Add to queue") { playback.enqueue(menu.tracks, next = false) }
     if (!guest) {
         Action(Lucide.ListPlus, "Add to playlist", closes = false, onClick = choosePlaylist)
         menu.like?.let { (kind, id) ->

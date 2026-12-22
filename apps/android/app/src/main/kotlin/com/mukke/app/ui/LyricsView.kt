@@ -70,7 +70,7 @@ fun activeLine(lines: List<LyricLine>, positionMs: Long) =
 
 @Composable
 private fun LyricLines(lyrics: Lyrics) {
-    val player = LocalUi.current.app.playback.player
+    val player = LocalUi.current.app.playback
     val palette = LocalPalette.current
     val position by rememberPosition()
     val list = rememberLazyListState()
