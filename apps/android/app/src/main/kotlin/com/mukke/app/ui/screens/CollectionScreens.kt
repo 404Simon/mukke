@@ -46,6 +46,7 @@ import com.mukke.app.ui.TrackMenu
 import com.mukke.app.ui.artworkTone
 import com.mukke.app.ui.artworks
 import com.mukke.app.ui.formatCount
+import com.mukke.app.ui.hero
 import com.mukke.app.ui.joinFacts
 import com.mukke.app.ui.playlistRows
 import com.mukke.app.ui.summary
@@ -76,7 +77,7 @@ private fun Missing(title: String) = Page(title) {
 }
 
 @Composable
-fun AlbumScreen(id: String) {
+fun AlbumScreen(id: String, hero: String?) {
     val ui = LocalUi.current
     val library = LocalLibrary.current
     val album = library.albums[id] ?: return Missing("Album")
@@ -97,7 +98,7 @@ fun AlbumScreen(id: String) {
                         )
                         Text(joinFacts(album.year, summary(tracks)), color = palette.foreground.copy(alpha = 0.8f))
                     },
-                    cover = { Cover(album.artworkId, album.title, it) },
+                    cover = { Cover(album.artworkId, album.title, it.hero(hero)) },
                 ) {
                     PlayActions(tracks, album.title)
                     LikeButton(LikeKind.ALBUM, id)
@@ -115,7 +116,7 @@ fun AlbumScreen(id: String) {
 }
 
 @Composable
-fun ArtistScreen(id: String) {
+fun ArtistScreen(id: String, hero: String?) {
     val library = LocalLibrary.current
     val artist = library.artists[id] ?: return Missing("Artist")
     val tracks = library.tracksOfArtist(id)
@@ -136,7 +137,7 @@ fun ArtistScreen(id: String) {
                             color = palette.foreground.copy(alpha = 0.8f),
                         )
                     },
-                    cover = { Cover(artworkId, artist.name, it, CircleShape) },
+                    cover = { Cover(artworkId, artist.name, it.hero(hero), CircleShape) },
                 ) {
                     PlayActions(tracks, artist.name)
                     LikeButton(LikeKind.ARTIST, id)
@@ -152,7 +153,7 @@ fun ArtistScreen(id: String) {
 }
 
 @Composable
-fun PlaylistScreen(id: String) {
+fun PlaylistScreen(id: String, hero: String?) {
     val ui = LocalUi.current
     val library = LocalLibrary.current
     val playlist = library.playlist(id) ?: return Missing("Playlist")
@@ -169,7 +170,7 @@ fun PlaylistScreen(id: String) {
                         if (playlist.description.isNotBlank()) Text(playlist.description)
                         Text(summary(tracks), color = palette.foreground.copy(alpha = 0.8f))
                     },
-                    cover = { MosaicCover(artworkIds, playlist.name, it) },
+                    cover = { MosaicCover(artworkIds, playlist.name, it.hero(hero)) },
                 ) {
                     PlayActions(tracks, playlist.name)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -39,10 +39,10 @@ data object AddMusicRoute
 data object SettingsRoute
 
 @Serializable
-data class AlbumRoute(val id: String)
+data class AlbumRoute(val id: String, val hero: String? = null)
 
 @Serializable
-data class ArtistRoute(val id: String)
+data class ArtistRoute(val id: String, val hero: String? = null)
 
 @Serializable
-data class PlaylistRoute(val id: String)
+data class PlaylistRoute(val id: String, val hero: String? = null)

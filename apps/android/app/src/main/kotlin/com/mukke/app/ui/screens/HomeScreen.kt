@@ -1,7 +1,6 @@
 package com.mukke.app.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,7 +42,10 @@ import com.mukke.app.ui.Pill
 import com.mukke.app.ui.SectionTitle
 import com.mukke.app.ui.Toned
 import com.mukke.app.ui.artworkTone
+import com.mukke.app.ui.hero
 import com.mukke.app.ui.poster
+import com.mukke.app.ui.pressable
+import com.mukke.app.ui.rememberHero
 import com.mukke.app.ui.trackRows
 import com.mukke.app.ui.wide
 import kotlin.random.Random
@@ -118,17 +119,18 @@ private fun AlbumTiles(albums: List<Album>) {
 @Composable
 private fun AlbumTile(album: Album, modifier: Modifier) {
     val ui = LocalUi.current
+    val hero = rememberHero()
     Toned(artworkTone(album.artworkId, album.title).tone) {
         Row(
-            modifier.height(64.dp).clip(RoundedCornerShape(12.dp)).background(LocalPalette.current.poster)
-                .clickable { ui.open(AlbumRoute(album.id)) },
+            modifier.pressable(RoundedCornerShape(12.dp)) { ui.open(AlbumRoute(album.id, hero)) }
+                .height(64.dp).background(LocalPalette.current.poster),
             Arrangement.spacedBy(12.dp),
             Alignment.CenterVertically,
         ) {
             Cover(
                 album.artworkId,
                 album.title,
-                Modifier.fillMaxHeight().aspectRatio(1f),
+                Modifier.fillMaxHeight().aspectRatio(1f).hero(hero),
                 RoundedCornerShape(0.dp),
             )
             Text(

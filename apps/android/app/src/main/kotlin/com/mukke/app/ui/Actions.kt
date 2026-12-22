@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,12 +72,17 @@ fun LikeButton(kind: LikeKind, id: String, iconSize: Dp = 22.dp) {
     if (LocalGuest.current) return
     val ui = LocalUi.current
     val liked = LocalLibrary.current.isLiked(kind, id)
+    val color by animateColorAsState(
+        if (liked) LocalPalette.current.like else LocalPalette.current.foreground,
+        gentle(),
+        label = "like",
+    )
     IconAction(
         if (liked) FilledIcons.Heart else Lucide.Heart,
         if (liked) "Unlike" else "Like",
         { ui.setLiked(kind, id, !liked) },
         iconSize = iconSize,
-        color = if (liked) LocalPalette.current.like else LocalPalette.current.foreground,
+        color = color,
     )
 }
 

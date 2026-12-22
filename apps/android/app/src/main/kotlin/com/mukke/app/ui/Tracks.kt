@@ -39,13 +39,13 @@ import com.mukke.app.data.Track
 
 fun LazyGridScope.trackRows(tracks: List<Track>, label: String, numbered: Boolean = false) =
     itemsIndexed(tracks, { _, track -> track.id }, { _, _ -> GridItemSpan(maxLineSpan) }) { index, track ->
-        TrackRow(track, index, tracks, label, number = track.trackNo.takeIf { numbered })
+        TrackRow(track, index, tracks, label, Modifier.animateItem(), number = track.trackNo.takeIf { numbered })
     }
 
 fun LazyGridScope.playlistRows(entries: List<PlaylistEntry>, label: String) {
     val tracks = entries.map(PlaylistEntry::track)
     itemsIndexed(entries, { _, entry -> entry.item.id }, { _, _ -> GridItemSpan(maxLineSpan) }) { index, entry ->
-        TrackRow(entry.track, index, tracks, label, entry = entry)
+        TrackRow(entry.track, index, tracks, label, Modifier.animateItem(), entry = entry)
     }
 }
 
@@ -55,6 +55,7 @@ private fun TrackRow(
     index: Int,
     tracks: List<Track>,
     label: String,
+    modifier: Modifier,
     number: Int? = null,
     entry: PlaylistEntry? = null,
 ) {
@@ -74,7 +75,7 @@ private fun TrackRow(
         )
     }
     Row(
-        Modifier.bleed(8.dp).clip(RoundedCornerShape(8.dp))
+        modifier.bleed(8.dp).clip(RoundedCornerShape(8.dp))
             .combinedClickable(onLongClick = openMenu, onClick = play)
             .height(64.dp).padding(start = 8.dp)
             .graphicsLayer { alpha = if (playable) 1f else 0.4f },
