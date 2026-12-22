@@ -54,6 +54,9 @@ web:
     pnpm -C apps/web test
     pnpm -C apps/web build
 
+android:
+    cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
 toolchain:
     @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
 
