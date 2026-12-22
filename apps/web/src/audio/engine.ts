@@ -1,6 +1,5 @@
 import { store } from "../data/store";
 import { HttpAudioApi, type AudioApi } from "./api";
-import { prepareEternal } from "./eternal/analysis";
 import { createPlanner, type EternalPlanner } from "./eternal/planner";
 import { EndlessScheduler } from "./eternal/scheduler";
 import { MediaSessionController } from "./media-session";
@@ -230,10 +229,7 @@ export class Engine implements PlayerController {
   }
 
   setEternalOptions(options: EternalOptions): void {
-    const changed =
-      options.threshold !== this.eternalOptions.threshold ||
-      options.islandThresholdSeconds !== this.eternalOptions.islandThresholdSeconds;
-    if (!changed) return;
+    if (options.threshold === this.eternalOptions.threshold) return;
     this.eternalOptions = { ...options };
     if (this.state.eternal.enabled && this.current !== undefined) {
       this.setEternal(false);
@@ -594,7 +590,7 @@ export class Engine implements PlayerController {
       this.patchEternal({
         enabled: false,
         status: "off",
-        progress: undefined,
+        prepared: undefined,
         beat: undefined,
         lastJump: undefined,
       });
@@ -610,7 +606,7 @@ export class Engine implements PlayerController {
     this.patchEternal({
       enabled: true,
       status: "loading",
-      progress: 0,
+      prepared: undefined,
       beat: undefined,
       lastJump: undefined,
     });
@@ -621,7 +617,7 @@ export class Engine implements PlayerController {
     const chain = this.current;
     if (chain === undefined) return;
     if (chain.track.durationMs > this.decodeLimitMs) {
-      this.patchEternal({ status: "unavailable", progress: undefined });
+      this.patchEternal({ status: "unavailable", prepared: undefined });
       return;
     }
     this.startEternalPreparation(this.generation, chain.track);
@@ -1053,9 +1049,9 @@ export class Engine implements PlayerController {
     this.cancelEternalTask();
     this.plannedNextIndex = undefined;
     if (this.state.eternal.enabled) {
-      this.patchEternal({ status: "loading", progress: 0, beat: undefined, lastJump: undefined });
+      this.patchEternal({ status: "loading", prepared: undefined, beat: undefined, lastJump: undefined });
     } else {
-      this.patchEternal({ status: "off", progress: undefined, beat: undefined, lastJump: undefined });
+      this.patchEternal({ status: "off", prepared: undefined, beat: undefined, lastJump: undefined });
     }
     const items = this.state.queue.items;
     const item = items[index];
@@ -1694,7 +1690,7 @@ export class Engine implements PlayerController {
     if (track.durationMs > this.decodeLimitMs) {
       this.patchEternal({
         status: "unavailable",
-        progress: undefined,
+        prepared: undefined,
         beat: undefined,
         lastJump: undefined,
       });
@@ -1703,7 +1699,7 @@ export class Engine implements PlayerController {
     const token = this.eternalToken;
     const abort = new AbortController();
     this.eternalAbort = abort;
-    this.patchEternal({ status: "loading", progress: 0, beat: undefined, lastJump: undefined });
+    this.patchEternal({ status: "loading", prepared: undefined, beat: undefined, lastJump: undefined });
     void this.runEternalPreparation(token, gen, track, abort.signal);
   }
 
@@ -1723,35 +1719,14 @@ export class Engine implements PlayerController {
     signal: AbortSignal,
   ): Promise<void> {
     try {
-      const startingChain = this.current;
-      let buffer = startingChain?.buffer ?? this.getCachedBuffer(track.id);
-      if (buffer === undefined) {
-        buffer = await this.decodeTrack(track);
-      }
+      const [buffer, prepared] = await Promise.all([
+        this.current?.buffer ?? this.getCachedBuffer(track.id) ?? this.decodeTrack(track),
+        this.api.fetchEternal(track.id, this.eternalOptions.threshold, signal),
+      ]);
       if (!this.isEternalCurrent(token, gen, track) || signal.aborted) return;
-      const chain = this.current;
-      if (chain === undefined || chain.track.id !== track.id) return;
-      chain.buffer = buffer;
       this.retainBuffer(track.id, buffer);
-      const onProgress = (progress: number) => {
-        if (!this.isEternalCurrent(token, gen, track) || signal.aborted) return;
-        const status: EternalState["status"] =
-          progress >= 0.4 && progress < 1 && this.state.eternal.status !== "ready"
-            ? "analysing"
-            : this.state.eternal.status;
-        this.patchEternal({ progress, status });
-      };
-      const prepared = await prepareEternal(
-        track.contentHash,
-        buffer,
-        this.eternalOptions,
-        this.api,
-        onProgress,
-        signal,
-      );
-      if (!this.isEternalCurrent(token, gen, track) || signal.aborted) return;
       if (prepared.analysis.beats.length === 0) {
-        this.patchEternal({ status: "unavailable", progress: undefined });
+        this.patchEternal({ status: "unavailable", prepared: undefined });
         return;
       }
       const planner = await createPlanner(prepared.graph);
@@ -1770,13 +1745,13 @@ export class Engine implements PlayerController {
       const beat = beats[beatIndex];
       if (beat === undefined) {
         planner.free();
-        this.patchEternal({ status: "unavailable", progress: undefined });
+        this.patchEternal({ status: "unavailable", prepared: undefined });
         return;
       }
       const offset = clamp(seconds - beat.start, 0, beat.duration);
       if (!planner.continueFrom(beatIndex)) {
         planner.free();
-        this.patchEternal({ status: "unavailable", progress: undefined });
+        this.patchEternal({ status: "unavailable", prepared: undefined });
         return;
       }
       this.detachLinear(current);
@@ -1801,13 +1776,13 @@ export class Engine implements PlayerController {
       current.ended = false;
       scheduler.start();
       if (!this.state.playing) scheduler.stopTimer();
-      this.patchEternal({ status: "ready", progress: 1, beat: beatIndex, lastJump: undefined });
+      this.patchEternal({ status: "ready", prepared, beat: beatIndex, lastJump: undefined });
       this.set({ buffering: false });
       this.setMediaSessionPlayback();
     } catch (error) {
       if (signal.aborted || !this.isEternalCurrent(token, gen, track)) return;
       if (error instanceof DOMException && error.name === "AbortError") return;
-      this.patchEternal({ status: "unavailable", progress: undefined });
+      this.patchEternal({ status: "unavailable", prepared: undefined });
     }
   }
 

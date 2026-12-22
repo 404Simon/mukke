@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT path AS \"path!: String\", content_hash AS \"content_hash!: Vec<u8>\",\n                  duration_ms AS \"duration_ms!: i64\"\n           FROM tracks WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "path!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 1,
+        "type_info": "Blob"
+      },
+      {
+        "name": "duration_ms!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "b550296f378283c1a6b1d8c860a07cfb2b371e6c41f8494480e230278ebd3d4d"
+}

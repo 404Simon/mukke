@@ -10,7 +10,10 @@ export interface EternalPlanner {
 
 export async function createPlanner(graph: EternalGraph, seed?: bigint): Promise<EternalPlanner> {
   const wasm = await loadWasm();
-  const inner = new wasm.WebPlanner(JSON.stringify(graph), seed);
+  const inner = new wasm.WebPlanner(
+    JSON.stringify({ ...graph, last_branch_point: graph.lastBranchPoint }),
+    seed,
+  );
   return {
     next() {
       try {

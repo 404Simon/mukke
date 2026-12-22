@@ -73,7 +73,7 @@ export function EternalButton() {
       label="Eternal mode"
       pressed={enabled}
       icon={InfinityIcon}
-      busy={status === "loading" || status === "analysing"}
+      busy={status === "loading"}
       disabled={disabled}
       onClick={() => player.setEternal(!enabled)}
     />

@@ -37,6 +37,7 @@ uuid = { version = "1", features = ["serde", "v4", "v7"] }
 lofty = "0.26"
 symphonia = { version = "0.6", features = ["all"] }
 image = "0.25"
+eternal-core = "1.1.0"
 fast_image_resize = "6"
 webp = "0.3"
 notify = "9"

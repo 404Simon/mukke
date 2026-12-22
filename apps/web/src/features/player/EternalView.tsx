@@ -1,16 +1,11 @@
 import { Infinity as InfinityIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api } from "../../api/client";
 import {
-  analysisKey,
   player,
   type EternalBeat,
   type EternalGraph,
   type PreparedTrack,
 } from "../../audio";
-import { readCachedAnalysis } from "../../audio/eternal/cache";
-import { coreVersion } from "../../audio/eternal/wasm";
-import { useTrack } from "../../data/store";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
@@ -449,46 +444,7 @@ export function EternalView() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const enabled = usePlayerSelector((state) => state.eternal.enabled);
   const status = usePlayerSelector((state) => state.eternal.status);
-  const progress = usePlayerSelector((state) => state.eternal.progress ?? 0);
-  const track = useTrack(trackId ?? "");
-  const contentHash = track?.contentHash;
-  const [prepared, setPrepared] = useState<PreparedTrack | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setPrepared(null);
-    setLoadError(null);
-    if (contentHash === undefined || !enabled || status !== "ready") return;
-    let cancelled = false;
-    const load = async () => {
-      const version = await coreVersion();
-      const key = analysisKey(version);
-      const cached = await readCachedAnalysis(`${contentHash}:${key}`);
-      if (cancelled) return;
-      if (cached !== undefined) {
-        setPrepared(cached);
-        return;
-      }
-      for (let attempt = 0; attempt < 8 && !cancelled; attempt += 1) {
-        const result = await api.GET("/api/v1/eternal/{contentHash}", {
-          params: { path: { contentHash }, query: { key } },
-        });
-        if (cancelled) return;
-        if (result.response.ok && result.data !== undefined) {
-          setPrepared(result.data as unknown as PreparedTrack);
-          return;
-        }
-        await new Promise((resolve) => window.setTimeout(resolve, 300));
-      }
-      if (!cancelled) setLoadError("The analysis for this track could not be loaded.");
-    };
-    void load().catch(() => {
-      if (!cancelled) setLoadError("The analysis for this track could not be loaded.");
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [contentHash, enabled, status]);
+  const prepared = usePlayerSelector((state) => state.eternal.prepared);
 
   if (trackId === null) {
     return (
@@ -517,36 +473,6 @@ export function EternalView() {
       </div>
     );
   }
-  if (status === "loading" || status === "analysing") {
-    const percent = Math.round(Math.max(0, Math.min(1, progress)) * 100);
-    return (
-      <div
-        data-testid="eternal-panel"
-        className={"grid h-full place-items-center p-6"}
-      >
-        <div className="w-full max-w-xs space-y-3 text-center">
-          {status === "loading" ? <Spinner className="mx-auto" /> : null}
-          <p className="font-semibold">
-            {status === "analysing" ? "Analysing track" : "Preparing track"}
-          </p>
-          <div
-            role="progressbar"
-            aria-label="Eternal analysis progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/15"
-          >
-            <div
-              className="h-full origin-left rounded-full bg-tint transition-transform duration-200"
-              style={{ transform: `scaleX(${Math.max(0.04, percent / 100)})` }}
-            />
-          </div>
-          <p className="text-xs text-muted-foreground tabular">{percent}%</p>
-        </div>
-      </div>
-    );
-  }
   if (status === "unavailable") {
     return (
       <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
@@ -558,31 +484,13 @@ export function EternalView() {
       </div>
     );
   }
-  if (prepared === null) {
+  if (prepared === undefined) {
     return (
-      <div
-        data-testid="eternal-panel"
-        className={"grid h-full place-items-center p-6"}
-      >
-        {loadError === null ? (
-          <div className="flex flex-col items-center gap-2 text-center">
-            <Spinner />
-            <p className="text-xs text-muted-foreground">Loading beat map…</p>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{loadError}</p>
-        )}
-      </div>
-    );
-  }
-  if (prepared.analysis.beats.length === 0) {
-    return (
-      <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
-        <EmptyState
-          icon={<InfinityIcon />}
-          title="No beats found"
-          description="This track has no detectable beat to loop."
-        />
+      <div data-testid="eternal-panel" className={"grid h-full place-items-center p-6"}>
+        <div className="flex flex-col items-center gap-3">
+          <Spinner />
+          <p className="font-semibold">Finding jumps</p>
+        </div>
       </div>
     );
   }

@@ -2,30 +2,23 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 
 use axum::Json;
-use axum::body::{Body, Bytes};
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::Response;
 use mukke_api::catalog::{
-    AlbumDetail, ArtistDetail, EternalAnalysis, LyricLine, Lyrics, LyricsSource, SearchResult,
+    AlbumDetail, ArtistDetail, LyricLine, Lyrics, LyricsSource, SearchResult,
 };
 use mukke_api::entities::{Album, Artist, ReplayGain, Track};
 use serde::Deserialize;
 use sqlx::SqlitePool;
-use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
+use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
-use crate::auth::extract::{UserAuth, Viewer};
+use crate::auth::extract::Viewer;
 use crate::error::ApiError;
 use crate::id::Id;
-use crate::time::now_ms;
 
-pub mod eternal;
 pub mod lyrics;
 pub mod search;
-
-const ETERNAL_LIMIT: usize = 8 * 1024 * 1024;
 
 #[derive(sqlx::FromRow)]
 pub(crate) struct ArtistRow {
@@ -158,10 +151,6 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_artist))
         .routes(routes!(search))
         .routes(routes!(get_lyrics))
-        .routes(
-            routes!(get_eternal, put_eternal)
-                .map(|m| m.layer(axum::extract::DefaultBodyLimit::max(ETERNAL_LIMIT))),
-        )
 }
 
 #[utoipa::path(
@@ -372,128 +361,6 @@ fn parse_source(source: &str) -> Result<LyricsSource, ApiError> {
         "lrclib" => Ok(LyricsSource::Lrclib),
         other => Err(ApiError::internal(format!("unknown lyrics source {other}"))),
     }
-}
-
-#[derive(Deserialize)]
-struct EternalQuery {
-    key: Option<String>,
-}
-
-#[utoipa::path(
-    get,
-    path = "/eternal/{contentHash}",
-    params(("contentHash" = String, Path), ("key" = String, Query)),
-    responses((status = 200, body = EternalAnalysis), (status = 404)),
-    tag = "catalog"
-)]
-async fn get_eternal(
-    _viewer: Viewer,
-    State(state): State<AppState>,
-    Path(content_hash): Path<String>,
-    Query(query): Query<EternalQuery>,
-    headers: HeaderMap,
-) -> Result<Response, ApiError> {
-    let hash = eternal::parse_hash(&content_hash)?;
-    let key = query
-        .key
-        .ok_or_else(|| ApiError::bad_request("Missing key"))?;
-    eternal::validate_key(&key)?;
-    require_track_hash(&state.db.reader, &hash).await?;
-    let hash_bytes = hash.to_vec();
-    let row = sqlx::query!(
-        r#"SELECT data AS "data!: Vec<u8>" FROM eternal_analyses
-           WHERE content_hash = ? AND analysis_key = ?"#,
-        hash_bytes,
-        key
-    )
-    .fetch_optional(&state.db.reader)
-    .await?
-    .ok_or_else(|| ApiError::not_found("Analysis not found"))?;
-    if eternal::accepts_zstd(&headers) {
-        return Response::builder()
-            .status(StatusCode::OK)
-            .header(header::CONTENT_TYPE, "application/json")
-            .header(header::CONTENT_ENCODING, "zstd")
-            .body(Body::from(row.data))
-            .map_err(|error| ApiError::internal(format!("response: {error}")));
-    }
-    let compressed = row.data;
-    let data = tokio::task::spawn_blocking(move || zstd::stream::decode_all(&compressed[..]))
-        .await
-        .map_err(|error| ApiError::internal(format!("decompress task: {error}")))?
-        .map_err(|error| ApiError::internal(format!("zstd: {error}")))?;
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(data))
-        .map_err(|error| ApiError::internal(format!("response: {error}")))
-}
-
-#[utoipa::path(
-    put,
-    path = "/eternal/{contentHash}",
-    params(("contentHash" = String, Path), ("key" = String, Query)),
-    request_body = EternalAnalysis,
-    responses((status = 204)),
-    tag = "catalog"
-)]
-async fn put_eternal(
-    auth: UserAuth,
-    State(state): State<AppState>,
-    Path(content_hash): Path<String>,
-    Query(query): Query<EternalQuery>,
-    body: Bytes,
-) -> Result<StatusCode, ApiError> {
-    if body.len() > ETERNAL_LIMIT {
-        return Err(ApiError::PayloadTooLarge);
-    }
-    let hash = eternal::parse_hash(&content_hash)?;
-    let key = query
-        .key
-        .ok_or_else(|| ApiError::bad_request("Missing key"))?;
-    eternal::validate_key(&key)?;
-    require_track_hash(&state.db.reader, &hash).await?;
-    let (compressed, size) =
-        tokio::task::spawn_blocking(move || -> Result<(Vec<u8>, i64), ApiError> {
-            serde_json::from_slice::<serde_json::Value>(&body)
-                .map_err(|_| ApiError::bad_request("Invalid JSON"))?;
-            let compressed = zstd::stream::encode_all(&body[..], 9)
-                .map_err(|error| ApiError::internal(format!("zstd: {error}")))?;
-            let size = i64::try_from(body.len()).unwrap_or(i64::MAX);
-            Ok((compressed, size))
-        })
-        .await
-        .map_err(|error| ApiError::internal(format!("compress task: {error}")))??;
-    let now = now_ms();
-    let uploaded_by = auth.0.user_id;
-    let hash_bytes = hash.to_vec();
-    let mut writer = state.db.writer.lock().await;
-    sqlx::query!(
-        "INSERT OR IGNORE INTO eternal_analyses
-         (content_hash, analysis_key, data, size, uploaded_by, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)",
-        hash_bytes,
-        key,
-        compressed,
-        size,
-        uploaded_by,
-        now
-    )
-    .execute(&mut *writer)
-    .await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn require_track_hash(pool: &SqlitePool, hash: &[u8; 32]) -> Result<(), ApiError> {
-    let hash_bytes = hash.to_vec();
-    let row = sqlx::query!(
-        r#"SELECT id AS "id!: Id" FROM tracks WHERE content_hash = ? LIMIT 1"#,
-        hash_bytes
-    )
-    .fetch_optional(pool)
-    .await?;
-    row.map(|_| ())
-        .ok_or_else(|| ApiError::not_found("Track not found"))
 }
 
 async fn fetch_track(pool: &SqlitePool, id: Id) -> Result<TrackRow, ApiError> {

@@ -138,8 +138,7 @@ function makeApi(tracks: Map<string, Track>): AudioApi {
     fetchAudio: () => Promise.resolve(new ArrayBuffer(8)),
     audioUrl: () => "blob:fake",
     artworkUrl: () => "",
-    fetchEternal: () => Promise.resolve(null),
-    putEternal: () => Promise.resolve(),
+    fetchEternal: () => Promise.reject(new Error("no analysis")),
     reportPlay: () => Promise.resolve(),
     fetchMe: () => Promise.resolve(null),
   };

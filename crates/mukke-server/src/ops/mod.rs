@@ -82,7 +82,7 @@ async fn version() -> Result<Json<VersionInfo>, ApiError> {
     }))
 }
 
-fn eternal_core_version() -> String {
+pub(crate) fn eternal_core_version() -> String {
     static VERSION: OnceLock<String> = OnceLock::new();
     VERSION
         .get_or_init(|| {

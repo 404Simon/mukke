@@ -10,7 +10,6 @@ use mukke_api::entities::{Track, UserRole};
 use mukke_server::catalog::search;
 use mukke_server::time::now_ms;
 use reqwest::StatusCode;
-use reqwest::header::{ACCEPT_ENCODING, AUTHORIZATION, CONTENT_ENCODING};
 use sqlx::{Connection, SqliteConnection};
 
 struct Seeded {
@@ -24,9 +23,7 @@ struct Seeded {
     track_a3: Id,
     track_exact: Id,
     track_hosen: Id,
-    hash_a1: String,
     hash_a2: String,
-    hash_a3: String,
 }
 
 async fn insert_artist(tx: &mut SqliteConnection, id: Id, name: &str, key: &str) {
@@ -124,9 +121,7 @@ async fn seed(app: &TestApp) -> Seeded {
     let track_a3 = Id::new();
     let track_exact = Id::new();
     let track_hosen = Id::new();
-    let hash_a1 = "11".repeat(32);
     let hash_a2 = "22".repeat(32);
-    let hash_a3 = "33".repeat(32);
     let mut writer = app.state.db.writer.lock().await;
     let mut tx = writer.begin().await.expect("begin");
     insert_artist(&mut tx, arzte, "Die Ärzte", "arzte").await;
@@ -255,9 +250,7 @@ async fn seed(app: &TestApp) -> Seeded {
         track_a3,
         track_exact,
         track_hosen,
-        hash_a1,
         hash_a2,
-        hash_a3,
     }
 }
 
@@ -480,169 +473,6 @@ async fn lyrics_endpoint() {
         .await
         .expect("missing lyrics");
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
-async fn eternal_store() {
-    let app = TestApp::spawn().await;
-    let seeded = seed(&app).await;
-    let (_user, token) = app.create_user(UserRole::User).await;
-    let guest = app.create_guest().await;
-    let client = app.client(&token);
-    let guest_client = app.client(&guest);
-    let key = "eternal-core@1.2.3;t=0.5;i=4";
-    let url = app.url(&format!("/api/v1/eternal/{}?key={}", seeded.hash_a1, key));
-    let first_body = br#"{"beats":[1,2,3],"name":"first"}"#;
-    let second_body = br#"{"beats":[9],"name":"second"}"#;
-
-    let forbidden = guest_client
-        .put(&url)
-        .body(first_body.to_vec())
-        .send()
-        .await
-        .expect("guest put");
-    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
-
-    let created = client
-        .put(&url)
-        .body(first_body.to_vec())
-        .send()
-        .await
-        .expect("put");
-    assert_eq!(created.status(), StatusCode::NO_CONTENT);
-
-    let hash_one = vec![0x11u8; 32];
-    let stored = sqlx::query!(
-        r#"SELECT data AS "data!: Vec<u8>", size AS "size!: i64",
-                  uploaded_by AS "uploaded_by: Id"
-           FROM eternal_analyses
-           WHERE content_hash = ? AND analysis_key = ?"#,
-        hash_one,
-        key
-    )
-    .fetch_one(&app.state.db.reader)
-    .await
-    .expect("stored row");
-    assert_eq!(stored.size, i64::try_from(first_body.len()).unwrap());
-    assert!(stored.data.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]));
-    assert!(stored.uploaded_by.is_some());
-    let decoded = zstd::stream::decode_all(&stored.data[..]).expect("decode");
-    assert_eq!(decoded, first_body);
-
-    let duplicate = client
-        .put(&url)
-        .body(second_body.to_vec())
-        .send()
-        .await
-        .expect("duplicate put");
-    assert_eq!(duplicate.status(), StatusCode::NO_CONTENT);
-    let hash_two = vec![0x11u8; 32];
-    let stored = sqlx::query!(
-        r#"SELECT data AS "data!: Vec<u8>" FROM eternal_analyses
-                               WHERE content_hash = ? AND analysis_key = ?"#,
-        hash_two,
-        key
-    )
-    .fetch_one(&app.state.db.reader)
-    .await
-    .expect("stored row");
-    let decoded = zstd::stream::decode_all(&stored.data[..]).expect("decode");
-    assert_eq!(decoded, first_body);
-
-    let plain = client
-        .get(&url)
-        .header(ACCEPT_ENCODING, "identity")
-        .send()
-        .await
-        .expect("get plain");
-    assert_eq!(plain.status(), StatusCode::OK);
-    assert!(plain.headers().get(CONTENT_ENCODING).is_none());
-    let value: serde_json::Value = plain.json().await.expect("plain json");
-    assert_eq!(
-        value,
-        serde_json::from_slice::<serde_json::Value>(first_body).unwrap()
-    );
-
-    let raw_client = reqwest::Client::builder()
-        .no_zstd()
-        .build()
-        .expect("client");
-    let compressed = raw_client
-        .get(&url)
-        .header(AUTHORIZATION, common::bearer(&token))
-        .header("x-mukke", "1")
-        .header(ACCEPT_ENCODING, "zstd")
-        .send()
-        .await
-        .expect("get compressed");
-    assert_eq!(compressed.status(), StatusCode::OK);
-    assert_eq!(
-        compressed
-            .headers()
-            .get(CONTENT_ENCODING)
-            .and_then(|value| value.to_str().ok()),
-        Some("zstd")
-    );
-    let bytes = compressed.bytes().await.expect("compressed body");
-    assert!(bytes.starts_with(&[0x28, 0xb5, 0x2f, 0xfd]));
-    let decoded = zstd::stream::decode_all(&bytes[..]).expect("decode");
-    assert_eq!(decoded, first_body);
-
-    let bad_hash = client
-        .get(app.url(&format!("/api/v1/eternal/abc?key={key}")))
-        .send()
-        .await
-        .expect("bad hash");
-    assert_eq!(bad_hash.status(), StatusCode::BAD_REQUEST);
-    let unknown_hash = client
-        .get(app.url(&format!("/api/v1/eternal/{}?key={key}", "00".repeat(32))))
-        .send()
-        .await
-        .expect("unknown hash");
-    assert_eq!(unknown_hash.status(), StatusCode::NOT_FOUND);
-    let bad_key = client
-        .put(app.url(&format!("/api/v1/eternal/{}?key=bad-key", seeded.hash_a1)))
-        .body(first_body.to_vec())
-        .send()
-        .await
-        .expect("bad key");
-    assert_eq!(bad_key.status(), StatusCode::BAD_REQUEST);
-    let long_key = format!("eternal-core@1.2.3;{}", "x".repeat(200));
-    let long_key = client
-        .put(app.url(&format!(
-            "/api/v1/eternal/{}?key={long_key}",
-            seeded.hash_a1
-        )))
-        .body(first_body.to_vec())
-        .send()
-        .await
-        .expect("long key");
-    assert_eq!(long_key.status(), StatusCode::BAD_REQUEST);
-    let unknown_key = client
-        .get(app.url(&format!(
-            "/api/v1/eternal/{}?key=eternal-core@1.2.3;other",
-            seeded.hash_a1
-        )))
-        .send()
-        .await
-        .expect("unknown key");
-    assert_eq!(unknown_key.status(), StatusCode::NOT_FOUND);
-    let invalid_json = client
-        .put(&url)
-        .body(b"not json".to_vec())
-        .send()
-        .await
-        .expect("invalid json");
-    assert_eq!(invalid_json.status(), StatusCode::BAD_REQUEST);
-    let too_large = client
-        .put(&url)
-        .body(vec![b' '; 8 * 1024 * 1024 + 1])
-        .send()
-        .await
-        .expect("too large");
-    assert_eq!(too_large.status(), StatusCode::PAYLOAD_TOO_LARGE);
-
-    let _ = (seeded.hash_a2, seeded.hash_a3, seeded.track_hosen);
 }
 
 fn percentile(samples: &mut [u128], percent: usize) -> u128 {

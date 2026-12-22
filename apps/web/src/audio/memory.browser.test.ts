@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { AudioApi } from "./api";
 import { LocalController } from "./local-controller";
 import type { AlbumDetail, Track } from "./types";
+import { loopingBeats } from "./fixtures/eternal";
 
 const SAMPLE_RATE = 44_100;
 const TRACK_SECONDS = 240;
@@ -108,8 +109,7 @@ function makeApi(ids: string[], audioUrl: string): AudioApi {
     fetchAudio: () => Promise.resolve(new ArrayBuffer(1)),
     audioUrl: () => audioUrl,
     artworkUrl: () => "",
-    fetchEternal: () => Promise.resolve(null),
-    putEternal: () => Promise.resolve(),
+    fetchEternal: () => Promise.resolve(loopingBeats(TRACK_SECONDS * 2)),
     reportPlay: () => Promise.resolve(),
     fetchMe: () => Promise.resolve(null),
   };

@@ -7,7 +7,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use mukke_api::Id;
-use mukke_api::media::TranscodeProfile;
+use mukke_api::media::{EternalTrack, TranscodeProfile};
 use serde::Deserialize;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -15,8 +15,10 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::auth::extract::Viewer;
 use crate::error::ApiError;
+use crate::ops::eternal_core_version;
 
 pub mod artwork;
+pub mod eternal;
 pub mod file;
 pub mod transcode;
 pub mod waveform;
@@ -26,10 +28,12 @@ pub(crate) struct MediaManager {
     pub artwork_cache: PathBuf,
     pub transcode_cache: PathBuf,
     pub waveform_cache: PathBuf,
+    pub eternal_cache: PathBuf,
     pub transcode_limit: AtomicU64,
     pub jobs: Mutex<HashMap<String, Arc<transcode::TranscodeJob>>>,
     pub evict_lock: tokio::sync::Mutex<()>,
     pub render_limit: Arc<tokio::sync::Semaphore>,
+    pub analysis_limit: Arc<tokio::sync::Semaphore>,
 }
 
 static MANAGERS: OnceLock<Mutex<HashMap<PathBuf, Arc<MediaManager>>>> = OnceLock::new();
@@ -45,10 +49,12 @@ pub(crate) fn manager(state: &AppState) -> Arc<MediaManager> {
             artwork_cache: state.paths.artwork_cache(),
             transcode_cache: state.paths.transcode_cache(),
             waveform_cache: state.paths.waveform_cache(),
+            eternal_cache: state.paths.eternal_cache(),
             transcode_limit: AtomicU64::new(limit_bytes(state)),
             jobs: Mutex::new(HashMap::new()),
             evict_lock: tokio::sync::Mutex::new(()),
             render_limit: Arc::new(tokio::sync::Semaphore::new(4)),
+            analysis_limit: Arc::new(tokio::sync::Semaphore::new(1)),
         })
     }))
 }
@@ -66,6 +72,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(transcode))
         .routes(routes!(artwork))
         .routes(routes!(waveform))
+        .routes(routes!(eternal))
 }
 
 #[derive(Deserialize)]
@@ -85,6 +92,11 @@ impl HashQuery {
 #[derive(Deserialize)]
 struct TranscodeQuery {
     profile: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct EternalQuery {
+    threshold: Option<f32>,
 }
 
 #[derive(Deserialize)]
@@ -215,11 +227,63 @@ async fn waveform(
     .await
 }
 
+#[utoipa::path(
+    get,
+    path = "/media/tracks/{id}/eternal",
+    params(("id" = Id, Path), ("threshold" = Option<f32>, Query)),
+    responses((status = 200, description = "Beats and the jumps between them", body = EternalTrack), (status = 400), (status = 404)),
+    tag = "media"
+)]
+async fn eternal(
+    _viewer: Viewer,
+    State(state): State<AppState>,
+    Path(id): Path<Id>,
+    Query(query): Query<EternalQuery>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let row = sqlx::query!(
+        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>",
+                  duration_ms AS "duration_ms!: i64"
+           FROM tracks WHERE id = ?"#,
+        id
+    )
+    .fetch_optional(&state.db.reader)
+    .await?
+    .ok_or_else(|| ApiError::not_found("Track not found"))?;
+    if row.duration_ms > eternal::MAX_DURATION_MS {
+        return Err(ApiError::bad_request("Track is too long to loop"));
+    }
+    let threshold = query.threshold.map(|value| value.clamp(0.0, 1.0));
+    let name = eternal::cache_name(
+        &file::hex(&row.content_hash),
+        &eternal_core_version(),
+        threshold,
+    );
+    let manager = manager(&state);
+    let cached = manager.eternal_cache.join(&name);
+    eternal::ensure_cached(
+        &manager,
+        state.paths.music.join(&row.path),
+        &cached,
+        threshold,
+    )
+    .await?;
+    file::serve(
+        &cached,
+        "application/json",
+        &format!("\"eternal-{name}\""),
+        None,
+        &headers,
+    )
+    .await
+}
+
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     tokio::fs::create_dir_all(state.paths.artwork()).await?;
     tokio::fs::create_dir_all(state.paths.artwork_cache()).await?;
     tokio::fs::create_dir_all(state.paths.transcode_cache()).await?;
     tokio::fs::create_dir_all(state.paths.waveform_cache()).await?;
+    tokio::fs::create_dir_all(state.paths.eternal_cache()).await?;
     let manager = manager(state);
     manager
         .transcode_limit

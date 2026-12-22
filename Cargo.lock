@@ -1940,6 +1940,7 @@ dependencies = [
  "base64 0.22.1",
  "blake3",
  "chrono",
+ "eternal-core",
  "fast_image_resize",
  "futures-core",
  "futures-util",
@@ -1972,7 +1973,6 @@ dependencies = [
  "utoipa-axum",
  "webp",
  "wiremock",
- "zstd",
 ]
 
 [[package]]

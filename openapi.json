@@ -438,81 +438,6 @@
         }
       }
     },
-    "/api/v1/eternal/{contentHash}": {
-      "get": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "get_eternal",
-        "parameters": [
-          {
-            "name": "contentHash",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "key",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EternalAnalysis"
-                }
-              }
-            }
-          },
-          "404": {}
-        }
-      },
-      "put": {
-        "tags": [
-          "catalog"
-        ],
-        "operationId": "put_eternal",
-        "parameters": [
-          {
-            "name": "contentHash",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "key",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EternalAnalysis"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {}
-        }
-      }
-    },
     "/api/v1/healthz": {
       "get": {
         "tags": [
@@ -950,6 +875,47 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/media/tracks/{id}/eternal": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "operationId": "eternal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "format": "float"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Beats and the jumps between them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EternalTrack"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {}
         }
       }
     },
@@ -2161,7 +2127,89 @@
         ]
       },
       "EternalAnalysis": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "duration",
+          "tempo",
+          "beats"
+        ],
+        "properties": {
+          "beats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EternalBeat"
+            }
+          },
+          "duration": {
+            "type": "number",
+            "format": "double"
+          },
+          "tempo": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      },
+      "EternalBeat": {
+        "type": "object",
+        "required": [
+          "start",
+          "duration"
+        ],
+        "properties": {
+          "duration": {
+            "type": "number",
+            "format": "double"
+          },
+          "start": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "EternalBranch": {
+        "type": "object",
+        "required": [
+          "destination",
+          "distance"
+        ],
+        "properties": {
+          "destination": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "distance": {
+            "type": "number",
+            "format": "float"
+          }
+        }
+      },
+      "EternalGraph": {
+        "type": "object",
+        "required": [
+          "branches",
+          "threshold",
+          "lastBranchPoint"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/EternalBranch"
+              }
+            }
+          },
+          "lastBranchPoint": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "threshold": {
+            "type": "number",
+            "format": "float"
+          }
+        }
       },
       "EternalMode": {
         "type": "object",
@@ -2171,6 +2219,21 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          }
+        }
+      },
+      "EternalTrack": {
+        "type": "object",
+        "required": [
+          "analysis",
+          "graph"
+        ],
+        "properties": {
+          "analysis": {
+            "$ref": "#/components/schemas/EternalAnalysis"
+          },
+          "graph": {
+            "$ref": "#/components/schemas/EternalGraph"
           }
         }
       },

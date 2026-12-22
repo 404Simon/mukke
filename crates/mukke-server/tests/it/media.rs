@@ -9,6 +9,7 @@ use std::time::{Duration, Instant, SystemTime};
 use common::TestApp;
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
+use mukke_api::media::EternalTrack;
 use mukke_server::time::now_ms;
 use reqwest::StatusCode;
 use reqwest::header::{
@@ -793,4 +794,93 @@ async fn waveform_is_computed_once_and_cached() {
         .await
         .expect("missing track");
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
+fn beats_wav(seconds: usize) -> Vec<u8> {
+    const RATE: usize = 44_100;
+    const CLICK: usize = 2_000;
+    let samples: Vec<i16> = (0..seconds * RATE)
+        .map(|frame| match frame % (RATE / 2) {
+            offset if offset < CLICK && offset % 100 < 50 => 8_000,
+            offset if offset < CLICK => -8_000,
+            _ => 0,
+        })
+        .collect();
+    let size = u32::try_from(samples.len() * 2).expect("wav size");
+    let rate = u32::try_from(RATE).expect("wav rate");
+    let mut wav = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + size).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&[1, 0, 1, 0]);
+    wav.extend_from_slice(&rate.to_le_bytes());
+    wav.extend_from_slice(&(rate * 2).to_le_bytes());
+    wav.extend_from_slice(&[2, 0, 16, 0]);
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&size.to_le_bytes());
+    wav.extend(samples.iter().flat_map(|sample| sample.to_le_bytes()));
+    wav
+}
+
+#[tokio::test]
+async fn eternal_is_analysed_once_and_cached() {
+    let app = TestApp::spawn().await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let track = insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(60)).await;
+    let url = app.url(&format!("/api/v1/media/tracks/{}/eternal", track.id));
+    let response = client.get(&url).send().await.expect("eternal");
+    assert_eq!(response.status(), StatusCode::OK);
+    let etag = response.headers()[ETAG].clone();
+    let eternal: EternalTrack = response.json().await.expect("eternal body");
+    let beats = eternal.analysis.beats.len();
+    assert!(beats > 8);
+    assert_eq!(eternal.graph.branches.len(), beats);
+    assert!(
+        eternal
+            .graph
+            .branches
+            .iter()
+            .flatten()
+            .all(|branch| branch.destination < beats)
+    );
+    assert!(eternal.graph.branches.iter().any(|jumps| !jumps.is_empty()));
+
+    std::fs::remove_dir_all(app.state.paths.music.join("tracks")).expect("remove music");
+    let cached = client
+        .get(&url)
+        .header(IF_NONE_MATCH, etag)
+        .send()
+        .await
+        .expect("cached eternal");
+    assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+}
+
+#[tokio::test]
+async fn eternal_rejects_tracks_it_cannot_loop() {
+    let app = TestApp::spawn().await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let short = insert_track_bytes(&app, "tracks/short.wav", "wav", &beats_wav(1)).await;
+    let long = insert_track_bytes(&app, "tracks/long.wav", "wav", &beats_wav(3)).await;
+    let duration_ms = 16 * 60 * 1000;
+    sqlx::query("UPDATE tracks SET duration_ms = ? WHERE id = ?")
+        .bind(duration_ms)
+        .bind(long.id)
+        .execute(&mut *app.state.db.writer.lock().await)
+        .await
+        .expect("lengthen track");
+    for (id, expected) in [
+        (short.id, StatusCode::BAD_REQUEST),
+        (long.id, StatusCode::BAD_REQUEST),
+        (Id::new(), StatusCode::NOT_FOUND),
+    ] {
+        let response = client
+            .get(app.url(&format!("/api/v1/media/tracks/{id}/eternal")))
+            .send()
+            .await
+            .expect("eternal");
+        assert_eq!(response.status(), expected);
+    }
 }

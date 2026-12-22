@@ -56,6 +56,10 @@ impl Paths {
         self.data.join("cache/waveform")
     }
 
+    pub fn eternal_cache(&self) -> PathBuf {
+        self.data.join("cache/eternal")
+    }
+
     pub fn ingest(&self) -> PathBuf {
         self.data.join("ingest")
     }

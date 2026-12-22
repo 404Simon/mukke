@@ -23,6 +23,7 @@ axum = { workspace = true, features = ["multipart", "ws"] }
 base64.workspace = true
 blake3.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+eternal-core.workspace = true
 futures-core = "0.3"
 fast_image_resize.workspace = true
 getrandom.workspace = true
@@ -51,7 +52,6 @@ unicode-normalization = "0.1"
 utoipa.workspace = true
 utoipa-axum.workspace = true
 webp.workspace = true
-zstd = "0.14"
 
 [dev-dependencies]
 futures-util = "0.3"

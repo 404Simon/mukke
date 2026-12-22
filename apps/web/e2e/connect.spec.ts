@@ -23,7 +23,6 @@ function watchErrors(page: Page): string[] {
     const text = message.text();
     const url = message.location().url;
     if (text.includes("401 (Unauthorized)") && url.endsWith("/api/v1/auth/me")) return;
-    if (text.includes("404 (Not Found)") && url.includes("/api/v1/eternal/")) return;
     errors.push(text);
   });
   return errors;

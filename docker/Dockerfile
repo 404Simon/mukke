@@ -23,6 +23,9 @@ COPY --from=wasm /out/pkg ./apps/web/src/audio/eternal/pkg
 RUN pnpm -C apps/web gen:api && pnpm -C apps/web build
 
 FROM rust:1.100.1-bookworm AS server
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends cmake \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY .sqlx ./.sqlx

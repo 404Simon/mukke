@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { AudioApi } from "./api";
 import { LocalController } from "./local-controller";
-import type { AlbumDetail, PlayReport, PreparedTrack, Track } from "./types";
+import type { AlbumDetail, PlayReport, Track } from "./types";
+import { loopingBeats } from "./fixtures/eternal";
 
 function makeWave(seconds: number, rate: number, beat: boolean): { url: string; bytes: Uint8Array; durationMs: number } {
   const frames = Math.round(seconds * rate);
@@ -94,8 +95,7 @@ function makeApi(
     },
     audioUrl: (track) => tracks.get(track.id)?.wave.url ?? "",
     artworkUrl: () => "",
-    fetchEternal: () => Promise.resolve(null),
-    putEternal: (_hash, _key, _prepared: PreparedTrack) => Promise.resolve(),
+    fetchEternal: () => Promise.resolve(loopingBeats(8)),
     reportPlay: (report) => {
       reports.push(report);
       return Promise.resolve();

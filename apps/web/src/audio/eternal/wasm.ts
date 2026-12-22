@@ -9,7 +9,3 @@ export function loadWasm(): Promise<WasmModule> {
   });
   return loaded;
 }
-
-export async function coreVersion(): Promise<string> {
-  return (await loadWasm()).core_version();
-}

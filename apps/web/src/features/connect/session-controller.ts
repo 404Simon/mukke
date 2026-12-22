@@ -89,7 +89,6 @@ function engineSignature(state: PlayerState): string {
     state.repeat,
     eternal,
     state.eternal.status,
-    state.eternal.progress?.toFixed(3) ?? "",
     state.error ?? "",
     String(state.queue.index),
   ].join("|");

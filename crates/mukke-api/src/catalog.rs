@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use utoipa::{PartialSchema, ToSchema};
+use utoipa::ToSchema;
 
 use crate::entities::{Album, Artist, Track};
 
@@ -49,14 +49,3 @@ pub struct Lyrics {
     pub lines: Vec<LyricLine>,
     pub source: LyricsSource,
 }
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct EternalAnalysis(pub serde_json::Value);
-
-impl PartialSchema for EternalAnalysis {
-    fn schema() -> utoipa::openapi::RefOr<utoipa::openapi::schema::Schema> {
-        utoipa::openapi::Object::new().into()
-    }
-}
-
-impl ToSchema for EternalAnalysis {}

@@ -24,12 +24,12 @@ export interface Queue {
 
 export type RepeatMode = "off" | "all" | "one";
 
-export type EternalStatus = "off" | "loading" | "analysing" | "ready" | "unavailable";
+export type EternalStatus = "off" | "loading" | "ready" | "unavailable";
 
 export interface EternalState {
   enabled: boolean;
   status: EternalStatus;
-  progress?: number;
+  prepared?: PreparedTrack;
   beat?: number;
   lastJump?: { from: number; to: number };
 }
@@ -73,19 +73,15 @@ export interface PlayerController {
 
 export interface EternalOptions {
   threshold?: number;
-  islandThresholdSeconds?: number;
 }
 
 export interface EternalBeat {
-  index: number;
   start: number;
   duration: number;
 }
 
 export interface EternalAnalysisData {
   duration: number;
-  sample_rate: number;
-  channels: number;
   tempo: number;
   beats: EternalBeat[];
 }
@@ -98,7 +94,7 @@ export interface EternalBranch {
 export interface EternalGraph {
   branches: EternalBranch[][];
   threshold: number;
-  last_branch_point: number;
+  lastBranchPoint: number;
 }
 
 export interface PreparedTrack {
