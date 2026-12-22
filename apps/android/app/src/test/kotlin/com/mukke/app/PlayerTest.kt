@@ -1,11 +1,16 @@
 package com.mukke.app
 
+import com.mukke.app.data.EternalAnalysis
+import com.mukke.app.data.EternalBeat
+import com.mukke.app.data.EternalGraph
+import com.mukke.app.data.EternalTrack
 import com.mukke.app.data.LyricLine
 import com.mukke.app.data.ReplayGain
 import com.mukke.app.data.ReplayGainMode
 import com.mukke.app.player.Beat
 import com.mukke.app.player.PlayTimer
 import com.mukke.app.player.WalkHistory
+import com.mukke.app.player.beatAt
 import com.mukke.app.player.crossfadeMs
 import com.mukke.app.player.fadeIn
 import com.mukke.app.player.fadeOut
@@ -113,5 +118,15 @@ class PlayerTest {
         assertEquals(500L, history.sourcePosition(500))
         assertEquals(1_000L, history.sourcePosition(9_000))
         assertEquals(5, history.at(700)?.jumpedFrom)
+    }
+
+    @Test
+    fun `the beat map follows the song before it loops`() {
+        val beats = listOf(EternalBeat(0.5, 0.5), EternalBeat(1.0, 0.5))
+        val track = EternalTrack(EternalAnalysis(120f, beats), EternalGraph(listOf(emptyList(), emptyList())))
+        assertEquals(0, track.beatAt(0)?.index)
+        assertEquals(0, track.beatAt(999)?.index)
+        assertEquals(1, track.beatAt(1_000)?.index)
+        assertEquals(1, track.beatAt(60_000)?.index)
     }
 }

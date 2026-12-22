@@ -14,7 +14,6 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
 import androidx.media3.extractor.TrackOutput
-import com.mukke.app.data.EternalTrack
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -24,7 +23,7 @@ private const val BYTES_PER_SAMPLE = 2
 private const val SAMPLE_FRAMES = 1024
 private const val MAX_WALK_HISTORY = 512
 
-class Beat(val index: Int, val jumpedFrom: Int?, val startMs: Long, val sourceMs: Long, val durationMs: Long)
+data class Beat(val index: Int, val jumpedFrom: Int?, val startMs: Long, val sourceMs: Long, val durationMs: Long)
 
 class WalkHistory {
     private val beats = ArrayDeque<Beat>()
@@ -48,7 +47,7 @@ class WalkHistory {
         at(positionMs)?.let { it.sourceMs + (positionMs - it.startMs).coerceIn(0, it.durationMs) }
 }
 
-class EternalSong(val trackId: String, path: String, prepared: String, val map: EternalTrack) : AutoCloseable {
+class EternalSong(val trackId: String, path: String, prepared: String) : AutoCloseable {
     private var handle = EternalCore.openSong(path, prepared)
     private val sampleRate: Int
     private val channels: Int

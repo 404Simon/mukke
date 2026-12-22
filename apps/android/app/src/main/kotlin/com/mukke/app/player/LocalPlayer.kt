@@ -102,7 +102,7 @@ class LocalPlayer(
     private val timer = PlayTimer(System::currentTimeMillis)
     private var service: ListenableFuture<MediaController>? = null
     private var transition: Job? = null
-    private var song: EternalSong? = null
+    private var loop: EternalLoop? = null
     private var eternalStatus = EternalStatus.OFF
     private var shuffled = false
     private var failures = 0
@@ -115,8 +115,8 @@ class LocalPlayer(
 
     val durationMs get() = currentTrack()?.durationMs ?: C.TIME_UNSET
 
-    val eternalMap get() = streamedSong()?.map
-    val eternalBeat get() = streamedSong()?.history?.at(player.currentPosition)
+    val eternalMap get() = loop?.takeIf { it.track.id == currentTrack()?.id }?.map
+    val eternalBeat get() = player.currentPosition.let { streamedSong()?.history?.at(it) ?: eternalMap?.beatAt(it) }
 
     private val library: Library? get() = repository.library.value
 
@@ -312,7 +312,10 @@ class LocalPlayer(
             previous?.cancelAndJoin()
             when {
                 eternalStatus == EternalStatus.OFF && streamedSong() != null -> leaveEternal()
-                eternalStatus == EternalStatus.OFF -> crossfade()
+                eternalStatus == EternalStatus.OFF -> {
+                    closeLoop()
+                    crossfade()
+                }
                 streamedSong() == null -> enterEternal()
             }
         }
@@ -338,24 +341,35 @@ class LocalPlayer(
 
     private suspend fun enterEternal() {
         val track = currentTrack() ?: return
-        song?.close()
-        song = null
-        report(EternalStatus.LOADING)
-        val opened = try {
-            val prepared = files.eternal(track)
-            files.withAudio(track) { file ->
-                EternalSong(track.id, file.path, prepared, AppJson.decodeFromString(prepared))
-            }
+        val loop = loop?.takeIf { it.track.id == track.id } ?: startLoop(track)
+        val song = try {
+            if (loop.map == null) loop.findJumps()
+            report(EternalStatus.READY)
+            loop.open()
         } catch (_: IOException) {
-            return report(EternalStatus.UNAVAILABLE)
+            return giveUpLoop()
         } catch (_: ApiException) {
-            return report(EternalStatus.UNAVAILABLE)
+            return giveUpLoop()
         }
-        song = opened
-        report(EternalStatus.READY)
-        if (!player.isPlaying) return seekWithin(eternalItem(opened, player.currentPosition), 0)
+        if (!player.isPlaying) return seekWithin(eternalItem(song, player.currentPosition), 0)
         val entry = player.currentPosition + ETERNAL_LEAD_MS
-        swapCurrent(eternalItem(opened, entry), 0, entry)
+        swapCurrent(eternalItem(song, entry), 0, entry)
+    }
+
+    private fun startLoop(track: Track): EternalLoop {
+        closeLoop()
+        report(EternalStatus.LOADING)
+        return EternalLoop(track, files, scope).also { loop = it }
+    }
+
+    private fun giveUpLoop() {
+        closeLoop()
+        report(EternalStatus.UNAVAILABLE)
+    }
+
+    private fun closeLoop() {
+        loop?.close()
+        loop = null
     }
 
     private suspend fun leaveEternal() {
@@ -367,8 +381,7 @@ class LocalPlayer(
             val exit = player.currentPosition + ETERNAL_LEAD_MS
             swapCurrent(item, history?.sourcePosition(exit) ?: positionMs, exit)
         }
-        song?.close()
-        song = null
+        closeLoop()
     }
 
     private suspend fun swapCurrent(item: MediaItem, positionMs: Long, at: Long) {
@@ -474,7 +487,7 @@ class LocalPlayer(
 
     private fun trackOf(item: MediaItem?) = item?.let { library?.tracks?.get(it.queueItem.trackId) }
 
-    private fun streamedSong() = song.takeIf { player.currentMediaItem?.isStream == true }
+    private fun streamedSong() = loop?.song?.takeIf { player.currentMediaItem?.isStream == true }
 
     private val MediaItem.isStream get() = localConfiguration?.uri?.host == ETERNAL
 
@@ -519,7 +532,7 @@ class LocalPlayer(
     ) : MediaSource.Factory by linear {
         override fun createMediaSource(mediaItem: MediaItem): MediaSource {
             val uri = mediaItem.localConfiguration?.uri
-            val eternal = song?.takeIf { uri?.host == ETERNAL } ?: return linear.createMediaSource(mediaItem)
+            val eternal = loop?.song?.takeIf { uri?.host == ETERNAL } ?: return linear.createMediaSource(mediaItem)
             val from = uri?.getQueryParameter(FROM)?.toLong() ?: 0
             return ProgressiveMediaSource.Factory(eternal.stream(from), eternal.extractors).createMediaSource(mediaItem)
         }
