@@ -1,12 +1,8 @@
 package com.mukke.app.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,8 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -31,7 +25,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
@@ -48,39 +41,21 @@ import com.mukke.app.data.Pin
 import com.mukke.app.data.PinKind
 import com.mukke.app.data.Repeat
 import com.mukke.app.data.Track
-import kotlinx.coroutines.launch
 
 private const val LONG_TITLE = 22
-private val DismissDistance = 120.dp
-
 private val ShortHeight = 480.dp
 
 @Composable
 fun NowPlaying(track: Track, close: () -> Unit) {
     val ui = LocalUi.current
-    val offset = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val artwork = artworkTone(track.artworkId, track.title)
-    val dismissDistance = with(LocalDensity.current) { DismissDistance.toPx() }
     val tabletop = currentWindowAdaptiveInfoV2().windowPosture.isTabletop
     Toned(artwork.tone, inked = true) {
-        BoxWithConstraints(
-            Modifier.fillMaxSize().graphicsLayer { translationY = offset.value }
-                .background(LocalPalette.current.background)
-                .draggable(
-                    rememberDraggableState { delta ->
-                        scope.launch { offset.snapTo((offset.value + delta).coerceAtLeast(0f)) }
-                    },
-                    Orientation.Vertical,
-                    onDragStopped = {
-                        if (offset.value > dismissDistance) close() else offset.animateTo(0f)
-                    },
-                ),
-        ) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(LocalPalette.current.background)) {
             val short = maxHeight < ShortHeight
             val twoPane = !tabletop && !short && maxWidth * 6 > maxHeight * 5
             val back = { if (twoPane || ui.panel == null) close() else ui.panel = null }
-            BackHandler(onBack = back)
+            BackHandler(ui.playerOpen, back)
             Backdrop(artwork.thumbnail)
             val pane = Modifier.padding(20.dp, 8.dp)
             when {

@@ -15,6 +15,7 @@ import com.mukke.app.data.PlaylistEntry
 import com.mukke.app.data.Track
 import com.mukke.app.player.ConnectState
 import com.mukke.app.player.PlaybackState
+import kotlinx.coroutines.CoroutineScope
 
 data class TrackMenu(
     val title: String,
@@ -32,10 +33,13 @@ sealed interface Prompt {
     data class Confirm(val title: String, val message: String, val action: String, val confirm: () -> Unit) : Prompt
 }
 
-class Ui(val app: MukkeApp, val nav: NavHostController) {
+class Ui(val app: MukkeApp, val nav: NavHostController, scope: CoroutineScope) {
+    val sheet = PlayerSheet(scope)
+    var playerOpen
+        get() = sheet.open
+        set(value) = sheet.settle(value)
     var menu by mutableStateOf<TrackMenu?>(null)
     var prompt by mutableStateOf<Prompt?>(null)
-    var playerOpen by mutableStateOf(false)
     var choosingDevice by mutableStateOf(false)
     var panel by mutableStateOf<Panel?>(null)
 
