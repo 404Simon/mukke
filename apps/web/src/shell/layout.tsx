@@ -40,6 +40,7 @@ import { cn } from "../ui/utils";
 import { loadExtensions } from "./extension";
 import { useLayoutMode, useMediaQuery, type LayoutMode } from "./media";
 import { dispatchKeyBinding, useRegistry, type NavItem } from "./registry";
+import { RouteSkeleton } from "./route-skeleton";
 import { ShortcutHelp } from "./shortcut-help";
 import { useTheme, type ThemeMode } from "./theme";
 import { useShellUi } from "./ui-state";
@@ -578,6 +579,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const openPalette = useShellUi((state) => state.openPalette);
   const toggleSidebar = useShellUi((state) => state.toggleSidebar);
   const setMode = useTheme((state) => state.setMode);
+  const dataReady = useSession((state) => state.dataReady);
+  const firstSync = useSyncStatus((state) => state.syncing && state.firstSync);
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -704,7 +707,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <SyncProgress />
           <div className="flex min-h-0 flex-1">
-            <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+            <main className="min-w-0 flex-1 overflow-auto">
+              {dataReady && !firstSync ? children : <RouteSkeleton />}
+            </main>
             {mode !== "phone" && <RightPanel />}
           </div>
           {pathname !== "/now-playing" && (

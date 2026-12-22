@@ -9,7 +9,6 @@ import type {
   SyncResponse,
   Track,
 } from "../api/types";
-import { applyPersistOperations } from "./persist";
 import { SearchIndex, foldText, initSearch, rebuildSearchIndex, search, tokenize } from "./search";
 import { LibraryStore, likeKey, store as liveStore } from "./store";
 import { SyncController, useSyncStatus, type SyncApi, type SyncPersistence } from "./sync";
@@ -267,59 +266,20 @@ describe("library store", () => {
   });
 });
 
-describe("persistence batching", () => {
-  test("bulkPut and bulkDelete are called once per table per batch, chunked at 500", async () => {
-    const orphans: string[] = [];
-    function fakeTable<T>() {
-      const puts: T[][] = [];
-      const dels: string[][] = [];
-      return {
-        puts,
-        dels,
-        bulkPut: async (items: readonly T[]) => {
-          puts.push([...items]);
-        },
-        bulkDelete: async (ids: readonly string[]) => {
-          dels.push([...ids]);
-        },
-        where: (_index: string) => ({
-          equals: (id: string) => ({
-            delete: async () => {
-              orphans.push(id);
-            },
-          }),
-        }),
-      };
-    }
-    const tables = {
-      artists: fakeTable<Artist>(),
-      albums: fakeTable<Album>(),
-      tracks: fakeTable<Track>(),
-      playlists: fakeTable<Playlist>(),
-      playlistItems: fakeTable<PlaylistItem>(),
-      likes: fakeTable<unknown>(),
-    };
-    const db = tables as unknown as Parameters<typeof applyPersistOperations>[0];
-    await applyPersistOperations(db, [
-      { entity: "artist", op: "upsert", id: "ar1", data: artist("ar1", "Alpha") },
-      { entity: "artist", op: "upsert", id: "ar2", data: artist("ar2", "Zed") },
-      { entity: "track", op: "upsert", id: "t1", data: track("t1", "Morning", "al1", ["ar1"]) },
-      { entity: "like", op: "upsert", id: "track:t1", data: like("track", "t1", 3) },
-      { entity: "track", op: "delete", id: "t2" },
-      { entity: "playlist", op: "delete", id: "p1" },
-    ]);
-    expect(tables.artists.puts).toHaveLength(1);
-    expect(tables.artists.puts[0]).toHaveLength(2);
-    expect(tables.tracks.puts).toHaveLength(1);
-    expect(tables.tracks.dels).toEqual([["t2"]]);
-    expect(tables.albums.puts).toEqual([]);
-    expect(tables.likes.puts[0]).toEqual([{ kind: "track", itemId: "t1", createdAt: 3, key: "track:t1" }]);
-    expect(orphans).toEqual(["p1"]);
-
-    const many: Track[] = [];
-    for (let i = 0; i < 501; i += 1) many.push(track(`t${i}`, `Song ${i}`, "al1", ["ar1"]));
-    await applyPersistOperations(db, many.map((item) => ({ entity: "track" as const, op: "upsert" as const, id: item.id, data: item })));
-    expect(tables.tracks.puts.slice(1).map((chunk) => chunk.length)).toEqual([500, 1]);
+describe("committed snapshot", () => {
+  test("excludes optimistic changes until the server confirms them", () => {
+    const store = seedStore();
+    store.applyOptimistic({
+      changes: [
+        { entity: "playlist", op: "upsert", id: "p1", data: playlist("p1", "Renamed") },
+        { entity: "playlist", op: "upsert", id: "p3", data: playlist("p3", "New") },
+        { entity: "playlist", op: "delete", id: "p2" },
+      ],
+    });
+    const names = () => store.committed("playlists").map((item) => item.name).sort();
+    expect(names()).toEqual(["Focus", "Road trip"]);
+    store.applyChanges([change("playlist", "upsert", "p3", playlist("p3", "New"))]);
+    expect(names()).toEqual(["Focus", "New", "Road trip"]);
   });
 });
 
@@ -444,14 +404,14 @@ describe("sync controller", () => {
   });
 
   function memoryPersistence() {
-    const calls: { changes: Change[]; nextSince: number }[] = [];
+    const calls: { since: number; kinds: string[] }[] = [];
     let clears = 0;
     const persistence: SyncPersistence = {
       clear: async () => {
         clears += 1;
       },
-      applyChanges: async (changes, nextSince) => {
-        calls.push({ changes, nextSince });
+      saveSnapshot: async (since, parts) => {
+        calls.push({ since, kinds: Object.keys(parts).sort() });
       },
     };
     return { persistence, calls, clears: () => clears };
@@ -469,7 +429,7 @@ describe("sync controller", () => {
     };
   }
 
-  test("pages until hasMore is false and persists every batch with its since", async () => {
+  test("pages until hasMore is false and persists the touched kinds with each since", async () => {
     const store = new LibraryStore();
     const { persistence, calls } = memoryPersistence();
     const pages = new Map<number, SyncResponse>([
@@ -512,8 +472,11 @@ describe("sync controller", () => {
     await controller.now();
     expect(controller.since).toBe(4);
     expect(store.getAlbumTracks("al1").map((item) => item.id)).toEqual(["t1", "t2"]);
-    expect(calls.map((call) => call.nextSince)).toEqual([1, 3, 4]);
-    expect(calls.map((call) => call.changes.length)).toEqual([1, 2, 1]);
+    expect(calls).toEqual([
+      { since: 1, kinds: ["artists"] },
+      { since: 3, kinds: ["albums", "tracks"] },
+      { since: 4, kinds: ["tracks"] },
+    ]);
     expect(useSyncStatus.getState().syncing).toBe(false);
     expect(useSyncStatus.getState().error).toBeNull();
   });

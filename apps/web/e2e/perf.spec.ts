@@ -111,11 +111,9 @@ test("budget: warm start with 20,000 tracks is interactive under 300 ms", async 
         return new Promise<number>((resolve, reject) => {
           request.onerror = () => reject(request.error);
           request.onsuccess = () => {
-            const db = request.result;
-            const tx = db.transaction("tracks", "readonly");
-            const count = tx.objectStore("tracks").count();
-            count.onsuccess = () => resolve(count.result);
-            count.onerror = () => reject(count.error);
+            const tracks = request.result.transaction("snapshot").objectStore("snapshot").get("tracks");
+            tracks.onsuccess = () => resolve((JSON.parse(tracks.result as string) as unknown[]).length);
+            tracks.onerror = () => reject(tracks.error);
           };
         });
       },

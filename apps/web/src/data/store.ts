@@ -55,6 +55,15 @@ const AFFECTED_KINDS: readonly AffectedKind[] = [
   "likes",
 ];
 
+export const KIND_OF: Record<EntityKind, AffectedKind> = {
+  artist: "artists",
+  album: "albums",
+  track: "tracks",
+  playlist: "playlists",
+  playlistItem: "playlistItems",
+  like: "likes",
+};
+
 export type AlbumSort = "title" | "artist" | "year" | "added";
 export type ArtistSort = "name" | "tracks";
 
@@ -279,71 +288,6 @@ export class LibraryStore {
     this.emit(emptyAffected(true));
   }
 
-  loadChunk(data: Partial<StoreData>) {
-    const affected = emptyAffected();
-    let added = 0;
-    if (data.artists !== undefined) {
-      for (const artist of data.artists) {
-        this.artists.set(artist.id, artist);
-        affected.artists.add(artist.id);
-        added += 1;
-      }
-      if (data.artists.length > 0) this.invalidateSorts();
-    }
-    if (data.albums !== undefined) {
-      for (const album of data.albums) {
-        const old = this.albums.get(album.id);
-        if (old !== undefined) this.indexAlbumRemove(old);
-        this.albums.set(album.id, album);
-        this.indexAlbumAdd(album);
-        affected.albums.add(album.id);
-        added += 1;
-      }
-      if (data.albums.length > 0) this.invalidateSorts();
-    }
-    if (data.tracks !== undefined) {
-      for (const track of data.tracks) {
-        const old = this.tracks.get(track.id);
-        if (old !== undefined) this.indexTrackRemove(old);
-        this.tracks.set(track.id, track);
-        this.indexTrackAdd(track);
-        affected.tracks.add(track.id);
-        added += 1;
-      }
-      if (data.tracks.length > 0) this.sortedTrackCache.clear();
-    }
-    if (data.playlists !== undefined) {
-      for (const playlist of data.playlists) {
-        this.playlists.set(playlist.id, playlist);
-        affected.playlists.add(playlist.id);
-        added += 1;
-      }
-      if (data.playlists.length > 0) this.invalidatePlaylists();
-    }
-    if (data.playlistItems !== undefined) {
-      for (const item of data.playlistItems) {
-        const old = this.playlistItems.get(item.id);
-        if (old !== undefined) this.indexPlaylistItemRemove(old);
-        this.playlistItems.set(item.id, item);
-        this.indexPlaylistItemAdd(item);
-        affected.playlistItems.add(item.id);
-        added += 1;
-      }
-    }
-    if (data.likes !== undefined) {
-      for (const like of data.likes) {
-        const key = likeKey(like.kind, like.itemId);
-        const old = this.likes.get(key);
-        if (old !== undefined) this.indexLikeRemove(old);
-        this.likes.set(key, like);
-        this.indexLikeAdd(like);
-        affected.likes.add(key);
-        added += 1;
-      }
-    }
-    if (added > 0) this.emit(affected);
-  }
-
   bumpVersion() {
     this.version += 1;
     for (const listener of Array.from(this.listeners)) listener();
@@ -358,6 +302,33 @@ export class LibraryStore {
       playlistItems: [...this.playlistItems.values()],
       likes: [...this.likes.values()],
     };
+  }
+
+  committed<K extends AffectedKind>(kind: K): StoreData[K] {
+    const values = new Map<string, EntityData>(this.entities(kind));
+    for (const entry of this.optimistic.values()) {
+      if (KIND_OF[entry.entity] !== kind) continue;
+      if (entry.prior === undefined) values.delete(entry.id);
+      else values.set(entry.id, entry.prior);
+    }
+    return [...values.values()] as StoreData[K];
+  }
+
+  private entities(kind: AffectedKind): ReadonlyMap<string, EntityData> {
+    switch (kind) {
+      case "artists":
+        return this.artists;
+      case "albums":
+        return this.albums;
+      case "tracks":
+        return this.tracks;
+      case "playlists":
+        return this.playlists;
+      case "playlistItems":
+        return this.playlistItems;
+      case "likes":
+        return this.likes;
+    }
   }
 
   private indexTrackAdd(track: Track) {

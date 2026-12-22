@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { api, unwrap } from "../api/client";
-import type { Change, SyncResponse } from "../api/types";
+import type { SyncResponse } from "../api/types";
 import * as persist from "./persist";
-import { store, type EntityPatch } from "./store";
+import { KIND_OF, store, type AffectedKind, type EntityPatch, type StoreData } from "./store";
 import { on } from "./ws";
 
 export interface SyncStatus {
@@ -25,11 +25,12 @@ export interface SyncApi {
 
 export interface SyncPersistence {
   clear(): Promise<void>;
-  applyChanges(changes: Change[], nextSince: number): Promise<void>;
+  saveSnapshot(since: number, parts: Partial<StoreData>): Promise<void>;
 }
 
 export interface SyncStore {
   applyChanges(changes: EntityPatch[]): void;
+  committed<K extends AffectedKind>(kind: K): StoreData[K];
   clear(): void;
 }
 
@@ -40,6 +41,7 @@ export interface SyncDeps {
 }
 
 const PAGE_LIMIT = 5000;
+
 const DEBOUNCE_MS = 300;
 
 function errorMessage(error: unknown): string {
@@ -91,6 +93,14 @@ export class SyncController {
     this.pending = false;
   }
 
+  private persist(changes: readonly EntityPatch[]): Promise<void> {
+    const parts: Partial<StoreData> = {};
+    for (const kind of new Set(changes.map((change) => KIND_OF[change.entity]))) {
+      Object.assign(parts, { [kind]: this.deps.store.committed(kind) });
+    }
+    return this.deps.persist.saveSnapshot(this.since, parts);
+  }
+
   private async run(): Promise<void> {
     useSyncStatus.setState({
       syncing: true,
@@ -111,11 +121,9 @@ export class SyncController {
           useSyncStatus.setState({ progress: 0 });
           continue;
         }
-        if (response.changes.length > 0) {
-          this.deps.store.applyChanges(response.changes);
-        }
-        await this.deps.persist.applyChanges(response.changes, response.nextSince);
+        this.deps.store.applyChanges(response.changes);
         this.since = response.nextSince;
+        await this.persist(response.changes);
         if (this.firstSync) {
           const progress =
             response.serverSeq > 0

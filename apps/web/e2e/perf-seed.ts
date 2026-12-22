@@ -1,5 +1,6 @@
-import type { Album, Artist, Change, Track } from "../src/api/types";
-import { applyChanges, resetForUser } from "../src/data/persist";
+import type { Album, Artist, Track } from "../src/api/types";
+import { resetForUser, saveSnapshot } from "../src/data/persist";
+import type { StoreData } from "../src/data/store";
 
 const WORDS = [
   "midnight",
@@ -14,12 +15,14 @@ const WORDS = [
   "summer",
 ];
 
-function makeLibrary(): Change[] {
-  const changes: Change[] = [];
+function makeLibrary(): StoreData {
+  const artists: Artist[] = [];
+  const albums: Album[] = [];
+  const tracks: Track[] = [];
   for (let i = 0; i < 800; i += 1) {
     const name = `${WORDS[i % WORDS.length]} ${WORDS[(i * 7) % WORDS.length]} ${i}`;
     const artist: Artist = { id: `ar${i}`, name, sortName: name, createdAt: i, updatedAt: i };
-    changes.push({ seq: i + 1, entity: "artist", op: "upsert", id: artist.id, data: artist });
+    artists.push(artist);
   }
   for (let i = 0; i < 2000; i += 1) {
     const title = `${WORDS[i % WORDS.length]} ${WORDS[(i * 3) % WORDS.length]} ${i}`;
@@ -34,7 +37,7 @@ function makeLibrary(): Change[] {
       createdAt: at,
       updatedAt: at,
     };
-    changes.push({ seq: 1000 + i, entity: "album", op: "upsert", id: album.id, data: album });
+    albums.push(album);
   }
   for (let i = 0; i < 20000; i += 1) {
     const title = `${WORDS[i % WORDS.length]} ${WORDS[(i * 5) % WORDS.length]} song ${i}`;
@@ -62,17 +65,12 @@ function makeLibrary(): Change[] {
       addedAt: at,
       updatedAt: at,
     };
-    changes.push({ seq: 5000 + i, entity: "track", op: "upsert", id: track.id, data: track });
+    tracks.push(track);
   }
-  return changes;
+  return { artists, albums, tracks, playlists: [], playlistItems: [], likes: [] };
 }
 
 export async function seedLibrary(userId: string, since: number): Promise<void> {
   await resetForUser(userId);
-  const changes = makeLibrary();
-  const batchSize = 2500;
-  for (let offset = 0; offset < changes.length; offset += batchSize) {
-    await applyChanges(changes.slice(offset, offset + batchSize), offset + batchSize);
-  }
-  await applyChanges([], since);
+  await saveSnapshot(since, makeLibrary());
 }

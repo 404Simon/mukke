@@ -5,10 +5,8 @@ import type { StoreData } from "./store";
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
-  loadSnapshotMeta: vi.fn(),
-  bindUser: vi.fn(),
+  loadSnapshot: vi.fn(),
   resetForUser: vi.fn(),
-  loadSnapshotChunks: vi.fn(),
   startConnection: vi.fn(),
   stopConnection: vi.fn(),
   startSync: vi.fn(),
@@ -22,10 +20,8 @@ vi.mock("../api/client", () => ({
 }));
 
 vi.mock("./persist", () => ({
-  loadSnapshotMeta: mocks.loadSnapshotMeta,
-  bindUser: mocks.bindUser,
+  loadSnapshot: mocks.loadSnapshot,
   resetForUser: mocks.resetForUser,
-  loadSnapshotChunks: mocks.loadSnapshotChunks,
 }));
 
 vi.mock("./ws", () => ({
@@ -54,6 +50,15 @@ const me: MeResponse = {
   },
 };
 
+const emptyData: StoreData = {
+  artists: [],
+  albums: [],
+  tracks: [],
+  playlists: [],
+  playlistItems: [],
+  likes: [],
+};
+
 function okResponse(data: MeResponse) {
   return { response: { ok: true, status: 200 }, data };
 }
@@ -62,12 +67,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   useSession.setState({ status: "loading", user: null, device: null, dataReady: false });
-  mocks.loadSnapshotMeta.mockResolvedValue({ userId: null, since: 0 });
-  mocks.bindUser.mockResolvedValue(undefined);
+  mocks.loadSnapshot.mockResolvedValue({ userId: null, since: 0, data: emptyData });
   mocks.resetForUser.mockResolvedValue(undefined);
-  mocks.loadSnapshotChunks.mockImplementation(async (onBatch: (batch: Partial<StoreData>) => void) => {
-    onBatch({});
-  });
   mocks.startSync.mockResolvedValue(undefined);
 });
 

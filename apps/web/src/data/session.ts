@@ -67,33 +67,22 @@ async function hydrateUser(userId: string): Promise<void> {
   useSession.setState({ dataReady: false });
   const cancelled = () =>
     generation !== hydrateGeneration || useSession.getState().status !== "authenticated";
-  let meta: Awaited<ReturnType<typeof persist.loadSnapshotMeta>> | null = null;
-  try {
-    meta = await persist.loadSnapshotMeta();
-  } catch {
-    meta = null;
-  }
-  if (cancelled()) return;
   let since = 0;
   try {
-    if (meta !== null && meta.userId === userId) {
-      since = meta.since;
-      store.clear();
-      await persist.loadSnapshotChunks((batch) => store.loadChunk(batch), cancelled);
+    const snapshot = await persist.loadSnapshot();
+    if (cancelled()) return;
+    if (snapshot.userId === userId) {
+      since = snapshot.since;
+      store.loadAll(snapshot.data);
     } else {
-      if (meta !== null && meta.userId === null) {
-        await persist.bindUser(userId);
-      } else {
-        await persist.resetForUser(userId);
-      }
+      await persist.resetForUser(userId);
       if (cancelled()) return;
       store.clear();
     }
   } catch {
+    if (cancelled()) return;
     store.clear();
-    since = 0;
   }
-  if (cancelled()) return;
   void import("./search").then(({ initSearch }) => {
     if (!cancelled()) initSearch();
   });
