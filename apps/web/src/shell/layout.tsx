@@ -1,4 +1,4 @@
-import { useRouter, useRouterState } from "@tanstack/react-router";
+import { useCanGoBack, useRouter, useRouterState } from "@tanstack/react-router";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import {
   Check,
@@ -424,14 +424,13 @@ function MobileDrawer() {
 
 function Topbar({ mode, shortLandscape }: { mode: LayoutMode; shortLandscape: boolean }) {
   const router = useRouter();
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const canGoBack = useCanGoBack();
   const openPalette = useShellUi((state) => state.openPalette);
   const toggleSidebar = useShellUi((state) => state.toggleSidebar);
   const setMobileDrawerOpen = useShellUi((state) => state.setMobileDrawerOpen);
   const toggleRightPanel = useShellUi((state) => state.toggleRightPanel);
   const rightPanels = useRegistry((state) => state.rightPanels);
   const topbarRight = useRegistry((state) => state.topbarRight);
-  void pathname;
   const preloadPalette = () => {
     void import("./command-palette");
   };
@@ -461,7 +460,7 @@ function Topbar({ mode, shortLandscape }: { mode: LayoutMode; shortLandscape: bo
           <PanelLeft className="size-(--icon)" />
         </Button>
       )}
-      {router.history.canGoBack() && (
+      {canGoBack && (
         <Button
           variant="ghost"
           size="icon"
