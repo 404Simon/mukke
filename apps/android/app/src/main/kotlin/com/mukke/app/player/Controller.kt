@@ -7,9 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class QueueItem(val trackId: String, val order: Int) {
-    val key get() = "$trackId/$order"
-}
+data class QueueItem(val trackId: String, val order: Int, val id: String = "$trackId/$order")
 
 enum class EternalStatus { OFF, LOADING, READY, UNAVAILABLE }
 

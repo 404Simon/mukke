@@ -502,7 +502,7 @@ class LocalPlayer(
             .setDurationMs(track.durationMs)
             .build()
         return MediaItem.Builder()
-            .setMediaId(QueueItem(track.id, order).key)
+            .setMediaId(QueueItem(track.id, order).id)
             .setUri("$SCHEME://track/${track.id}")
             .setMediaMetadata(metadata)
             .build()
