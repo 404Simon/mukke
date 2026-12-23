@@ -13,12 +13,14 @@ use crate::common::fakes::Fakes;
 use crate::common::{TestApp, copy_fixture};
 use crate::similar::{analysed, fake_analyser, place, track};
 
+const BREAKS_ANALYSER: i16 = 32_000;
+
 const RADIO: &str = r#"#!/usr/bin/env bash
 set -euo pipefail
 song() { echo "{\"kind\":\"song\",\"sourceId\":\"$1\",\"title\":\"$2\",\"artists\":[\"$3\"],\"album\":null,\"year\":null,\"durationMs\":200000,\"trackCount\":null,\"thumbnailUrl\":null}"; }
 case "$1" in
   songs) echo "[$(song seed Morning 'The Testers'),$(song listeners 'Found by listeners' Crowd)]" ;;
-  radio) echo "[$(song close 'Close call' Newcomer),$(song far 'Far out' Stranger),$(song owned Noon 'The Testers'),$(song mute 'No preview' Silent)]" ;;
+  radio) echo "[$(song close 'Close call' Newcomer),$(song far 'Far out' Stranger),$(song owned Noon 'The Testers'),$(song mute 'No preview' Silent),$(song broken 'Too much' Breaker)]" ;;
 esac
 "#;
 
@@ -29,6 +31,7 @@ fn deezer(uri: &str, request: &Request) -> ResponseTemplate {
         ("Close Call", "Newcomer", "close"),
         ("Far Out", "Stranger", "far"),
         ("Found by listeners", "Crowd", "close"),
+        ("Too much", "Breaker", "broken"),
     ];
     let found: Vec<_> = songs
         .into_iter()
@@ -65,7 +68,11 @@ async fn catalogs() -> MockServer {
         .respond_with(move |request: &Request| deezer(&uri, request))
         .mount(&server)
         .await;
-    for (sound, level) in [("close", 8_000), ("far", -8_000)] {
+    for (sound, level) in [
+        ("close", 8_000),
+        ("far", -8_000),
+        ("broken", BREAKS_ANALYSER),
+    ] {
         Mock::given(method("GET"))
             .and(path(format!("/{sound}")))
             .respond_with(ResponseTemplate::new(200).set_body_bytes(tone(level)))
@@ -108,6 +115,14 @@ async fn new_music_is_suggested_only_when_it_sounds_close() {
         catalogs().await,
         Fakes::start().await,
     );
+    Mock::given(method("POST"))
+        .and(path("/embed"))
+        .and(|request: &Request| request.body.starts_with(&BREAKS_ANALYSER.to_le_bytes()))
+        .respond_with(ResponseTemplate::new(500))
+        .with_priority(1)
+        .expect(1..)
+        .mount(&analyser)
+        .await;
     fakes.write_script("ytm-search", RADIO);
     let app = TestApp::spawn_with(false, |config| {
         let clients = ClientConfig {
