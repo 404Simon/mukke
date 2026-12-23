@@ -57,6 +57,9 @@ web:
 android:
     cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 
+desktop:
+    cd apps/desktop && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release
+
 toolchain:
     @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
 
