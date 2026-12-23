@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/404Simon/mukke/compare/v0.1.0...v0.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **android:** install the NDK for release builds ([795517c](https://github.com/404Simon/mukke/commit/795517cfbaeb27a6076d02d7479870d104bed2e1))
+* **android:** install the NDK for release builds ([9ff6ac7](https://github.com/404Simon/mukke/commit/9ff6ac70e130c7cef9c18b66ee50137330ca6ce0))
+
 ## 0.1.0 (2026-12-23)
 
 
