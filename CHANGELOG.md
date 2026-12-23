@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.2.0](https://github.com/404Simon/mukke/compare/v0.1.2...v0.2.0) (2026-12-23)
+
+
+### Features
+
+* **desktop:** add the background player and CLI ([61ccf56](https://github.com/404Simon/mukke/commit/61ccf56499da529a6ea30e7f5d4e68f0189e185a))
+* **desktop:** add the native app ([43f3f41](https://github.com/404Simon/mukke/commit/43f3f41ff986f26e8a5a1a0c13a61edc7c6838c0))
+* **desktop:** customizable keys with a Vim profile ([57f7257](https://github.com/404Simon/mukke/commit/57f7257c192f65ec3e96f4814befe3034630d7bd))
+* **desktop:** customizable keys with a Vim profile ([b78e9b4](https://github.com/404Simon/mukke/commit/b78e9b42f0b9eef2672bf02bd6ced8761167369c))
+* **desktop:** Linux player, CLI and native app ([c8b6dd5](https://github.com/404Simon/mukke/commit/c8b6dd5cebec2b04efa13865084635686950c57c))
+* **desktop:** list the library from the CLI ([70c601d](https://github.com/404Simon/mukke/commit/70c601d4645795853382ce751aab0ac5fdd1231e))
+* **desktop:** open the menu by right click everywhere ([17e450b](https://github.com/404Simon/mukke/commit/17e450b9b9e9a398f88abfd973f2a9c7be3e2b2f))
+* **desktop:** package it with Nix ([8abd8f2](https://github.com/404Simon/mukke/commit/8abd8f22aeaa4c6c14b414af9fbcb63f2bbd7d01))
+* **desktop:** play and pause with space ([887c20d](https://github.com/404Simon/mukke/commit/887c20df8f27756b4a8bf4bb9ee998328c7fe576))
+* **server:** import chosen tracks of an album ([c2620c6](https://github.com/404Simon/mukke/commit/c2620c6d49d39764f248d8df6fb0245363c96b17))
+* **server:** let admins delete a track ([158d871](https://github.com/404Simon/mukke/commit/158d8712e3e6d38071e4b310705953c726529114))
+
+
+### Bug Fixes
+
+* **api:** shuffle the whole queue after a song ([e9ca000](https://github.com/404Simon/mukke/commit/e9ca0003e4932e5c21a679394e12bc9df3373e62))
+* **desktop:** align settings and home with the web ([ec7dd73](https://github.com/404Simon/mukke/commit/ec7dd73fe535bd978bc74aa297daec83ec4dc262))
+* **desktop:** brighten text instead of filling it ([eda3bf0](https://github.com/404Simon/mukke/commit/eda3bf03cdecb991ebbae1a97a8237d214c1fc9e))
+* **desktop:** close menus on an outside click ([0c4b8b1](https://github.com/404Simon/mukke/commit/0c4b8b1544d5171f6e8253b2c4ec7397af7934eb))
+* **desktop:** cut long artist lists off at the end ([fef0463](https://github.com/404Simon/mukke/commit/fef0463a7e8ee847ef6504b14767988f4e39bc1b))
+* **desktop:** fit small windows ([23250cc](https://github.com/404Simon/mukke/commit/23250cce272d94d5397de7585182bafcc3b8460e))
+* **desktop:** keep the top bar above the page title ([e93337f](https://github.com/404Simon/mukke/commit/e93337f624173619b66f00d69ac64bec11436c68))
+* **desktop:** make filters and playlist drops work ([ffc5172](https://github.com/404Simon/mukke/commit/ffc5172ada28c5799285d9bb6a7cb8198d9f54e6))
+* **desktop:** match the web cover size ([dfe4e2e](https://github.com/404Simon/mukke/commit/dfe4e2e237e725d84736438ea7dc85820ebfca94))
+* **desktop:** play AAC files without gaps ([83ae787](https://github.com/404Simon/mukke/commit/83ae78788174d8f4cd0747f7c1e97081d94a97ea))
+* **desktop:** reconnect when the player restarts ([3a1ebc3](https://github.com/404Simon/mukke/commit/3a1ebc37e7a145743aa727570ac61950c678ceff))
+* **desktop:** show covers as soon as they load ([86eb5aa](https://github.com/404Simon/mukke/commit/86eb5aafb67bb28848af75048cc175f072ed9f7b))
+* **desktop:** survive a closed pipe in the CLI ([1e56498](https://github.com/404Simon/mukke/commit/1e564980dfa6de5209fff1cc0266edb52efb5536))
+* **desktop:** wait for slow uploads and analysis ([2f78004](https://github.com/404Simon/mukke/commit/2f78004df867fe863541265d31735de10edcca04))
+* import album audio instead of music videos ([4c07ab0](https://github.com/404Simon/mukke/commit/4c07ab0b92881e438112438d455811d7f471318a))
+* **server:** identify artists and albums by name ([0ee8350](https://github.com/404Simon/mukke/commit/0ee835036842beb37e371a5f870dd70aab632ac2))
+* **server:** import clean albums without duplicate artists ([1753738](https://github.com/404Simon/mukke/commit/1753738cf6f21e4686e5200baf3037477100ab93))
+* **server:** keep the artist names of albums ([1519141](https://github.com/404Simon/mukke/commit/151914109d81cc8da7fb74d78f92f28eaa44bc66))
+
+
+### Performance Improvements
+
+* **desktop:** build Nix dependencies only once ([626042d](https://github.com/404Simon/mukke/commit/626042dab2ff0277d9345632f1344b91a568d04f))
+
 ## [0.1.2](https://github.com/404Simon/mukke/compare/v0.1.1...v0.1.2) (2026-12-23)
 
 
