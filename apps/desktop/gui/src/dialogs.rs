@@ -44,18 +44,15 @@ impl Dialog {
             Self::Shortcuts => (WIDTH, shortcut_list(p)),
             Self::Logout => (WIDTH, logout(p)),
         };
-        overlay()
-            .key("dialog")
-            .center()
-            .child(
-                panel(p)
-                    .role("dialog")
-                    .w(width)
-                    .padding(20.0)
-                    .transition(Transition::offset(0.0, 16.0).combined(Transition::opacity()))
-                    .child(content),
-            )
-            .modal(true, |s: &mut State| s.dialog = None)
+        overlay().key("dialog").center().child(
+            panel(p)
+                .role("dialog")
+                .w(width)
+                .padding(20.0)
+                .transition(Transition::offset(0.0, 16.0).combined(Transition::opacity()))
+                .modal(true, |s: &mut State| s.dialog = None)
+                .child(content),
+        )
     }
 }
 

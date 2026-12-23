@@ -637,13 +637,13 @@ impl CommandPalette {
                     .pin(None, Some(height * 0.1 + 16.0), None, None)
                     .left_frac(0.5)
                     .ml(-WIDTH / 2.0)
+                    .modal(true, |s: &mut State| s.palette = None)
                     .child(input)
                     .child(line())
                     .child(list)
                     .child(line())
                     .child(footer),
             )
-            .modal(true, |s: &mut State| s.palette = None)
     }
 }
 

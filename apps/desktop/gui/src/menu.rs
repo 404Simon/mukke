@@ -96,30 +96,25 @@ impl Menu {
     }
 
     pub fn view(&self, p: &Palette) -> El {
-        let list = entries(p, &self.entries, "menu", self.open_submenu);
-        let list = match &self.anchor {
-            Anchor::Point(x, y) => {
-                list.anchored_rect_fit([*x, *y, 0.0, 0.0], Side::Bottom, Align::Start, 2.0)
-            }
-            Anchor::Below(key) => list.anchored_fit(key, Side::Bottom, Align::End, 4.0),
-            Anchor::Above(key) => list.anchored_fit(key, Side::Top, Align::End, 8.0),
-        };
-        let mut layer = el()
-            .key("menu-layer")
-            .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-            .modal(true, |s: &mut State| s.menu = None)
-            .child(list);
+        let mut list = entries(p, &self.entries, "menu", self.open_submenu)
+            .modal(true, |s: &mut State| s.menu = None);
         if let Some(index) = self.open_submenu
             && let Some(Entry::Submenu { entries: inner, .. }) = self.entries.get(index)
         {
-            layer = layer.child(entries(p, inner, "submenu", None).anchored_fit(
+            list = list.child(entries(p, inner, "submenu", None).anchored_fit(
                 format!("menu-{index}"),
                 Side::Right,
                 Align::Start,
                 2.0,
             ));
         }
-        layer
+        match &self.anchor {
+            Anchor::Point(x, y) => {
+                list.anchored_rect_fit([*x, *y, 0.0, 0.0], Side::Bottom, Align::Start, 2.0)
+            }
+            Anchor::Below(key) => list.anchored_fit(key, Side::Bottom, Align::End, 4.0),
+            Anchor::Above(key) => list.anchored_fit(key, Side::Top, Align::End, 8.0),
+        }
     }
 }
 
