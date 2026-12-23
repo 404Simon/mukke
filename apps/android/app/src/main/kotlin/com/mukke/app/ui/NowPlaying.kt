@@ -1,6 +1,11 @@
 package com.mukke.app.ui
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +46,7 @@ import com.mukke.app.data.Pin
 import com.mukke.app.data.PinKind
 import com.mukke.app.data.Repeat
 import com.mukke.app.data.Track
+import kotlinx.coroutines.CancellationException
 
 private const val LONG_TITLE = 22
 private val ShortHeight = 480.dp
@@ -55,8 +61,16 @@ fun NowPlaying(track: Track, close: () -> Unit) {
             val short = maxHeight < ShortHeight
             val twoPane = !tabletop && !short && maxWidth * 6 > maxHeight * 5
             val back = { if (twoPane || ui.panel == null) close() else ui.panel = null }
-            BackHandler(ui.playerOpen, back)
-            Backdrop(artwork.thumbnail)
+            PredictiveBackHandler(ui.playerOpen) { gesture ->
+                try {
+                    gesture.collect { if (twoPane || ui.panel == null) ui.sheet.peek(it.progress) }
+                    back()
+                } catch (cancelled: CancellationException) {
+                    ui.sheet.settle(open = true)
+                    throw cancelled
+                }
+            }
+            Crossfade(artwork.thumbnail, animationSpec = gentle(), label = "backdrop") { Backdrop(it) }
             val pane = Modifier.padding(20.dp, 8.dp)
             when {
                 twoPane -> Row(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -67,8 +81,8 @@ fun NowPlaying(track: Track, close: () -> Unit) {
                     }
                     Column(Modifier.weight(1f).then(pane)) {
                         val panel = ui.panel ?: Panel.LYRICS
-                        PanelTabs(panel, Modifier.align(Alignment.CenterHorizontally))
-                        PanelContent(panel, track, Modifier.weight(1f).fillMaxWidth())
+                        PanelTabs(panel, Modifier.align(Alignment.CenterHorizontally).fadesWithSheet(ui.sheet))
+                        PanelContent(panel, track, Modifier.weight(1f).fillMaxWidth().fadesWithSheet(ui.sheet))
                     }
                 }
                 tabletop -> Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -121,7 +135,7 @@ private fun TopRow(track: Track, close: () -> Unit) {
     val ui = LocalUi.current
     val playback = LocalPlayback.current
     val artists = LocalLibrary.current.artistNames(track)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().fadesWithSheet(ui.sheet), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Lucide.ChevronDown, "Close player", close, iconSize = 24.dp)
         Line(playback.label ?: "Now playing", Modifier.weight(1f), center = true)
         IconAction(Lucide.Ellipsis, "Track actions", {
@@ -135,38 +149,41 @@ private fun TopRow(track: Track, close: () -> Unit) {
 
 @Composable
 private fun Stage(track: Track, modifier: Modifier) {
-    LocalUi.current.panel?.let { PanelContent(it, track, modifier) } ?: Artwork(track, modifier)
+    val ui = LocalUi.current
+    AnimatedContent(ui.panel, modifier, { swap() }, label = "stage") { panel ->
+        if (panel == null) Artwork(track, Modifier.fillMaxSize())
+        else PanelContent(panel, track, Modifier.fillMaxSize().fadesWithSheet(ui.sheet))
+    }
 }
 
 @Composable
 private fun Artwork(track: Track, modifier: Modifier) = BoxWithConstraints(modifier, Alignment.Center) {
     val shape = RoundedCornerShape(16.dp)
-    Cover(track.artworkId, track.title, Modifier.size(min(maxWidth, maxHeight)).shadow(24.dp, shape), shape)
+    val sheet = LocalUi.current.sheet
+    AnimatedContent(track, transitionSpec = { swap() }, contentKey = Track::albumId, label = "artwork") {
+        Cover(
+            it.artworkId,
+            it.title,
+            Modifier.size(min(maxWidth, maxHeight)).morphsFromBar(sheet).shadow(24.dp, shape),
+            shape,
+        )
+    }
 }
 
 @Composable
 private fun Controls(track: Track, panels: Boolean = false, titleLines: Int = 2) {
     val playback = LocalPlayback.current
-    val player = LocalUi.current.app.playback
-    val library = LocalLibrary.current
-    val palette = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val ui = LocalUi.current
+    val player = ui.app.playback
+    Column(Modifier.fadesWithSheet(ui.sheet), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    track.title,
-                    style = poster(if (track.title.length > LONG_TITLE) 36.sp else 48.sp),
-                    maxLines = titleLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    joinFacts(library.artistNames(track), library.albums[track.albumId]?.title),
-                    Modifier.padding(top = 4.dp),
-                    palette.foreground.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            AnimatedContent(
+                track,
+                Modifier.weight(1f),
+                { fadeIn(gentle()) togetherWith fadeOut(gentle()) },
+                contentKey = Track::id,
+                label = "title",
+            ) { TrackTitle(it, titleLines) }
             LikeButton(LikeKind.TRACK, track.id, iconSize = 28.dp)
         }
         SeekBar(track)
@@ -199,6 +216,24 @@ private fun Controls(track: Track, panels: Boolean = false, titleLines: Int = 2)
             }
         }
     }
+}
+
+@Composable
+private fun TrackTitle(track: Track, lines: Int) = Column(Modifier.fillMaxWidth()) {
+    val library = LocalLibrary.current
+    Text(
+        track.title,
+        style = poster(if (track.title.length > LONG_TITLE) 36.sp else 48.sp),
+        maxLines = lines,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+        joinFacts(library.artistNames(track), library.albums[track.albumId]?.title),
+        Modifier.padding(top = 4.dp),
+        LocalPalette.current.foreground.copy(alpha = 0.8f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

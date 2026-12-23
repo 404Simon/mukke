@@ -103,7 +103,7 @@ fun LibraryScreen() {
                 IconAction(Lucide.Plus, "New playlist", { ui.newPlaylist() }, style = ButtonStyle.OUTLINE)
             }
         }
-        items(library.playlists, Playlist::id) { PlaylistCard(it) }
+        items(library.playlists, Playlist::id) { PlaylistCard(it, Modifier.animateItem()) }
     }
 }
 
@@ -161,7 +161,7 @@ fun AlbumsScreen() {
             ) { sort = it }
         }
         if (albums.isEmpty() && filter.isNotEmpty()) noMatches(filter)
-        items(albums, Album::id) { AlbumCard(it) }
+        items(albums, Album::id) { AlbumCard(it, Modifier.animateItem()) }
     }
 }
 
@@ -184,7 +184,7 @@ fun ArtistsScreen() {
             ) { sort = it }
         }
         if (artists.isEmpty() && filter.isNotEmpty()) noMatches(filter)
-        items(artists, Artist::id) { ArtistCard(it) }
+        items(artists, Artist::id) { ArtistCard(it, Modifier.animateItem()) }
     }
 }
 
@@ -218,7 +218,7 @@ fun PlaylistsScreen() {
         if (library.playlists.isEmpty()) {
             wide { EmptyState(Lucide.ListMusic, "No playlists yet", "Create a playlist and start adding tracks.") }
         }
-        items(library.playlists, Playlist::id) { PlaylistCard(it) }
+        items(library.playlists, Playlist::id) { PlaylistCard(it, Modifier.animateItem()) }
     }
 }
 
@@ -266,12 +266,12 @@ fun LikedScreen() {
             LikedTab.ALBUMS -> if (albums.isEmpty()) {
                 wide { EmptyState(Lucide.Disc3, "No liked albums", "Albums you like appear here.") }
             } else {
-                items(albums, Album::id) { AlbumCard(it) }
+                items(albums, Album::id) { AlbumCard(it, Modifier.animateItem()) }
             }
             LikedTab.ARTISTS -> if (artists.isEmpty()) {
                 wide { EmptyState(Lucide.UserRound, "No liked artists", "Artists you like appear here.") }
             } else {
-                items(artists, Artist::id) { ArtistCard(it) }
+                items(artists, Artist::id) { ArtistCard(it, Modifier.animateItem()) }
             }
         }
     }

@@ -1,5 +1,7 @@
 package com.mukke.app.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -8,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -59,8 +60,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -72,12 +73,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.composables.icons.lucide.ChevronDown
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 
-private const val SMALL_ARTWORK = 256
+const val SMALL_ARTWORK = 256
 private const val LARGE_ARTWORK = 1024
 private val LargeCover = 150.dp
 
@@ -98,9 +100,10 @@ fun Pill(
     val palette = LocalPalette.current
     val color = if (style == ButtonStyle.PRIMARY) palette.primaryForeground else palette.foreground
     val content = if (enabled) color else color.copy(alpha = 0.64f)
+    val fill by animateColorAsState(style.fill(palette), gentle(), label = "pill")
     Row(
-        modifier.height(if (large) 52.dp else 42.dp).clip(CircleShape).background(style.fill(palette))
-            .clickable(enabled = enabled && !busy, role = Role.Button, onClick = onClick)
+        modifier.pressable(CircleShape, enabled && !busy, onClick = onClick)
+            .height(if (large) 52.dp else 42.dp).background(fill)
             .padding(horizontal = if (large) 24.dp else 16.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
@@ -129,12 +132,12 @@ fun IconAction(
     color: Color = if (style == ButtonStyle.PRIMARY) LocalPalette.current.primaryForeground else LocalContentColor.current,
     enabled: Boolean = true,
 ) {
+    val fill by animateColorAsState(style.fill(LocalPalette.current), gentle(), label = "button")
     Box(
-        modifier.size(size).clip(CircleShape).background(style.fill(LocalPalette.current))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier.pressable(CircleShape, enabled, onClick = onClick).size(size).background(fill),
         Alignment.Center,
     ) {
-        Icon(icon, label, Modifier.size(iconSize), color)
+        AnimatedContent(icon, transitionSpec = { swap() }, label = label) { Icon(it, label, Modifier.size(iconSize), color) }
     }
 }
 
@@ -168,12 +171,24 @@ fun Cover(
     }
     BoxWithConstraints(modifier.clip(shape).background(LocalPalette.current.foreground.copy(alpha = 0.08f))) {
         AsyncImage(
-            Artwork(artworkId, if (maxWidth > LargeCover) LARGE_ARTWORK else SMALL_ARTWORK),
+            artworkRequest(artworkId, if (maxWidth > LargeCover) LARGE_ARTWORK else SMALL_ARTWORK),
             contentDescription = null,
             Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             onError = { failed = true },
         )
+    }
+}
+
+@Composable
+private fun artworkRequest(id: String, size: Int): ImageRequest {
+    val context = LocalContext.current
+    return remember(id, size) {
+        ImageRequest.Builder(context)
+            .data(Artwork(id, size))
+            .memoryCacheKey("$id/$size")
+            .placeholderMemoryCacheKey("$id/$SMALL_ARTWORK")
+            .build()
     }
 }
 

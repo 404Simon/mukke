@@ -4,7 +4,7 @@ import { cn } from "../ui/utils";
 import { AccountButton } from "./account-menu";
 import { useRegistry, type NavItem } from "./registry";
 import { useShellUi } from "./ui-state";
-import { isActivePath, useNavItems, useNavLink } from "./use-nav";
+import { useNavItems, useNavLink } from "./use-nav";
 
 const SIDEBAR_KEY = "mukke-sidebar-width";
 const SIDEBAR_MIN = 200;
@@ -176,7 +176,7 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
       data-nav-id={item.id}
       className="group flex min-w-0 flex-1 flex-col items-center gap-0.5 pt-2 pb-1 text-[11px] font-semibold text-muted-foreground aria-[current=page]:text-foreground"
     >
-      <span className="grid h-7 w-14 place-items-center rounded-full transition-colors duration-150 group-aria-[current=page]:bg-primary group-aria-[current=page]:text-primary-foreground">
+      <span className="relative isolate grid h-7 w-14 place-items-center transition-colors duration-(--quick) before:absolute before:inset-0 before:-z-10 before:scale-x-50 before:rounded-full before:bg-primary before:opacity-0 before:transition-[scale,opacity] before:duration-(--move) before:ease-(--ease-out) group-aria-[current=page]:text-primary-foreground group-aria-[current=page]:before:scale-x-100 group-aria-[current=page]:before:opacity-100">
         <Icon className="size-(--icon)" />
       </span>
       <span className="max-w-full truncate">{item.label}</span>
@@ -186,10 +186,9 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
 
 export function TabBar() {
   const items = useNavItems("main");
-  const library = useNavItems("library");
-  const inLibrary = useRouterState({
-    select: (state) => library.some((item) => isActivePath(state.location.pathname, item.to)),
-  });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const currentRef = useRef("library");
+  currentRef.current = items.find((item) => item.to === pathname)?.id ?? currentRef.current;
   return (
     <nav
       data-slot="bottom-tab-bar"
@@ -197,7 +196,7 @@ export function TabBar() {
       className="flex shrink-0 px-2 pb-[max(0.25rem,env(safe-area-inset-bottom))]"
     >
       {items.map((item) => (
-        <TabLink key={item.id} item={item} active={item.id === "library" && inLibrary} />
+        <TabLink key={item.id} item={item} active={item.id === currentRef.current} />
       ))}
     </nav>
   );

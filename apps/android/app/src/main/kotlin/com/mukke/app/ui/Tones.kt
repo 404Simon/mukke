@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.ImageBitmap
@@ -109,7 +110,7 @@ class Tones(private val context: Context) {
 
     private suspend fun extract(artworkId: String): ArtworkTone? {
         val request = ImageRequest.Builder(context)
-            .data(Artwork(artworkId, SAMPLED_ARTWORK_SIZE))
+            .data(Artwork(artworkId, SMALL_ARTWORK))
             .size(SAMPLED_ARTWORK_SIZE)
             .allowHardware(false)
             .build()
@@ -121,6 +122,12 @@ class Tones(private val context: Context) {
             ArtworkTone(Tone.of(pixels), sample.asImageBitmap())
         }
     }
+}
+
+@Composable
+fun PreloadTone(artworkId: String?) {
+    val tones = LocalContext.current.app.tones
+    LaunchedEffect(artworkId) { artworkId?.let { tones.load(it) } }
 }
 
 @Composable

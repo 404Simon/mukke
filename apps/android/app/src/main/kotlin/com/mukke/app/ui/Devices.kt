@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,13 +33,11 @@ fun DevicesButton() {
     ToggleAction(Lucide.MonitorSpeaker, "Devices", connect.remote != null) { ui.choosingDevice = true }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesHost() {
     val ui = LocalUi.current
     val connect = LocalConnect.current
-    if (!ui.choosingDevice) return
-    ModalBottomSheet({ ui.choosingDevice = false }) {
+    BottomSheet(Unit.takeIf { ui.choosingDevice }, { ui.choosingDevice = false }) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
             Text("Devices", Modifier.padding(24.dp, 0.dp, 24.dp, 8.dp), style = poster(32.sp))
             connect.devices.forEach { device ->

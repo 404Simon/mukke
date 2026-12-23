@@ -33,7 +33,7 @@ export function LikeButton({
         void setLike(kind, itemId, !liked);
       }}
     >
-      <Heart className={cn(liked && "fill-current text-like")} />
+      <Heart key={String(liked)} className={cn("appear", liked && "fill-current text-like")} />
     </Button>
   );
 }

@@ -1,8 +1,8 @@
 package com.mukke.app.ui
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -40,21 +40,29 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -97,7 +105,6 @@ import com.mukke.app.ui.screens.SettingsScreen
 import com.mukke.app.ui.screens.TracksScreen
 import kotlinx.coroutines.launch
 
-private const val PAGE_ANIMATION_MS = 160
 private val WideWidth = 600.dp
 private val FrameShape = RoundedCornerShape(12.dp)
 
@@ -172,13 +179,13 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
                 ) {
                     if (wide) NavRail(ui)
                     Box(Modifier.weight(1f).then(if (wide) Modifier.clip(FrameShape) else Modifier)) {
-                        CompositionLocalProvider(LocalWide provides (wide && panel == null)) { Pages(nav) }
+                        CompositionLocalProvider(LocalWide provides (wide && panel == null)) { Pages(nav, if (wide) RAIL else TABS) }
                         SnackbarHost(snackbars, Modifier.align(Alignment.BottomCenter))
                     }
                     if (panel != null && track != null) SidePanel(panel, track)
                 }
-                if (!online) OfflineNotice()
-                if (track != null) MiniPlayer(track, wide) { ui.playerOpen = true }
+                AnimatedVisibility(!online) { OfflineNotice() }
+                AnimatedVisibility(track != null) { shown?.let { MiniPlayer(it, wide) } }
                 if (wide) Spacer(Modifier.navigationBarsPadding().height(8.dp)) else TabBar(ui)
             }
             shown?.takeIf { sheetVisible }?.let { track ->
@@ -192,28 +199,42 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
 }
 
 @Composable
-private fun Pages(nav: NavHostController) = NavHost(
-    nav,
-    HomeRoute,
-    enterTransition = { fadeIn(tween(PAGE_ANIMATION_MS)) },
-    exitTransition = { fadeOut(tween(PAGE_ANIMATION_MS)) },
+private fun Pages(nav: NavHostController, tabs: List<Tab>) = SharedTransitionLayout(
+    Modifier.fillMaxSize().clipToBounds().background(LocalPalette.current.background),
 ) {
-    composable<HomeRoute> { HomeScreen() }
-    composable<SearchRoute> { SearchScreen() }
-    composable<LibraryRoute> { LibraryScreen() }
-    composable<DownloadsRoute> { DownloadsScreen() }
-    composable<AlbumsRoute> { AlbumsScreen() }
-    composable<ArtistsRoute> { ArtistsScreen() }
-    composable<TracksRoute> { TracksScreen() }
-    composable<PlaylistsRoute> { PlaylistsScreen() }
-    composable<LikedRoute> { LikedScreen() }
-    composable<HistoryRoute> { HistoryScreen() }
-    composable<AddMusicRoute> { AddMusicScreen() }
-    composable<SettingsRoute> { SettingsScreen() }
-    composable<AlbumRoute> { AlbumScreen(it.toRoute<AlbumRoute>().id) }
-    composable<ArtistRoute> { ArtistScreen(it.toRoute<ArtistRoute>().id) }
-    composable<PlaylistRoute> { PlaylistScreen(it.toRoute<PlaylistRoute>().id) }
+    fun NavBackStackEntry.isTab() = tabs.any { destination.hasRoute(it.route::class) }
+    CompositionLocalProvider(LocalSharedScope provides this) {
+        NavHost(
+            nav,
+            HomeRoute,
+            enterTransition = { pageEnter(targetState.isTab(), back = false) },
+            exitTransition = { pageExit(targetState.isTab(), back = false) },
+            popEnterTransition = { pageEnter(initialState.isTab(), back = true) },
+            popExitTransition = { pageExit(initialState.isTab(), back = true) },
+        ) {
+            page<HomeRoute> { HomeScreen() }
+            page<SearchRoute> { SearchScreen() }
+            page<LibraryRoute> { LibraryScreen() }
+            page<DownloadsRoute> { DownloadsScreen() }
+            page<AlbumsRoute> { AlbumsScreen() }
+            page<ArtistsRoute> { ArtistsScreen() }
+            page<TracksRoute> { TracksScreen() }
+            page<PlaylistsRoute> { PlaylistsScreen() }
+            page<LikedRoute> { LikedScreen() }
+            page<HistoryRoute> { HistoryScreen() }
+            page<AddMusicRoute> { AddMusicScreen() }
+            page<SettingsRoute> { SettingsScreen() }
+            page<AlbumRoute> { AlbumScreen(it.id, it.hero) }
+            page<ArtistRoute> { ArtistScreen(it.id, it.hero) }
+            page<PlaylistRoute> { PlaylistScreen(it.id, it.hero) }
+        }
+    }
 }
+
+private inline fun <reified T : Any> NavGraphBuilder.page(crossinline screen: @Composable (T) -> Unit) =
+    composable<T> { entry ->
+        CompositionLocalProvider(LocalPageScope provides this) { screen(remember(entry) { entry.toRoute<T>() }) }
+    }
 
 @Composable
 private fun OfflineNotice() {
@@ -262,9 +283,12 @@ private val RAIL = listOf(
 )
 
 @Composable
-private fun currentTab(ui: Ui, tabs: List<Tab>): Tab? {
+private fun currentTab(ui: Ui, tabs: List<Tab>): Tab {
     val entry by ui.nav.currentBackStackEntryAsState()
-    return tabs.find { entry?.destination?.hasRoute(it.route::class) == true }
+    var last by rememberSaveable { mutableIntStateOf(0) }
+    val index = tabs.indexOfFirst { entry?.destination?.hasRoute(it.route::class) == true }
+    if (index >= 0) last = index
+    return tabs[last]
 }
 
 private fun Ui.switchTo(tab: Tab) = nav.navigate(tab.route) {
@@ -274,7 +298,7 @@ private fun Ui.switchTo(tab: Tab) = nav.navigate(tab.route) {
 
 @Composable
 private fun TabBar(ui: Ui) {
-    val selected = currentTab(ui, TABS) ?: LIBRARY
+    val selected = currentTab(ui, TABS)
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)) {
         TABS.forEach { TabItem(it, it == selected, Modifier.weight(1f)) { ui.switchTo(it) } }
     }
@@ -297,27 +321,25 @@ private fun NavRail(ui: Ui) {
 @Composable
 private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val highlight by animateFloatAsState(if (selected) 1f else 0f, gentle(), label = "tab")
     Column(
         modifier.selectable(selected, remember { MutableInteractionSource() }, null, role = Role.Tab, onClick = onClick)
             .padding(top = 8.dp, bottom = 4.dp),
         Arrangement.spacedBy(2.dp),
         Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.width(56.dp).height(28.dp)
-                .then(if (selected) Modifier.background(palette.primary, CircleShape) else Modifier),
-            Alignment.Center,
-        ) {
-            Icon(
-                tab.icon,
-                null,
-                Modifier.size(20.dp),
-                if (selected) palette.primaryForeground else palette.mutedForeground,
+        Box(Modifier.width(56.dp).height(28.dp), Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = highlight
+                    scaleX = lerp(0.5f, 1f, highlight)
+                }.background(palette.primary, CircleShape),
             )
+            Icon(tab.icon, null, Modifier.size(20.dp), lerp(palette.mutedForeground, palette.primaryForeground, highlight))
         }
         Text(
             tab.label,
-            color = if (selected) palette.foreground else palette.mutedForeground,
+            color = lerp(palette.mutedForeground, palette.foreground, highlight),
             style = SmallStrong.copy(fontSize = 11.sp),
         )
     }

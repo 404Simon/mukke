@@ -86,7 +86,7 @@ function Topbar({ mode, tabRoot }: { mode: LayoutMode; tabRoot: boolean }) {
   return (
     <header
       data-slot="topbar"
-      className="pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[calc(var(--topbar-height)+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-3 *:pointer-events-auto"
+      className="pointer-events-none absolute inset-x-0 top-0 z-30 flex [view-transition-name:topbar] h-[calc(var(--topbar-height)+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-3 *:pointer-events-auto"
     >
       {mode === "full" && collapsed && (
         <Button variant="outline" size="icon" aria-label="Show sidebar" onClick={toggleSidebar}>
@@ -312,7 +312,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 )}
               >
                 <Topbar mode={mode} tabRoot={tabRoot} />
-                <main className="h-full">{content}</main>
+                <main className="h-full [view-transition-name:page]">{content}</main>
               </div>
               {!phone && <RightPanel />}
             </div>

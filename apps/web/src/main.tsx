@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { bootSession, useSession } from "./data/session";
 import { routeTree } from "./routeTree.gen";
+import { initMotion, transitionTypes } from "./shell/motion";
 import { RouteSkeleton } from "./shell/route-skeleton";
 import { initTheme } from "./shell/theme";
 import "./index.css";
@@ -13,6 +14,7 @@ const router = createRouter({
   defaultPendingComponent: RouteSkeleton,
   scrollRestoration: true,
   scrollToTopSelectors: ["main"],
+  defaultViewTransition: { types: transitionTypes },
 });
 
 declare module "@tanstack/react-router" {
@@ -28,6 +30,7 @@ async function start() {
   const container = document.getElementById("root");
   if (container === null) throw new Error("missing #root element");
   initTheme();
+  initMotion();
   await Promise.all([
     router.load(),
     bootSession().catch(() => {

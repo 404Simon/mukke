@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { ChevronDown, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
-import { useRef, useState, type ComponentType } from "react";
+import { useRef, useState, type ComponentType, type RefObject } from "react";
 import { useLayoutMode, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
@@ -52,7 +52,13 @@ function Backdrop({ artworkId }: { artworkId: string | null | undefined }) {
   );
 }
 
-export function NowPlayingPage({ onClose }: { onClose: () => void }) {
+export function NowPlayingPage({
+  onClose,
+  sheetRef,
+}: {
+  onClose: () => void;
+  sheetRef?: RefObject<HTMLDivElement | null>;
+}) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const phone = useLayoutMode() === "phone";
@@ -64,7 +70,7 @@ export function NowPlayingPage({ onClose }: { onClose: () => void }) {
       ref={rootRef}
       data-testid="now-playing"
       style={tone}
-      className="toned inked relative h-full overflow-hidden bg-background transition-transform duration-300 ease-out will-change-transform"
+      className="toned inked relative h-full overflow-hidden bg-background transition-transform duration-(--move) ease-(--ease-out)"
     >
       <Backdrop artworkId={artworkId} />
       {trackId === null ? (
@@ -76,7 +82,7 @@ export function NowPlayingPage({ onClose }: { onClose: () => void }) {
           />
         </div>
       ) : phone || tall ? (
-        <PhoneNowPlaying sheetRef={rootRef} onClose={onClose} />
+        <PhoneNowPlaying sheetRef={sheetRef ?? rootRef} onClose={onClose} />
       ) : (
         <WideNowPlaying onClose={onClose} />
       )}
@@ -141,9 +147,10 @@ function WideNowPlaying({ onClose }: { onClose: () => void }) {
       >
         <section className="@container-[size] grid min-h-0 place-items-end justify-items-start [grid-area:cover] [@media(height<30rem)]:invisible">
           <Cover
+            key={artworkId}
             artworkId={artworkId}
             alt={track?.title ?? "Unknown track"}
-            className="size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
+            className="appear size-[min(100cqw,100cqh)] rounded-xl shadow-2xl"
             sizes="(min-width: 1536px) 720px, 45vw"
             eager
           />
@@ -170,7 +177,9 @@ function WideNowPlaying({ onClose }: { onClose: () => void }) {
           {showVolume && <VolumeControl className="hidden self-center [@media(height>=60rem)]:flex" />}
         </section>
         <section className="min-h-0 min-w-0 overflow-hidden [grid-area:panel]">
-          <ActivePanel />
+          <div key={tab} className="appear h-full">
+            <ActivePanel />
+          </div>
         </section>
       </div>
     </div>

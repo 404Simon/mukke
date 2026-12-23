@@ -1,5 +1,6 @@
 package com.mukke.app.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,18 +53,33 @@ import com.composables.icons.lucide.UserRound
 import com.mukke.app.data.PinKind
 import com.mukke.app.data.PlaylistEntry
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuHost() {
     val ui = LocalUi.current
-    val menu = ui.menu ?: return
-    var choosingPlaylist by remember(menu) { mutableStateOf(false) }
-    ModalBottomSheet({ ui.menu = null }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
-            if (choosingPlaylist) PlaylistChoice(menu) { choosingPlaylist = false }
-            else TrackActions(menu) { choosingPlaylist = true }
+    BottomSheet(ui.menu, { ui.menu = null }) { menu ->
+        var choosingPlaylist by remember(menu) { mutableStateOf(false) }
+        AnimatedContent(choosingPlaylist, transitionSpec = { swap() }, label = "menu") { choosing ->
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 8.dp)) {
+                if (choosing) PlaylistChoice(menu) { choosingPlaylist = false }
+                else TrackActions(menu) { choosingPlaylist = true }
+            }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T : Any> BottomSheet(value: T?, dismiss: () -> Unit, content: @Composable (T) -> Unit) {
+    var shown by remember { mutableStateOf(value) }
+    if (value != null) shown = value
+    val current = shown ?: return
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    LaunchedEffect(value == null) {
+        if (value != null) return@LaunchedEffect
+        state.hide()
+        shown = null
+    }
+    ModalBottomSheet(dismiss, sheetState = state) { content(current) }
 }
 
 @Composable

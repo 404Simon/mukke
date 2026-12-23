@@ -1,6 +1,5 @@
 package com.mukke.app.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.mukke.app.data.Album
 import com.mukke.app.data.Artist
@@ -24,13 +22,14 @@ private val ShelfCardWidth = 152.dp
 private fun Card(
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
+    onClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     centered: Boolean = false,
     cover: @Composable (Modifier) -> Unit,
 ) {
-    Column(modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(bottom = 16.dp)) {
-        cover(Modifier.fillMaxWidth().aspectRatio(1f))
+    val hero = rememberHero()
+    Column(modifier.pressable(RoundedCornerShape(8.dp)) { onClick(hero) }.padding(bottom = 16.dp)) {
+        cover(Modifier.fillMaxWidth().aspectRatio(1f).hero(hero))
         Line(title, Modifier.fillMaxWidth().padding(top = 10.dp), center = centered)
         Line(subtitle, Modifier.fillMaxWidth(), muted = true, center = centered)
     }
@@ -40,7 +39,8 @@ private fun Card(
 fun AlbumCard(album: Album, modifier: Modifier = Modifier) {
     val ui = LocalUi.current
     val subtitle = joinFacts(LocalLibrary.current.artistName(album.artistId), album.year)
-    Card(album.title, subtitle, { ui.open(AlbumRoute(album.id)) }, modifier) { Cover(album.artworkId, album.title, it) }
+    PreloadTone(album.artworkId)
+    Card(album.title, subtitle, { hero -> ui.open(AlbumRoute(album.id, hero)) }, modifier) { Cover(album.artworkId, album.title, it) }
 }
 
 @Composable
@@ -48,7 +48,7 @@ fun ArtistCard(artist: Artist, modifier: Modifier = Modifier) {
     val ui = LocalUi.current
     val library = LocalLibrary.current
     val subtitle = formatCount(library.tracksOfArtist(artist.id).size, "track")
-    Card(artist.name, subtitle, { ui.open(ArtistRoute(artist.id)) }, modifier, centered = true) {
+    Card(artist.name, subtitle, { hero -> ui.open(ArtistRoute(artist.id, hero)) }, modifier, centered = true) {
         Cover(library.artistArtwork(artist), artist.name, it, CircleShape)
     }
 }
@@ -57,7 +57,7 @@ fun ArtistCard(artist: Artist, modifier: Modifier = Modifier) {
 fun PlaylistCard(playlist: Playlist, modifier: Modifier = Modifier) {
     val ui = LocalUi.current
     val tracks = LocalLibrary.current.tracksOfPlaylist(playlist.id)
-    Card(playlist.name, summary(tracks), { ui.open(PlaylistRoute(playlist.id)) }, modifier) {
+    Card(playlist.name, summary(tracks), { hero -> ui.open(PlaylistRoute(playlist.id, hero)) }, modifier) {
         MosaicCover(artworks(tracks), playlist.name, it)
     }
 }

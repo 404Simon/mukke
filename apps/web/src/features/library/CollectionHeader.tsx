@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useHeroTarget } from "../../shell/motion";
 import { cn } from "../../ui/utils";
 
 export const HEADER_COVER_SIZES = "(min-width: 672px) 288px, 62vw";
@@ -26,9 +27,11 @@ export function CollectionHeader({
   meta: ReactNode;
   actions: ReactNode;
 }) {
+  const hero = useHeroTarget();
   return (
       <header className="relative flex flex-col gap-5 px-4 pt-[calc(var(--topbar-height)+env(safe-area-inset-top)+0.25rem)] pb-6 @2xl:flex-row @2xl:items-end @2xl:gap-8 @2xl:px-7 @2xl:pt-[calc(var(--topbar-height)+1.25rem)]">
         <div
+          ref={hero}
           className={cn(
             "aspect-square w-[min(62cqw,34dvh)] shrink-0 overflow-hidden shadow-2xl *:size-full @2xl:w-56 @5xl:w-72",
             round ? "rounded-full" : "rounded-lg",

@@ -48,9 +48,9 @@ export function Transport({
         {buffering ? (
           <Spinner className={glyph} />
         ) : playing ? (
-          <Pause className={glyph} strokeWidth={0} />
+          <Pause key="pause" className={cn(glyph, "appear")} strokeWidth={0} />
         ) : (
-          <Play className={cn(glyph, "ml-[8%]")} />
+          <Play key="play" className={cn(glyph, "appear ml-[8%]")} />
         )}
       </Button>
       <Button
