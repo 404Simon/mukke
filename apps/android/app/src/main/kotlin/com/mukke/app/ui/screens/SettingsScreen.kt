@@ -23,6 +23,7 @@ import com.mukke.app.data.Theme
 import com.mukke.app.ui.Body
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.LevelSlider
+import com.mukke.app.ui.LocalGuest
 import com.mukke.app.ui.LocalPalette
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.Page
@@ -41,6 +42,7 @@ private const val MAX_CROSSFADE_SECONDS = 12
 fun SettingsScreen() {
     val ui = LocalUi.current
     val palette = LocalPalette.current
+    val guest = LocalGuest.current
     val settings by ui.app.settings.flow.collectAsStateWithLifecycle()
     val account by ui.app.account.flow.collectAsStateWithLifecycle()
     Page("Settings") {
@@ -90,6 +92,7 @@ fun SettingsScreen() {
                 }
             }
         }
+        if (!guest) wide { SoundcloudSettings() }
         wide {
             Column {
                 SectionTitle("Account")
