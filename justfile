@@ -1,6 +1,5 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-mold := if `command -v mold || true` == "" { "" } else { "-C link-arg=-fuse-ld=mold" }
 sccache := if `command -v sccache || true` == "" { "" } else { "sccache" }
 
 default:
@@ -34,10 +33,10 @@ fmt-check:
     cargo fmt --all -- --check
 
 lint:
-    RUSTFLAGS="{{mold}}" RUSTC_WRAPPER="{{sccache}}" cargo clippy --workspace --all-targets -- -D warnings
+    RUSTC_WRAPPER="{{sccache}}" cargo clippy --workspace --all-targets -- -D warnings
 
 test:
-    RUSTFLAGS="{{mold}}" RUSTC_WRAPPER="{{sccache}}" cargo nextest run --workspace
+    RUSTC_WRAPPER="{{sccache}}" cargo nextest run --workspace
 
 sqlx-prepare:
     rm -f target/sqlx.db && DATABASE_URL=sqlite:target/sqlx.db sqlx database create && DATABASE_URL=sqlite:target/sqlx.db sqlx migrate run --source crates/mukke-server/migrations
@@ -56,6 +55,9 @@ web:
 
 android:
     cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+desktop:
+    cd apps/desktop && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release
 
 toolchain:
     @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
@@ -83,7 +85,7 @@ watch:
     }
     stamp=$(fingerprint)
     while true; do
-        RUSTFLAGS="{{mold}}" cargo nextest run --workspace || true
+        cargo nextest run --workspace || true
         pnpm -C apps/web test || true
         while [ "$stamp" = "$(fingerprint)" ]; do sleep 2; done
         stamp=$(fingerprint)

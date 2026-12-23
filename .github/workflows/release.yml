@@ -97,3 +97,29 @@ jobs:
       - run: gh release upload "$TAG" "$RUNNER_TEMP/mukke-$TAG.apk" --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+
+  desktop:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.release-please.outputs.commit }}
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: |
+          cargo build --release --locked
+          name="mukke-desktop-$TAG-linux-x86_64"
+          mkdir "$name"
+          cp target/release/mukke target/release/mukke-desktop linux/* "$name"
+          cp ../web/public/icon.svg "$name/mukke.svg"
+          tar -czf "$RUNNER_TEMP/$name.tar.gz" "$name"
+        working-directory: apps/desktop
+      - run: gh release upload "$TAG" "$RUNNER_TEMP/mukke-desktop-$TAG-linux-x86_64.tar.gz" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

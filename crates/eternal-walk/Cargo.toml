@@ -1,0 +1,15 @@
+[package]
+name = "eternal-walk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+eternal-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+symphonia.workspace = true
+
+[lints]
+workspace = true

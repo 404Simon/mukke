@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use mukke_api::Id;
-use mukke_api::realtime::{EnqueueMode, Queue, QueueItem, QueueOp};
+use crate::Id;
+use crate::realtime::{EnqueueMode, Queue, QueueItem, QueueOp};
 
 pub const MAX_QUEUE: usize = 10_000;
 
@@ -39,6 +39,14 @@ fn shuffle_in_place(items: &mut [QueueItem]) {
     }
 }
 
+fn shuffle_after(items: &mut [QueueItem], current: Option<Id>) {
+    let start = current.and_then(|id| find_item(items, id));
+    if let Some(start) = start {
+        items.swap(0, start);
+    }
+    shuffle_in_place(&mut items[usize::from(start.is_some())..]);
+}
+
 fn new_items(track_ids: impl IntoIterator<Item = Id>, limit: usize) -> Vec<QueueItem> {
     track_ids
         .into_iter()
@@ -70,12 +78,8 @@ pub fn apply_op(
                     .and_then(|value| items.get(value))
                     .map(|item| item.id);
                 *original = Some(items.clone());
-                shuffle_in_place(&mut items);
-                if let Some(id) = current
-                    && let Some(position) = find_item(&items, id)
-                {
-                    next_index = to_i64(position);
-                }
+                shuffle_after(&mut items, current);
+                next_index = 0;
             } else {
                 *original = None;
             }
@@ -176,14 +180,8 @@ pub fn apply_op(
 pub fn enable_shuffle(queue: &mut Queue, original: &mut Option<Vec<QueueItem>>) {
     let current = current_item_id(queue);
     *original = Some(queue.items.clone());
-    if queue.items.is_empty() {
-        queue.index = 0;
-        return;
-    }
-    shuffle_in_place(&mut queue.items);
-    queue.index = current
-        .and_then(|id| find_item(&queue.items, id))
-        .map_or(0, to_i64);
+    shuffle_after(&mut queue.items, current);
+    queue.index = 0;
 }
 
 pub fn disable_shuffle(queue: &mut Queue, original: &mut Option<Vec<QueueItem>>) {
@@ -303,10 +301,7 @@ mod tests {
         let current = queue.items[7].id;
         let mut original = None;
         enable_shuffle(&mut queue, &mut original);
-        assert_eq!(
-            queue.items[usize::try_from(queue.index).expect("index")].id,
-            current
-        );
+        assert_eq!((queue.index, queue.items[0].id), (0, current));
         let mut shuffled: Vec<Id> = queue.items.iter().map(|item| item.id).collect();
         shuffled.sort_unstable();
         let mut expected = original_ids.clone();

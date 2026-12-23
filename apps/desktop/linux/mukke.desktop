@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=mukke
+Comment=Play music from your mukke server
+Exec=mukke-desktop
+Icon=mukke
+Categories=AudioVideo;Audio;Player;
+StartupWMClass=mukke

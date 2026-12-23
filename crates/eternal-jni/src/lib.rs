@@ -1,13 +1,11 @@
-mod walk;
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::Arc;
 
+use eternal_walk::{Song, Walk};
 use jni::JNIEnv;
 use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jdouble, jint, jintArray, jlong};
-use walk::{Song, Walk};
 
 type Result<T> = std::result::Result<T, String>;
 
