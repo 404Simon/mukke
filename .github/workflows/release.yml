@@ -2,26 +2,27 @@ name: release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
-    paths:
-      - .github/workflows/release.yml
-      - .sqlx/**
-      - Cargo.*
-      - apps/web/**
-      - crates/**
-      - docker/*Dockerfile*
-      - openapi.json
-      - tools/**
-  workflow_dispatch:
 
 permissions: {}
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    concurrency: release-please
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      commit: ${{ steps.release.outputs.sha || github.sha }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc
+        id: release
+
   image:
+    needs: release-please
     strategy:
       matrix:
         include:
@@ -31,6 +32,9 @@ jobs:
             file: docker/analyser.Dockerfile
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    concurrency:
+      group: ${{ matrix.image }}:${{ needs.release-please.outputs.tag || 'edge' }}
+      cancel-in-progress: true
     permissions:
       contents: read
       packages: write
@@ -46,17 +50,50 @@ jobs:
         with:
           images: ${{ matrix.image }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
+            type=raw,value=edge
             type=sha
+            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.tag }}
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
+          context: ${{ github.server_url }}/${{ github.repository }}.git#${{ needs.release-please.outputs.commit }}
           file: ${{ matrix.file }}
           platforms: linux/amd64
           push: true
           provenance: mode=max
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: MUKKE_COMMIT=${{ github.sha }}
+          build-args: MUKKE_COMMIT=${{ needs.release-please.outputs.commit }}
           cache-from: type=registry,ref=${{ matrix.image }}:buildcache
           cache-to: type=registry,ref=${{ matrix.image }}:buildcache,mode=max,compression=zstd
+
+  apk:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.release-please.outputs.commit }}
+      - uses: ./.github/actions/setup-android
+      - run: |
+          base64 -d <<< "$KEYSTORE" > release.p12
+          cat > keystore.properties <<END
+          storeFile=release.p12
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=mukke
+          keyPassword=$KEYSTORE_PASSWORD
+          END
+          ./gradlew :app:assembleRelease
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/mukke-$TAG.apk"
+        working-directory: apps/android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: gh release upload "$TAG" "$RUNNER_TEMP/mukke-$TAG.apk" --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

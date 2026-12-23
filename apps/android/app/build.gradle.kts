@@ -13,6 +13,9 @@ val keystore = Properties().apply {
     rootProject.file("keystore.properties").takeIf(File::exists)?.inputStream()?.use(::load)
 }
 
+val appVersion = providers.fileContents(rootProject.layout.projectDirectory.file("../../Cargo.toml")).asText.get()
+    .lineSequence().first { it.startsWith("version = ") }.substringAfter('"').substringBefore('"')
+
 android {
     namespace = "com.mukke.app"
     compileSdk {
@@ -26,8 +29,8 @@ android {
         minSdk = 26
         ndk.abiFilters += ABIS
         targetSdk = 36
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("versionName").orNull ?: "0.1.0"
+        versionCode = appVersion.split(".").fold(0) { code, part -> code * 1000 + part.toInt() }
+        versionName = appVersion
     }
 
     signingConfigs {
