@@ -356,6 +356,7 @@ pub fn shortcuts() -> Vec<(&'static str, &'static str)> {
         ("Ctrl K", "Open search and commands"),
         ("Alt ←", "Back"),
         ("Esc", "Close"),
+        ("Space", "Play or pause"),
     ];
     list.extend(
         COMMANDS

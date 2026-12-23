@@ -22,7 +22,8 @@ mod tone;
 mod tracks;
 mod widgets;
 
-use rune::{App, AppSpec, Key, KeyEvent, Tx};
+use mukke_desktop_core::protocol::Control;
+use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
 
 use artwork::Artwork;
 use link::Link;
@@ -68,12 +69,23 @@ fn on_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
         s.go_back(tx);
         return true;
     }
+    let is_space = event.key == Key::Text(" ".to_owned()) && event.mods == Mods::default();
+    if is_space && takes_keys(s) && !tx.text_focused() && !tx.focus_visible() {
+        if !tx.key_repeat() {
+            s.control(Control::Toggle);
+        }
+        return true;
+    }
     false
 }
 
-fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+fn takes_keys(s: &State) -> bool {
     let covered = s.dialog.is_some() || s.menu.is_some() || s.palette.is_some();
-    if s.account.is_none() || covered {
+    s.account.is_some() && !covered
+}
+
+fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if !takes_keys(s) {
         return false;
     }
     match &event.key {
