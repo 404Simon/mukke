@@ -21,7 +21,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, empty_state, icon_button, letter_cover,
+    Button, Size, Variant, alert, centered_spinner, empty_state, field, icon_button, letter_cover,
     picture, pill, search_field, select, spinner,
 };
 
@@ -387,20 +387,14 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
 fn finder(s: &State, p: &Palette) -> El {
     let ingest = &s.ingest;
     let query = ingest.query.text.trim();
-    let input = search_field(
-        p,
-        &ingest.query,
-        "ingest-search",
-        "Song, album or link",
-        52.0,
-    )
-    .on_edit(|s: &mut State| &mut s.ingest.query)
-    .on_input_change(|s: &mut State, tx: &mut Tx| {
-        s.ingest.typed_at = Some(tx.clock());
-        tx.wake_after(std::time::Duration::from_secs_f64(SEARCH_DELAY));
-    })
-    .on_submit(|s: &mut State, _: &mut Tx| submit(s));
-    let element = col().gap(16.0).child(input);
+    let input = field(p, &ingest.query, "ingest-search", "Song, album or link")
+        .on_edit(|s: &mut State| &mut s.ingest.query)
+        .on_input_change(|s: &mut State, tx: &mut Tx| {
+            s.ingest.typed_at = Some(tx.clock());
+            tx.wake_after(std::time::Duration::from_secs_f64(SEARCH_DELAY));
+        })
+        .on_submit(|s: &mut State, _: &mut Tx| submit(s));
+    let element = col().gap(16.0).child(search_field(p, input, 52.0));
     if is_link(query) {
         return element.child(
             row().child(

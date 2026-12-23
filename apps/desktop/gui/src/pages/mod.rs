@@ -23,7 +23,7 @@ use crate::link::Link;
 use crate::shell::{Frame, page_title_bar};
 use crate::state::{Route, State};
 use crate::theme::Palette;
-use crate::tracks::DraggedItem;
+use crate::tracks::{DraggedItem, DraggedTracks};
 
 const FADE_FROM: f32 = 64.0;
 const FADE_OVER: f32 = 80.0;
@@ -138,12 +138,13 @@ impl Pages {
     }
 
     pub fn hover_sort(&mut self, item: Id, hover: &PayloadHover) {
-        let over = hover.point().is_some() && hover.payload().is::<DraggedItem>();
-        if over {
-            self.sort_target = Some(item);
-        } else if self.sort_target == Some(item) {
-            self.sort_target = None;
-        }
+        let over = hover.over() && hover.payload().is::<DraggedItem>();
+        retarget(&mut self.sort_target, item, over);
+    }
+
+    pub fn hover_playlist(&mut self, playlist: Id, hover: &PayloadHover) {
+        let over = hover.over() && hover.payload().is::<DraggedTracks>();
+        retarget(&mut self.drop_target, playlist, over);
     }
 
     pub fn needs_refresh(&self, route: Route) -> bool {
@@ -166,6 +167,14 @@ impl Pages {
         let offset = self.offsets.borrow().get(&route).copied().unwrap_or(0.0);
         self.title_opacity.snap(opacity_at(offset));
         tx.scroll_to_instant(page_key(route), 0.0, offset);
+    }
+}
+
+fn retarget(target: &mut Option<Id>, id: Id, over: bool) {
+    if over {
+        *target = Some(id);
+    } else if *target == Some(id) {
+        *target = None;
     }
 }
 

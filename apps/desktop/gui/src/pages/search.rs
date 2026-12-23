@@ -10,7 +10,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, poster};
 use crate::tracks::TrackList;
-use crate::widgets::{Variant, cover, empty_state, icon_button, search_field};
+use crate::widgets::{Variant, cover, empty_state, field, icon_button, search_field};
 
 const HIT_LIMIT: usize = 80;
 const FIELD_HEIGHT: f32 = 52.0;
@@ -132,28 +132,26 @@ fn top_result(s: &State, base: &Palette, top: Top) -> El {
 
 pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
     let query = s.pages.search.text.trim();
+    let field = field(
+        p,
+        &s.pages.search,
+        "search-input",
+        "Tracks, albums, artists",
+    )
+    .on_edit(|s: &mut State| &mut s.pages.search)
+    .on_input_key(|s: &mut State, event: &KeyEvent, _: &mut Tx| {
+        let clears = event.key == Key::Escape && !s.pages.search.text.is_empty();
+        if clears {
+            s.pages.search.replace_text("");
+        }
+        clears
+    });
     let mut input = el()
         .px(GUTTER)
         .pb(28.0)
         .w(672.0 + GUTTER * 2.0)
         .max_w_full()
-        .child(
-            search_field(
-                p,
-                &s.pages.search,
-                "search-input",
-                "Tracks, albums, artists",
-                FIELD_HEIGHT,
-            )
-            .on_edit(|s: &mut State| &mut s.pages.search)
-            .on_input_key(|s: &mut State, event: &KeyEvent, _: &mut Tx| {
-                let clears = event.key == Key::Escape && !s.pages.search.text.is_empty();
-                if clears {
-                    s.pages.search.replace_text("");
-                }
-                clears
-            }),
-        );
+        .child(search_field(p, field, FIELD_HEIGHT));
     if !query.is_empty() {
         input = input.child(
             icon_button(

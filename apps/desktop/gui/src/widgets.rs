@@ -257,7 +257,7 @@ pub fn field(p: &Palette, edit: &TextEdit, key: &str, placeholder: &str) -> El {
         .focus_border(p.tint)
 }
 
-pub fn search_field(p: &Palette, edit: &TextEdit, key: &str, placeholder: &str, height: f32) -> El {
+pub fn search_field(p: &Palette, input: El, height: f32) -> El {
     let icon_size = if height > CONTROL { 20.0 } else { 16.0 };
     let font = if height > CONTROL {
         theme::LARGE
@@ -267,7 +267,7 @@ pub fn search_field(p: &Palette, edit: &TextEdit, key: &str, placeholder: &str, 
     el().w_full()
         .h(height)
         .child(
-            field(p, edit, key, placeholder)
+            input
                 .font(font)
                 .h(height)
                 .radius(height / 2.0)

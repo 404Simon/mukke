@@ -1,5 +1,5 @@
 use mukke_desktop_core::protocol::Theme;
-use rune::{Cursor, Cx, Drag, El, Phase, ScrollSpec, Tx, col, el, row, text};
+use rune::{Cursor, Cx, Drag, El, PayloadHover, Phase, ScrollSpec, Tx, col, el, row, text};
 
 use crate::cards::playlist_artwork;
 use crate::dialogs::Dialog;
@@ -309,8 +309,8 @@ fn sidebar_playlists(s: &State, p: &Palette) -> El {
                     .grow(1.0),
             )
             .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Playlist(id), tx))
-            .on_drop_hover(move |s: &mut State, over, _: &mut Tx| {
-                s.pages.drop_target = over.then_some(id);
+            .on_payload_hover(move |s: &mut State, hover: &PayloadHover, _: &mut Tx| {
+                s.pages.hover_playlist(id, hover);
             })
             .on_payload_drop_as(move |s: &mut State, dragged: &DraggedTracks, _, _| {
                 s.pages.drop_target = None;

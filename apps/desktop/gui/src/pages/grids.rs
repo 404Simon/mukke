@@ -16,7 +16,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::State;
 use crate::theme::{CONTROL, GUTTER, Palette};
 use crate::tracks::TrackList;
-use crate::widgets::{Button, empty_state, pill, search_field, select};
+use crate::widgets::{Button, empty_state, field, pill, search_field, select};
 
 const ALBUM_SORTS: [(AlbumSort, &str); 4] = [
     (AlbumSort::Title, "Title"),
@@ -36,8 +36,11 @@ fn filter_field(
     key: &str,
     lens: fn(&mut State) -> &mut TextEdit,
 ) -> El {
-    el().w(224.0)
-        .child(search_field(p, edit, key, "Filter", CONTROL).on_edit(lens))
+    el().w(224.0).child(search_field(
+        p,
+        field(p, edit, key, "Filter").on_edit(lens),
+        CONTROL,
+    ))
 }
 
 fn sort_select<T: Copy + PartialEq + 'static>(
