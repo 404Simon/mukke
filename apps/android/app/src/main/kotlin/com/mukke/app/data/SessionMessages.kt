@@ -109,6 +109,9 @@ sealed interface ClientMessage {
         val repeat: Repeat? = null,
         val eternal: Eternal? = null,
     ) : ClientMessage
+
+    @Serializable @SerialName("blocked")
+    data object Blocked : ClientMessage
 }
 
 @Serializable
@@ -135,6 +138,9 @@ sealed interface ServerMessage {
 
     @Serializable @SerialName("deactivate")
     data object Deactivate : ServerMessage
+
+    @Serializable @SerialName("blocked")
+    data class Blocked(val deviceId: String) : ServerMessage
 
     @Serializable @SerialName("conflict")
     data class Conflict(val session: PlaybackSession) : ServerMessage

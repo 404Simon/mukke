@@ -1966,6 +1966,20 @@
                 ]
               }
             }
+          },
+          {
+            "type": "object",
+            "required": [
+              "t"
+            ],
+            "properties": {
+              "t": {
+                "type": "string",
+                "enum": [
+                  "blocked"
+                ]
+              }
+            }
           }
         ]
       },
@@ -3483,6 +3497,24 @@
                 "type": "string",
                 "enum": [
                   "deactivate"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "deviceId",
+              "t"
+            ],
+            "properties": {
+              "deviceId": {
+                "$ref": "#/components/schemas/Id"
+              },
+              "t": {
+                "type": "string",
+                "enum": [
+                  "blocked"
                 ]
               }
             }

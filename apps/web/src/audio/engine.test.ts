@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { HttpAudioApi, type AudioApi } from "./api";
 import { store } from "../data/store";
-import { Engine, type EngineOptions } from "./engine";
+import { Engine, type EngineOptions, PLAYBACK_BLOCKED } from "./engine";
 import type { ClientFrame, ServerFrame } from "../data/ws";
 import { SessionController, type SessionTransport } from "../features/connect/session-controller";
 import { emptySession } from "../features/connect/session-model";
@@ -454,6 +454,9 @@ describe("connect session controller", () => {
     play = vi.fn(() => undefined);
     seek = vi.fn(() => undefined);
     setQueue = vi.fn(() => undefined);
+    load = vi.fn((queue: PlayerState["queue"], _positionMs: number, playing: boolean) => {
+      this.state = { ...this.state, queue, playing, buffering: playing };
+    });
     setEternal = vi.fn(() => undefined);
     setVolume = vi.fn(() => undefined);
     setShuffle = vi.fn(() => undefined);
@@ -552,26 +555,52 @@ describe("connect session controller", () => {
     expect(seen.length).toBe(2);
   });
 
-  test("activation resolves from an engine notification instead of polling", async () => {
-    const { fake, transport } = makeController();
-    const session = {
-      ...emptySession(Date.now()),
-      version: 1,
-      activeDeviceId: "self-device",
-      playing: false,
-      queue: { items: [{ id: "item-a", trackId: "track-a" }], index: 0, contextLabel: null },
-    };
-    transport.emit({
-      t: "welcome",
-      serverTime: Date.now(),
-      session,
-      devices: [],
-      serverSeq: 0,
-    } as unknown as ServerFrame);
-    expect(fake.seek).not.toHaveBeenCalled();
+  const remoteSession = {
+    ...emptySession(Date.now()),
+    version: 1,
+    activeDeviceId: "other-device",
+    playing: true,
+    queue: { items: [{ id: "item-a", trackId: "track-a" }], index: 0, contextLabel: null },
+  };
 
-    fake.durationMs = 42_000;
+  function welcome(session: typeof remoteSession | (Omit<typeof remoteSession, "activeDeviceId"> & { activeDeviceId: null })): ServerFrame {
+    return { t: "welcome", serverTime: Date.now(), session, devices: [], serverSeq: 0 } as ServerFrame;
+  }
+
+  test("a transfer is confirmed once the audio plays", () => {
+    const { fake, transport } = makeController();
+    transport.emit(welcome(remoteSession));
+    transport.emit({ t: "activate", positionMs: 42_000, play: true });
+    expect(fake.load).toHaveBeenCalledWith(remoteSession.queue, 42_000, true);
     fake.notify();
-    await vi.waitFor(() => expect(fake.seek).toHaveBeenCalledTimes(1));
+    expect(transport.sent).toEqual([]);
+
+    fake.state = { ...fake.state, buffering: false };
+    fake.notify();
+    expect(transport.sent.map((frame) => frame.t)).toEqual(["state"]);
+  });
+
+  test("a transfer the browser blocks is reported instead of confirmed", () => {
+    const { fake, transport } = makeController();
+    transport.emit(welcome(remoteSession));
+    transport.emit({ t: "activate", positionMs: 42_000, play: true });
+    fake.state = { ...fake.state, playing: false, buffering: false, error: PLAYBACK_BLOCKED };
+    fake.notify();
+    expect(transport.sent).toEqual([{ t: "blocked" }]);
+  });
+
+  test("a dropped connection does not interrupt the music", () => {
+    const { fake, transport } = makeController();
+    transport.emit(welcome({ ...remoteSession, activeDeviceId: "self-device" }));
+    fake.state = { ...fake.state, buffering: false };
+    fake.notify();
+    transport.sent = [];
+
+    transport.emit(welcome({ ...remoteSession, version: 2, playing: false, activeDeviceId: null }));
+    expect(transport.sent).toEqual([{ t: "command", cmd: { c: "play" } }]);
+    transport.emit({ t: "activate", positionMs: 0, play: true });
+    expect(fake.load).toHaveBeenCalledTimes(1);
+    expect(fake.pause).not.toHaveBeenCalled();
+    expect(transport.sent.at(-1)?.t).toBe("state");
   });
 });

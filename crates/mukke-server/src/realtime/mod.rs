@@ -27,6 +27,8 @@ use crate::time::now_ms;
 use queue::{apply_op, current_item_id, disable_shuffle, enable_shuffle};
 
 const HEARTBEAT: Duration = Duration::from_secs(45);
+const PING_INTERVAL: Duration = Duration::from_secs(15);
+const HANDOVER_TIMEOUT: Duration = Duration::from_secs(8);
 const PERSIST_INTERVAL: Duration = Duration::from_secs(2);
 const OUTBOUND_CAPACITY: usize = 256;
 const LOGOUT_FRAME: &str = r#"{"t":"logout"}"#;
@@ -262,11 +264,16 @@ async fn run_socket(mut socket: WebSocket, context: SocketContext) {
     let conn_id = context.hub.next_conn_id();
     let mut actor_tx: Option<mpsc::Sender<ActorMsg>> = None;
     let mut deadline = Box::pin(tokio::time::sleep(HEARTBEAT));
+    let mut ping =
+        tokio::time::interval_at(tokio::time::Instant::now() + PING_INTERVAL, PING_INTERVAL);
     loop {
         let close_future = close.wait();
         tokio::select! {
             () = close_future => break,
             () = &mut deadline => break,
+            _ = ping.tick() => {
+                if socket.send(Message::Ping(Vec::new().into())).await.is_err() { break }
+            }
             outbound = out_rx.recv() => {
                 let Some(outbound) = outbound else { break };
                 match outbound {
@@ -459,6 +466,13 @@ struct PersistMsg {
     ack: Option<oneshot::Sender<()>>,
 }
 
+struct Handover {
+    from: Option<Id>,
+    to: Id,
+    position_ms: i64,
+    deadline: tokio::time::Instant,
+}
+
 struct UserActor {
     db: Arc<Db>,
     owner: Owner,
@@ -468,6 +482,7 @@ struct UserActor {
     actions: VecDeque<Action>,
     pending_acks: Vec<oneshot::Sender<()>>,
     persist_tx: Option<mpsc::Sender<PersistMsg>>,
+    handover: Option<Handover>,
     dirty: bool,
     shutdown_persist: bool,
     last_persist: tokio::time::Instant,
@@ -486,6 +501,7 @@ impl UserActor {
             actions: VecDeque::new(),
             pending_acks: Vec::new(),
             persist_tx: None,
+            handover: None,
             dirty: false,
             shutdown_persist: false,
             last_persist: tokio::time::Instant::now(),
@@ -500,18 +516,26 @@ impl UserActor {
             self.load_session(user_id).await;
         }
         loop {
-            let wake = if self.dirty && self.session.is_some() {
-                let deadline = self.last_persist + PERSIST_INTERVAL;
-                tokio::select! {
+            let persist_at = (self.dirty && self.session.is_some())
+                .then(|| self.last_persist + PERSIST_INTERVAL);
+            let revert_at = self.handover.as_ref().map(|handover| handover.deadline);
+            let wake = match persist_at.into_iter().chain(revert_at).min() {
+                Some(deadline) => tokio::select! {
                     message = rx.recv() => Wake::Message(message),
                     () = tokio::time::sleep_until(deadline) => Wake::Tick,
-                }
-            } else {
-                Wake::Message(rx.recv().await)
+                },
+                None => Wake::Message(rx.recv().await),
             };
             match wake {
                 Wake::Tick => {
-                    self.persist_now(false).await;
+                    let now = tokio::time::Instant::now();
+                    if revert_at.is_some_and(|at| at <= now) {
+                        self.revert_handover();
+                        self.pump();
+                    }
+                    if persist_at.is_some_and(|at| at <= now) {
+                        self.persist_now(false).await;
+                    }
                 }
                 Wake::Message(None) => break,
                 Wake::Message(Some(message)) => {
@@ -596,11 +620,13 @@ impl UserActor {
         self.session
             .as_ref()
             .and_then(|session| session.active_device_id)
-            .is_some_and(|id| {
-                self.connections
-                    .values()
-                    .any(|connection| connection.device_id == id)
-            })
+            .is_some_and(|id| self.is_online(id))
+    }
+
+    fn is_online(&self, device_id: Id) -> bool {
+        self.connections
+            .values()
+            .any(|connection| connection.device_id == device_id)
     }
 
     fn online_devices(&self) -> Vec<OnlineDevice> {
@@ -675,6 +701,7 @@ impl UserActor {
                 } => {
                     self.handle_set_mode(shuffle, repeat, eternal).await;
                 }
+                ClientMessage::Blocked => self.handle_blocked(conn_id),
                 ClientMessage::Hello { .. } | ClientMessage::Ping { .. } => {}
             },
             ActorMsg::Bus(event) => self.handle_bus(event),
@@ -873,6 +900,7 @@ impl UserActor {
         if session.active_device_id != Some(sender_device) {
             return;
         }
+        self.handover = None;
         session.position_ms = position_ms.max(0);
         session.position_at = now;
         session.playing = playing;
@@ -968,13 +996,13 @@ impl UserActor {
         }
         let now = now_ms();
         let position_ms = position_now(session, now);
-        let old_active = session.active_device_id.filter(|id| {
-            *id != to_device_id
-                && self
-                    .connections
-                    .values()
-                    .any(|connection| connection.device_id == *id)
-        });
+        let previous = session.active_device_id;
+        let old_active = previous.filter(|id| *id != to_device_id && self.is_online(*id));
+        let from = self
+            .handover
+            .take()
+            .map_or(old_active, |handover| handover.from)
+            .filter(|id| *id != to_device_id);
         let Some(session) = self.session.as_mut() else {
             return;
         };
@@ -993,6 +1021,64 @@ impl UserActor {
             device_id: to_device_id,
             message: ServerMessage::Activate { position_ms, play },
         });
+        if play && previous != Some(to_device_id) {
+            self.handover = Some(Handover {
+                from,
+                to: to_device_id,
+                position_ms,
+                deadline: tokio::time::Instant::now() + HANDOVER_TIMEOUT,
+            });
+        }
+        self.push_session_and_devices();
+        self.schedule_persist();
+    }
+
+    fn handle_blocked(&mut self, conn_id: u64) {
+        let Some(connection) = self.connections.get(&conn_id) else {
+            return;
+        };
+        let device_id = connection.device_id;
+        if self
+            .handover
+            .as_ref()
+            .is_some_and(|handover| handover.to == device_id)
+        {
+            self.revert_handover();
+        } else {
+            self.actions
+                .push_back(Action::All(ServerMessage::Blocked { device_id }));
+        }
+    }
+
+    fn revert_handover(&mut self) {
+        let Some(handover) = self.handover.take() else {
+            return;
+        };
+        let from = handover.from.filter(|id| self.is_online(*id));
+        let Some(session) = self.session.as_mut() else {
+            return;
+        };
+        session.active_device_id = from;
+        session.position_ms = handover.position_ms;
+        session.position_at = now_ms();
+        session.playing = from.is_some();
+        session.version += 1;
+        self.actions.push_back(Action::Device {
+            device_id: handover.to,
+            message: ServerMessage::Deactivate,
+        });
+        if let Some(device_id) = from {
+            self.actions.push_back(Action::Device {
+                device_id,
+                message: ServerMessage::Activate {
+                    position_ms: handover.position_ms,
+                    play: true,
+                },
+            });
+        }
+        self.actions.push_back(Action::All(ServerMessage::Blocked {
+            device_id: handover.to,
+        }));
         self.push_session_and_devices();
         self.schedule_persist();
     }
@@ -1062,11 +1148,10 @@ impl UserActor {
             .session
             .as_ref()
             .is_some_and(|session| session.active_device_id == Some(connection.device_id))
-            && !self
-                .connections
-                .values()
-                .any(|other| other.device_id == connection.device_id);
-        if active_gone {
+            && !self.is_online(connection.device_id);
+        if active_gone && self.handover.is_some() {
+            self.revert_handover();
+        } else if active_gone {
             let now = now_ms();
             let position_ms = self
                 .session
