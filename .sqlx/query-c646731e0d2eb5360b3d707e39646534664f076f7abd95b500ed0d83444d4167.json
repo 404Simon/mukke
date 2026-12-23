@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE artists SET name = ?, sort_name = ?, mbid = ?, match_key = ?, updated_at = ?\n                 WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "c646731e0d2eb5360b3d707e39646534664f076f7abd95b500ed0d83444d4167"
+}

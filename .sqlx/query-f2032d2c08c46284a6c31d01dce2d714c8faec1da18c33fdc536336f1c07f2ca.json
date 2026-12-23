@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!: Id\", name, sort_name, mbid FROM artists WHERE match_key = ?",
+  "query": "SELECT id AS \"id!: Id\", name, sort_name, mbid, match_key FROM artists\n           WHERE match_key IN (?, ?) ORDER BY match_key = ? DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -22,17 +22,23 @@
         "name": "mbid",
         "ordinal": 3,
         "type_info": "Text"
+      },
+      {
+        "name": "match_key",
+        "ordinal": 4,
+        "type_info": "Text"
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 3
     },
     "nullable": [
       true,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
-  "hash": "d9335f19121c820c0c11ced7b3a9b2b0827df1e6469df3cb891243335d315ce0"
+  "hash": "f2032d2c08c46284a6c31d01dce2d714c8faec1da18c33fdc536336f1c07f2ca"
 }

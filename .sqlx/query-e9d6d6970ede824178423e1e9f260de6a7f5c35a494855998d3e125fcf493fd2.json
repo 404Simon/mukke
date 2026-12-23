@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!: Id\", title, sort_title,\n                  artist_id AS \"artist_id!: Id\", year, release_type, mbid,\n                  artwork_id AS \"artwork_id: Id\"\n           FROM albums WHERE match_key = ?",
+  "query": "SELECT id AS \"id!: Id\", title, sort_title,\n                  artist_id AS \"artist_id!: Id\", year, release_type, mbid,\n                  artwork_id AS \"artwork_id: Id\", match_key\n           FROM albums WHERE match_key IN (?, ?) ORDER BY match_key = ? DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -42,10 +42,15 @@
         "name": "artwork_id: Id",
         "ordinal": 7,
         "type_info": "Blob"
+      },
+      {
+        "name": "match_key",
+        "ordinal": 8,
+        "type_info": "Text"
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 3
     },
     "nullable": [
       true,
@@ -55,8 +60,9 @@
       true,
       true,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "5802fdcd821467f2bbf1c0ccacb3ce5fcd56c27b786803f51078c24d575a5fdd"
+  "hash": "e9d6d6970ede824178423e1e9f260de6a7f5c35a494855998d3e125fcf493fd2"
 }

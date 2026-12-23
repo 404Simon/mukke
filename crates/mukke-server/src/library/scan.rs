@@ -252,6 +252,7 @@ struct AlbumRow {
     release_type: Option<String>,
     mbid: Option<String>,
     artwork_id: Option<Id>,
+    match_key: String,
 }
 
 #[derive(Clone, Debug)]
@@ -546,20 +547,30 @@ async fn upsert_artist(
     now: i64,
 ) -> Result<(Id, Option<i64>), sqlx::Error> {
     let mbid = matching::clean_mbid(mbid);
-    let match_key = matching::artist_key(name, mbid.as_deref());
+    let match_key = matching::normalize_name(name);
     let existing = sqlx::query!(
-        r#"SELECT id AS "id!: Id", name, sort_name, mbid FROM artists WHERE match_key = ?"#,
+        r#"SELECT id AS "id!: Id", name, sort_name, mbid, match_key FROM artists
+           WHERE match_key IN (?, ?) ORDER BY match_key = ? DESC LIMIT 1"#,
+        match_key,
+        mbid,
         match_key
     )
     .fetch_optional(&mut *tx)
     .await?;
     if let Some(row) = existing {
-        if row.name != name || row.sort_name != name || row.mbid != mbid {
+        let mbid = row.mbid.clone().or(mbid);
+        if row.name != name
+            || row.sort_name != name
+            || row.mbid != mbid
+            || row.match_key != match_key
+        {
             sqlx::query!(
-                "UPDATE artists SET name = ?, sort_name = ?, mbid = ?, updated_at = ? WHERE id = ?",
+                "UPDATE artists SET name = ?, sort_name = ?, mbid = ?, match_key = ?, updated_at = ?
+                 WHERE id = ?",
                 name,
                 name,
                 mbid,
+                match_key,
                 now,
                 row.id
             )
@@ -878,19 +889,16 @@ async fn write_file(
         }
         id
     };
-    let album_artist_key = matching::artist_key(&album_artist_name, album_artist_mbid.as_deref());
-    let album_match_key = matching::album_key(
-        &album_artist_key,
-        &album_title,
-        file.probed.album_mbid.as_deref(),
-    );
+    let album_match_key = matching::album_key(&album_artist_name, &album_title);
     let album_mbid = matching::clean_mbid(file.probed.album_mbid.as_deref());
     let release_type = Some(release_type(&file.probed));
     let existing_album = sqlx::query!(
         r#"SELECT id AS "id!: Id", title, sort_title,
                   artist_id AS "artist_id!: Id", year, release_type, mbid,
-                  artwork_id AS "artwork_id: Id"
-           FROM albums WHERE match_key = ?"#,
+                  artwork_id AS "artwork_id: Id", match_key
+           FROM albums WHERE match_key IN (?, ?) ORDER BY match_key = ? DESC LIMIT 1"#,
+        album_match_key,
+        album_mbid,
         album_match_key
     )
     .fetch_optional(&mut *tx)
@@ -904,7 +912,12 @@ async fn write_file(
         release_type: row.release_type,
         mbid: row.mbid,
         artwork_id: row.artwork_id,
+        match_key: row.match_key,
     });
+    let album_mbid = existing_album
+        .as_ref()
+        .and_then(|album| album.mbid.clone())
+        .or(album_mbid);
     let album_was_inserted = existing_album.is_none();
     let album_id = if let Some(album) = &existing_album {
         album.id
@@ -1175,6 +1188,7 @@ async fn write_file(
                 || album.release_type != release_type
                 || album.mbid != album_mbid
                 || album.artwork_id != final_album_artwork
+                || album.match_key != album_match_key
         }
         None => true,
     };
@@ -1182,13 +1196,15 @@ async fn write_file(
         if !album_was_inserted {
             sqlx::query!(
                 "UPDATE albums SET title = ?, sort_title = ?, artist_id = ?, year = ?,
-                 release_type = ?, mbid = ?, artwork_id = ?, updated_at = ? WHERE id = ?",
+                 release_type = ?, mbid = ?, match_key = ?, artwork_id = ?, updated_at = ?
+                 WHERE id = ?",
                 album_title,
                 album_title,
                 album_artist_id,
                 file.probed.year,
                 release_type,
                 album_mbid,
+                album_match_key,
                 final_album_artwork,
                 now,
                 album_id
