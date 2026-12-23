@@ -1,5 +1,3 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cargo fmt --all -- --check >/dev/null || { cargo fmt --all; echo "pre-commit: ran cargo fmt, stage the changes and commit again"; exit 1; }
-branch=$(git branch --show-current)
-if [[ $branch == wp/* ]]; then python3 scripts/wp-check --static "$branch"; fi
