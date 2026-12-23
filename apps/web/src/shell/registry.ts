@@ -33,6 +33,7 @@ export interface NavItem {
   group: "main" | "library";
   account?: boolean;
   phoneOnly?: boolean;
+  useVisible?: () => boolean;
 }
 
 export interface RightPanelTab {

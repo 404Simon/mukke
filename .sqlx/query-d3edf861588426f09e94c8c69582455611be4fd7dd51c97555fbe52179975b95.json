@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT track_id AS \"track_id!: Id\", started_at AS \"started_at!: i64\"\n               FROM plays WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "track_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "started_at!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d3edf861588426f09e94c8c69582455611be4fd7dd51c97555fbe52179975b95"
+}

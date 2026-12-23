@@ -15,8 +15,9 @@ const WINDOW_BYTES: usize = 24_000 * 10 * 2;
 fn listen(request: &Request) -> ResponseTemplate {
     let windows = request.body.len() / WINDOW_BYTES;
     assert_eq!(request.body.len() % WINDOW_BYTES, 0);
+    let low = request.body[1] >= 0x80;
     let mut window = vec![0.0_f32; 512];
-    window[0] = 1.0;
+    window[usize::from(low)] = 1.0;
     let vectors: Vec<u8> = std::iter::repeat_n(window, windows)
         .flatten()
         .flat_map(f32::to_le_bytes)
@@ -26,8 +27,7 @@ fn listen(request: &Request) -> ResponseTemplate {
         .set_body_bytes(vectors)
 }
 
-#[tokio::test]
-async fn tracks_are_analysed_and_answer_similarity() {
+pub async fn fake_analyser() -> MockServer {
     let analyser = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/health"))
@@ -39,6 +39,12 @@ async fn tracks_are_analysed_and_answer_similarity() {
         .respond_with(listen)
         .mount(&analyser)
         .await;
+    analyser
+}
+
+#[tokio::test]
+async fn tracks_are_analysed_and_answer_similarity() {
+    let analyser = fake_analyser().await;
     let app = TestApp::spawn_with(false, |config| Config {
         analyser_url: Some(analyser.uri()),
         ..config
@@ -92,7 +98,7 @@ async fn tracks_are_analysed_and_answer_similarity() {
     assert_eq!(radio.track_ids, []);
 }
 
-async fn analysed(app: &TestApp, client: &reqwest::Client) -> i64 {
+pub async fn analysed(app: &TestApp, client: &reqwest::Client) -> i64 {
     let status: SimilarityStatus = client
         .get(app.url("/api/v1/similarity"))
         .send()
@@ -104,7 +110,7 @@ async fn analysed(app: &TestApp, client: &reqwest::Client) -> i64 {
     status.analysed
 }
 
-async fn track(app: &TestApp, title: &str) -> Id {
+pub async fn track(app: &TestApp, title: &str) -> Id {
     sqlx::query_scalar("SELECT id FROM tracks WHERE title = ?")
         .bind(title)
         .fetch_one(&app.state.db.reader)
@@ -112,7 +118,7 @@ async fn track(app: &TestApp, title: &str) -> Id {
         .expect("track")
 }
 
-async fn place(app: &TestApp, id: Id, position: [f32; 2]) {
+pub async fn place(app: &TestApp, id: Id, position: [f32; 2]) {
     let mut vector = [0.0_f32; 512];
     vector[..2].copy_from_slice(&position);
     let bytes: Vec<u8> = vector.into_iter().flat_map(f32::to_le_bytes).collect();

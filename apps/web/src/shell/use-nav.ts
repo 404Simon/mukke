@@ -5,13 +5,14 @@ import { useRegistry, type NavItem } from "./registry";
 
 export function useNavItems(group: NavItem["group"]): NavItem[] {
   const nav = useRegistry((state) => state.nav);
+  const hidden = nav.filter(({ useVisible }) => useVisible?.() === false).map(({ id }) => id).join();
   const guest = useSession((state) => state.user?.role === "guest");
   return useMemo(
     () =>
       nav
-        .filter((item) => item.group === group && !(guest && item.account === true))
+        .filter((item) => item.group === group && !(guest && item.account === true) && !hidden.split(",").includes(item.id))
         .sort((a, b) => a.order - b.order),
-    [nav, group, guest],
+    [nav, group, guest, hidden],
   );
 }
 

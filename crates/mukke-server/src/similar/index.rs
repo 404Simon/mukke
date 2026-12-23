@@ -5,7 +5,7 @@ use mukke_api::Id;
 use crate::app::AppState;
 use crate::library::matching::{normalize_name, song_key};
 
-use super::analyser::{Vector, dot, normalise, read_floats};
+use super::analyser::{DIMENSIONS, Vector, dot, normalise, read_floats};
 
 const FULL_TRUST: f32 = 200.0;
 
@@ -33,6 +33,7 @@ impl Song {
 
 pub struct Index {
     pub songs: Vec<Song>,
+    origin: Vector,
 }
 
 impl Index {
@@ -71,30 +72,43 @@ impl Index {
     }
 
     #[allow(clippy::cast_precision_loss)]
-    pub fn new(mut songs: Vec<Song>) -> Self {
-        let Some(first) = songs.first() else {
-            return Self { songs };
-        };
-        let count = songs.len() as f32;
-        let mut mean = vec![0.0; first.vector.len()];
+    fn new(mut songs: Vec<Song>) -> Self {
+        let mut origin = vec![0.0; DIMENSIONS];
+        let share = 1.0 / (songs.len() as f32).max(FULL_TRUST);
         for song in &songs {
-            for (total, value) in mean.iter_mut().zip(&song.vector) {
-                *total += value / count;
+            for (total, value) in origin.iter_mut().zip(&song.vector) {
+                *total += value * share;
             }
         }
-        let trust = (count / FULL_TRUST).min(1.0);
         for song in &mut songs {
-            let centred = song
-                .vector
-                .iter()
-                .zip(&mean)
-                .map(|(value, mean)| value - trust * mean);
-            song.vector = normalise(centred.collect());
+            song.vector = relative(&song.vector, &origin);
         }
-        Self { songs }
+        Self { songs, origin }
+    }
+
+    #[cfg(test)]
+    pub fn at_origin(songs: Vec<Song>) -> Self {
+        Self {
+            songs,
+            origin: Vec::new(),
+        }
+    }
+
+    pub fn place(&self, vector: &[f32]) -> Vector {
+        relative(vector, &self.origin)
     }
 
     pub fn find(&self, id: Id) -> Option<&Song> {
         self.songs.iter().find(|song| song.id == id)
     }
+}
+
+fn relative(vector: &[f32], origin: &[f32]) -> Vector {
+    normalise(
+        vector
+            .iter()
+            .zip(origin)
+            .map(|(value, origin)| value - origin)
+            .collect(),
+    )
 }

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.title AS \"title!: String\", a.name AS \"artist!: String\" FROM tracks t\n               JOIN track_artists ta ON ta.track_id = t.id JOIN artists a ON a.id = ta.artist_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "title!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "artist!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "d2126f667363739003dd7cb07a5f0754d022be644ba9512c79e0dd8aaed7a7d6"
+}

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use mukke_api::Id;
-use mukke_api::ingest::{IngestSearchResult, IngestSource, IngestStage, IngestStatus};
+use mukke_api::ingest::{IngestSource, IngestStage, IngestStatus};
 use serde_json::Value;
 use sqlx::Connection;
 use tokio::time::sleep;
@@ -319,11 +319,6 @@ fn split_artist(
 
 pub(super) fn describe_download(value: &Value, url: &str) -> TrackTags {
     entry_to_item(value, url, None, 0, false).2
-}
-
-pub(super) fn is_same_song(tags: &TrackTags, song: &IngestSearchResult) -> bool {
-    matching::song_key(&tags.title) == matching::song_key(&song.title)
-        && normalized_artist_match(&tags.artists, &song.artists)
 }
 
 fn tags_from_probed(probed: &Probed, fallback_title: &str) -> TrackTags {

@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use mukke_api::Id;
 
 use super::index::{Index, Song};
+use super::random::Random;
 
 const CLOSE: f32 = 0.65;
 const SONG_LENGTH_MS: std::ops::RangeInclusive<i64> = 45_000..=15 * 60 * 1000;
@@ -33,7 +34,7 @@ pub fn sequence(
     seeds: &[Id],
     exclude: &HashSet<Id>,
     limit: usize,
-    mut random: u64,
+    random: &mut Random,
 ) -> Vec<Id> {
     let seeds: Vec<&Song> = seeds.iter().filter_map(|id| index.find(*id)).collect();
     let Some(mut previous) = seeds.last().copied() else {
@@ -51,7 +52,7 @@ pub fn sequence(
         let best = open
             .iter()
             .enumerate()
-            .map(|(position, candidate)| (position, rank(candidate, chance(&mut random))))
+            .map(|(position, candidate)| (position, rank(candidate, random.next())))
             .max_by(|(_, a), (_, b)| a.total_cmp(b));
         let Some((position, _)) = best else { break };
         let (song, _) = open.swap_remove(position);
@@ -87,15 +88,6 @@ fn candidates<'a>(
         .collect()
 }
 
-#[allow(clippy::cast_precision_loss)]
-fn chance(state: &mut u64) -> f32 {
-    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    let mut mixed = *state;
-    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    ((mixed ^ (mixed >> 31)) >> 40) as f32 / (1_u64 << 24) as f32
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -128,7 +120,7 @@ mod tests {
         }
 
         fn index(self) -> Index {
-            Index { songs: self.songs }
+            Index::at_origin(self.songs)
         }
     }
 
@@ -150,8 +142,26 @@ mod tests {
         library.add("b", Id::new(), SCHLAGER, 0.0);
         let index = library.index();
         assert_eq!(closest(&index, lonely, 10), []);
-        assert_eq!(sequence(&index, &[lonely], &HashSet::new(), 10, 1), []);
-        assert_eq!(sequence(&index, &[Id::new()], &HashSet::new(), 10, 1), []);
+        assert_eq!(
+            sequence(
+                &index,
+                &[lonely],
+                &HashSet::new(),
+                10,
+                &mut Random::seeded(1)
+            ),
+            []
+        );
+        assert_eq!(
+            sequence(
+                &index,
+                &[Id::new()],
+                &HashSet::new(),
+                10,
+                &mut Random::seeded(1)
+            ),
+            []
+        );
     }
 
     #[test]
@@ -164,7 +174,13 @@ mod tests {
         let fresh = library.add("fresh", Id::new(), TECHNO, 0.1);
         let exclude = HashSet::from([played]);
         assert_eq!(
-            sequence(&library.index(), &[seed], &exclude, 10, 1),
+            sequence(
+                &library.index(),
+                &[seed],
+                &exclude,
+                10,
+                &mut Random::seeded(1)
+            ),
             [fresh]
         );
     }
@@ -180,7 +196,13 @@ mod tests {
         for number in 0..8 {
             library.add(&format!("filler {number}"), Id::new(), TECHNO, 0.3);
         }
-        let queue = sequence(&library.index(), &[seed], &HashSet::new(), 10, 1);
+        let queue = sequence(
+            &library.index(),
+            &[seed],
+            &HashSet::new(),
+            10,
+            &mut Random::seeded(1),
+        );
         let places: Vec<usize> = (0..queue.len())
             .filter(|at| hits.contains(&queue[*at]))
             .collect();

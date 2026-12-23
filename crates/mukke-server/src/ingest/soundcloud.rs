@@ -18,6 +18,7 @@ use crate::app::AppState;
 use crate::auth::extract::UserAuth;
 use crate::bus::Event;
 use crate::error::ApiError;
+use crate::library::matching::is_same_song;
 use crate::playlists;
 use crate::time::now_ms;
 
@@ -437,7 +438,7 @@ async fn find_on_ytmusic(runtime: &IngestRuntime, url: &str) -> Option<String> {
     let songs = runtime.clients.ytmusic.search_songs(&query).await.ok()?;
     songs
         .into_iter()
-        .find(|song| pipeline::is_same_song(&tags, song))
+        .find(|song| is_same_song(&tags.title, &tags.artists, &song.title, &song.artists))
         .map(|song| song.source_id)
 }
 

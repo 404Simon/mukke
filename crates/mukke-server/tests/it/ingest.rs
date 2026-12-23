@@ -155,6 +155,7 @@ impl FakeEnv {
             cover_art_url: self.fakes.cover_art.clone(),
             lrclib_url: self.fakes.lrclib.clone(),
             bin_dir: Some(self.fakes.bin_dir().to_path_buf()),
+            ..ClientConfig::default()
         }
     }
 

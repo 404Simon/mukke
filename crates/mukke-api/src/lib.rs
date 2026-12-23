@@ -1,5 +1,6 @@
 pub mod auth;
 pub mod catalog;
+pub mod discover;
 pub mod entities;
 pub mod id;
 pub mod ingest;

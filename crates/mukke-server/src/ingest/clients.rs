@@ -23,6 +23,8 @@ pub struct ClientConfig {
     pub musicbrainz_url: String,
     pub cover_art_url: String,
     pub lrclib_url: String,
+    pub deezer_url: String,
+    pub lastfm_url: String,
     pub bin_dir: Option<PathBuf>,
 }
 
@@ -32,6 +34,8 @@ impl Default for ClientConfig {
             musicbrainz_url: "https://musicbrainz.org".to_owned(),
             cover_art_url: "https://coverartarchive.org".to_owned(),
             lrclib_url: "https://lrclib.net".to_owned(),
+            deezer_url: "https://api.deezer.com".to_owned(),
+            lastfm_url: "https://ws.audioscrobbler.com".to_owned(),
             bin_dir: None,
         }
     }
@@ -237,6 +241,10 @@ pub trait YtMusic: Send + Sync {
         video_id: &'a str,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<YtMusicSong>>;
+    fn radio<'a>(
+        &'a self,
+        video_id: &'a str,
+    ) -> BoxFuture<'a, anyhow::Result<Vec<IngestSearchResult>>>;
 }
 
 #[derive(Deserialize)]
@@ -291,6 +299,102 @@ pub trait Lrclib: Send + Sync {
     ) -> BoxFuture<'a, anyhow::Result<Option<LyricsResult>>>;
 }
 
+const CATALOG_TIMEOUT: Duration = Duration::from_secs(20);
+
+pub struct Catalogs {
+    http: reqwest::Client,
+    deezer_url: String,
+    lastfm_url: String,
+    lastfm_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DeezerSearch {
+    #[serde(default)]
+    data: Vec<DeezerTrack>,
+}
+
+#[derive(Deserialize)]
+pub struct DeezerTrack {
+    pub title: String,
+    pub artist: DeezerArtist,
+    pub preview: String,
+}
+
+#[derive(Deserialize)]
+pub struct DeezerArtist {
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+struct LastfmSimilar {
+    similartracks: LastfmTracks,
+}
+
+#[derive(Deserialize)]
+struct LastfmTracks {
+    #[serde(default)]
+    track: Vec<LastfmTrack>,
+}
+
+#[derive(Deserialize)]
+pub struct LastfmTrack {
+    pub name: String,
+    pub artist: DeezerArtist,
+}
+
+impl Catalogs {
+    pub async fn previews(&self, artist: &str, title: &str) -> anyhow::Result<Vec<DeezerTrack>> {
+        let query = format!("{artist} {title}");
+        let found: DeezerSearch = self
+            .http
+            .get(format!("{}/search", self.deezer_url))
+            .query(&[("q", query.as_str()), ("limit", "5")])
+            .timeout(CATALOG_TIMEOUT)
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(found.data)
+    }
+
+    pub async fn preview_audio(&self, url: &str) -> anyhow::Result<Vec<u8>> {
+        let request = self.http.get(url).timeout(CATALOG_TIMEOUT);
+        let response = request.send().await?.error_for_status()?;
+        Ok(response.bytes().await?.to_vec())
+    }
+
+    pub async fn similar_on_lastfm(
+        &self,
+        artist: &str,
+        title: &str,
+    ) -> anyhow::Result<Vec<LastfmTrack>> {
+        let Some(key) = &self.lastfm_key else {
+            return Ok(Vec::new());
+        };
+        let response = self
+            .http
+            .get(format!("{}/2.0/", self.lastfm_url))
+            .query(&[
+                ("method", "track.getsimilar"),
+                ("artist", artist),
+                ("track", title),
+                ("autocorrect", "1"),
+                ("limit", "40"),
+                ("format", "json"),
+                ("api_key", key),
+            ])
+            .timeout(CATALOG_TIMEOUT)
+            .send()
+            .await?;
+        let body = response.text().await?;
+        Ok(serde_json::from_str::<LastfmSimilar>(&body)
+            .map(|found| found.similartracks.track)
+            .unwrap_or_default())
+    }
+}
+
 pub trait RsGain: Send + Sync {
     fn scan<'a>(
         &'a self,
@@ -316,13 +420,14 @@ pub struct Clients {
     pub musicbrainz: std::sync::Arc<dyn MusicBrainz>,
     pub cover_art: std::sync::Arc<dyn CoverArtArchive>,
     pub lrclib: std::sync::Arc<dyn Lrclib>,
+    pub catalogs: std::sync::Arc<Catalogs>,
     pub rsgain: std::sync::Arc<dyn RsGain>,
     #[allow(dead_code)]
     pub fpcalc: std::sync::Arc<dyn Fpcalc>,
 }
 
 impl Clients {
-    pub fn from_data_dir(data_dir: &Path) -> Self {
+    pub fn new(data_dir: &Path, lastfm_key: Option<String>) -> Self {
         let config = take_config(data_dir);
         let http = reqwest::Client::builder().build().expect("http client");
         let program = |name: &str| {
@@ -349,7 +454,13 @@ impl Clients {
             }),
             lrclib: std::sync::Arc::new(HttpLrclib {
                 base_url: config.lrclib_url.trim_end_matches('/').to_owned(),
-                client: http,
+                client: http.clone(),
+            }),
+            catalogs: std::sync::Arc::new(Catalogs {
+                http,
+                deezer_url: config.deezer_url,
+                lastfm_url: config.lastfm_url,
+                lastfm_key,
             }),
             rsgain: std::sync::Arc::new(CliRsGain {
                 program: program("rsgain"),
@@ -452,6 +563,21 @@ impl YtMusic for CliYtMusic {
                 artists: payload.artists,
                 thumbnail_url: payload.thumbnail_url,
             })
+        })
+    }
+
+    fn radio<'a>(
+        &'a self,
+        video_id: &'a str,
+    ) -> BoxFuture<'a, anyhow::Result<Vec<IngestSearchResult>>> {
+        Box::pin(async move {
+            let output = run_cli(
+                &self.program,
+                &[OsString::from("radio"), OsString::from(video_id)],
+                &Cancel::new(),
+            )
+            .await?;
+            serde_json::from_str(output.stdout.trim()).context("parse ytm-search radio output")
         })
     }
 }

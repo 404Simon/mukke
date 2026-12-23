@@ -1,6 +1,7 @@
 pub mod analyser;
-mod index;
+pub(crate) mod index;
 mod radio;
+pub(crate) mod random;
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -22,6 +23,7 @@ use crate::bus::Event;
 use crate::error::ApiError;
 use analyser::{Analyser, Embedding, write_floats};
 use index::Index;
+use random::Random;
 
 const RETRY: Duration = Duration::from_secs(60);
 const DEFAULT_LIMIT: usize = 25;
@@ -194,16 +196,13 @@ async fn start_radio(
 ) -> Result<Json<TrackIds>, ApiError> {
     let index = Index::load(&state).await?;
     let exclude = request.exclude.into_iter().collect();
-    let mut random = [0; 8];
-    getrandom::fill(&mut random)
-        .map_err(|error| ApiError::internal(format!("system randomness: {error}")))?;
     Ok(Json(TrackIds {
         track_ids: radio::sequence(
             &index,
             &request.seeds,
             &exclude,
             limit(request.limit),
-            u64::from_le_bytes(random),
+            &mut Random::new(),
         ),
     }))
 }

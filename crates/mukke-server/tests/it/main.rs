@@ -2,6 +2,7 @@ mod auth;
 mod budgets;
 mod catalog;
 mod common;
+mod discover;
 mod ingest;
 mod library;
 mod media;

@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT finished_at AS \"finished_at!: i64\" FROM suggestion_runs WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "finished_at!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ae1157819983a8b3e479b1a5ff305139fde1dc9d3697f985c29d5537714bc3e0"
+}

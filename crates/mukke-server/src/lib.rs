@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod changes;
 pub mod config;
 pub mod db;
+pub mod discover;
 pub mod error;
 pub mod id;
 pub mod ingest;
