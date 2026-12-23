@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-jni"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eternal-core",
  "jni",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-wasm"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eternal-core",
  "serde",
@@ -1992,7 +1992,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-api"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -2003,7 +2003,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "argon2",

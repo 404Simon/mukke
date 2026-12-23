@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/404Simon/mukke/compare/v0.1.1...v0.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **android:** slide NavHost pages on predictive back ([7790061](https://github.com/404Simon/mukke/commit/7790061dc5006b5841d57757314cab8a858e73e5))
+* **android:** slide pages on predictive back ([f34ad8a](https://github.com/404Simon/mukke/commit/f34ad8a3b8355268c3cf66bd22e87c14f9a0e85c))
+
 ## [0.1.1](https://github.com/404Simon/mukke/compare/v0.1.0...v0.1.1) (2026-12-23)
 
 
