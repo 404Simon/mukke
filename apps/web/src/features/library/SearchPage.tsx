@@ -1,8 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { Play, Search, SearchX, X } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { search, type SearchHit } from "../../data/search";
 import { store, useAlbums } from "../../data/store";
+import { useLayoutMode } from "../../shell/media";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Input } from "../../ui/input";
@@ -11,11 +12,12 @@ import { useArtworkTone } from "../../ui/tone";
 import { cn } from "../../ui/utils";
 import { Cover } from "../playlists/Cover";
 import { playTrackIds } from "./actions";
-import { AlbumShelf } from "./AlbumCard";
-import { ArtistCard } from "./ArtistsPage";
+import { AlbumRow, AlbumShelf } from "./AlbumCard";
+import { ArtistCard, ArtistRow } from "./ArtistsPage";
 import { useArtistArtwork, useEntityVersion } from "./hooks";
 import { sampleAlbums, splitSearchHits } from "./logic";
 import { SectionTitle, Shelf } from "./Shelf";
+import { SwipeToQueue } from "./SwipeToQueue";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
 
@@ -31,6 +33,7 @@ interface TopHit {
   subtitle: string;
   artworkId: string | null | undefined;
   path: string;
+  trackIds: () => string[];
   play: () => void;
 }
 
@@ -52,28 +55,33 @@ function describeHit(
       subtitle: `Track by ${artistNames(track.artistIds)}`,
       artworkId: track.artworkId,
       path: `/albums/${track.albumId}`,
+      trackIds: () => [hit.id],
       play: () => playTrackIds(trackIds, trackIds.indexOf(hit.id), contextLabel),
     };
   }
   if (hit.kind === "album") {
     const album = store.getAlbum(hit.id);
     if (album === undefined) return null;
+    const albumTrackIds = () => store.getAlbumTracks(hit.id).map((track) => track.id);
     return {
       title: album.title,
       subtitle: `Album by ${artistNames([album.artistId])}`,
       artworkId: album.artworkId,
       path: `/albums/${hit.id}`,
-      play: () => playTrackIds(store.getAlbumTracks(hit.id).map((track) => track.id), 0, album.title),
+      trackIds: albumTrackIds,
+      play: () => playTrackIds(albumTrackIds(), 0, album.title),
     };
   }
   const artist = store.getArtist(hit.id);
   if (artist === undefined) return null;
+  const artistTrackIds = () => store.getArtistTracks(hit.id).map((track) => track.id);
   return {
     title: artist.name,
     subtitle: "Artist",
     artworkId: artistArtwork,
     path: `/artists/${hit.id}`,
-    play: () => playTrackIds(store.getArtistTracks(hit.id).map((track) => track.id), 0, artist.name),
+    trackIds: artistTrackIds,
+    play: () => playTrackIds(artistTrackIds(), 0, artist.name),
   };
 }
 
@@ -81,42 +89,55 @@ function TopResult({ hit, round }: { hit: TopHit; round: boolean }) {
   const router = useRouter();
   const tone = useArtworkTone(hit.artworkId, hit.title);
   return (
-    <div
-      data-testid="search-top-result"
-      style={tone}
-      className="toned inked relative mx-4 flex items-center gap-4 overflow-hidden rounded-xl bg-poster p-3 @2xl:mx-7 @2xl:gap-6 @2xl:p-5"
-    >
-      <Cover
-        artworkId={hit.artworkId}
-        alt={hit.title}
-        eager
-        sizes="160px"
-        className={cn("size-24 @2xl:size-40", round ? "rounded-full" : "rounded-md")}
-      />
-      <div className="min-w-0 flex-1">
+    <SwipeToQueue trackIds={hit.trackIds} className="mx-4 @2xl:mx-7">
+      <div
+        data-testid="search-top-result"
+        style={tone}
+        className="toned inked relative flex items-center gap-4 overflow-hidden rounded-xl bg-poster p-3 @2xl:gap-6 @2xl:p-5"
+      >
+        <Cover
+          artworkId={hit.artworkId}
+          alt={hit.title}
+          eager
+          sizes="160px"
+          className={cn("size-24 @2xl:size-40", round ? "rounded-full" : "rounded-md")}
+        />
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => router.history.push(hit.path)}
+            className="block max-w-full cursor-pointer text-left after:absolute after:inset-0"
+          >
+            <span className="poster line-clamp-2 pt-1 text-4xl @2xl:text-6xl">{hit.title}</span>
+          </button>
+          <p className="mt-1 truncate text-foreground/80">{hit.subtitle}</p>
+        </div>
         <button
           type="button"
-          onClick={() => router.history.push(hit.path)}
-          className="block max-w-full cursor-pointer text-left after:absolute after:inset-0"
+          aria-label={`Play ${hit.title}`}
+          onClick={hit.play}
+          className="relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground active:scale-95"
         >
-          <span className="poster line-clamp-2 pt-1 text-4xl @2xl:text-6xl">{hit.title}</span>
+          <Play className="ml-0.5 size-6 fill-current" />
         </button>
-        <p className="mt-1 truncate text-foreground/80">{hit.subtitle}</p>
       </div>
-      <button
-        type="button"
-        aria-label={`Play ${hit.title}`}
-        onClick={hit.play}
-        className="relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground active:scale-95"
-      >
-        <Play className="ml-0.5 size-6 fill-current" />
-      </button>
-    </div>
+    </SwipeToQueue>
+  );
+}
+
+function Hits({ title, children }: { title: string; children: readonly ReactNode[] }) {
+  if (children.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <SectionTitle title={title} />
+      <div>{children}</div>
+    </section>
   );
 }
 
 export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
   const router = useRouter();
+  const phone = useLayoutMode() === "phone";
   const version = useEntityVersion("artists", "albums", "tracks");
   const albums = useAlbums("added");
   const [query, setQuery] = useState(initialQuery);
@@ -164,6 +185,7 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
     setQuery(value);
     window.clearTimeout(replaceTimerRef.current);
     replaceTimerRef.current = window.setTimeout(() => {
+      if (router.history.location.state.nowPlaying === true) return;
       router.history.replace(
         value.trim().length > 0 ? `/search?q=${encodeURIComponent(value)}` : "/search",
       );
@@ -220,13 +242,22 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
               />
             </section>
           )}
-          <AlbumShelf title="Albums" albums={albumHits} />
-          {artistHits.length > 0 && (
-            <Shelf title="Artists">
-              {artistHits.map((artist) => (
-                <ArtistCard key={artist.id} artist={artist} />
-              ))}
-            </Shelf>
+          {phone ? (
+            <>
+              <Hits title="Albums">{albumHits.map((album) => <AlbumRow key={album.id} album={album} />)}</Hits>
+              <Hits title="Artists">{artistHits.map((artist) => <ArtistRow key={artist.id} artist={artist} />)}</Hits>
+            </>
+          ) : (
+            <>
+              <AlbumShelf title="Albums" albums={albumHits} />
+              {artistHits.length > 0 && (
+                <Shelf title="Artists">
+                  {artistHits.map((artist) => (
+                    <ArtistCard key={artist.id} artist={artist} />
+                  ))}
+                </Shelf>
+              )}
+            </>
           )}
         </div>
       )}

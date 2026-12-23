@@ -288,6 +288,10 @@
   }
 }
 
+::view-transition {
+  pointer-events: none;
+}
+
 ::view-transition-group(*) {
   animation-duration: var(--move);
   animation-timing-function: var(--ease-out);
@@ -310,6 +314,10 @@
 
 ::view-transition-image-pair(page) {
   overflow: clip;
+}
+
+:active-view-transition-type(tab)::view-transition-group(*) {
+  animation-duration: calc(var(--quick) + 80ms);
 }
 
 :active-view-transition-type(tab, forward, back) {

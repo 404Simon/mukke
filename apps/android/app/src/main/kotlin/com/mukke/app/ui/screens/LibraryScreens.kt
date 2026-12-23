@@ -76,6 +76,7 @@ import com.mukke.app.ui.SearchField
 import com.mukke.app.ui.SectionTitle
 import com.mukke.app.ui.Small
 import com.mukke.app.ui.Strong
+import com.mukke.app.ui.SwipeToQueue
 import com.mukke.app.ui.TracksRoute
 import com.mukke.app.ui.formatCount
 import com.mukke.app.ui.trackRows
@@ -103,7 +104,9 @@ fun LibraryScreen() {
                 IconAction(Lucide.Plus, "New playlist", { ui.newPlaylist() }, style = ButtonStyle.OUTLINE)
             }
         }
-        items(library.playlists, Playlist::id) { PlaylistCard(it, Modifier.animateItem()) }
+        items(library.playlists, Playlist::id) { playlist ->
+            SwipeToQueue({ library.tracksOfPlaylist(playlist.id) }, Modifier.animateItem()) { PlaylistCard(playlist) }
+        }
     }
 }
 
@@ -161,7 +164,9 @@ fun AlbumsScreen() {
             ) { sort = it }
         }
         if (albums.isEmpty() && filter.isNotEmpty()) noMatches(filter)
-        items(albums, Album::id) { AlbumCard(it, Modifier.animateItem()) }
+        items(albums, Album::id) { album ->
+            SwipeToQueue({ library.tracksOfAlbum(album.id) }, Modifier.animateItem()) { AlbumCard(album) }
+        }
     }
 }
 
@@ -184,7 +189,9 @@ fun ArtistsScreen() {
             ) { sort = it }
         }
         if (artists.isEmpty() && filter.isNotEmpty()) noMatches(filter)
-        items(artists, Artist::id) { ArtistCard(it, Modifier.animateItem()) }
+        items(artists, Artist::id) { artist ->
+            SwipeToQueue({ library.tracksOfArtist(artist.id) }, Modifier.animateItem()) { ArtistCard(artist) }
+        }
     }
 }
 
@@ -218,7 +225,9 @@ fun PlaylistsScreen() {
         if (library.playlists.isEmpty()) {
             wide { EmptyState(Lucide.ListMusic, "No playlists yet", "Create a playlist and start adding tracks.") }
         }
-        items(library.playlists, Playlist::id) { PlaylistCard(it, Modifier.animateItem()) }
+        items(library.playlists, Playlist::id) { playlist ->
+            SwipeToQueue({ library.tracksOfPlaylist(playlist.id) }, Modifier.animateItem()) { PlaylistCard(playlist) }
+        }
     }
 }
 
@@ -266,12 +275,16 @@ fun LikedScreen() {
             LikedTab.ALBUMS -> if (albums.isEmpty()) {
                 wide { EmptyState(Lucide.Disc3, "No liked albums", "Albums you like appear here.") }
             } else {
-                items(albums, Album::id) { AlbumCard(it, Modifier.animateItem()) }
+                items(albums, Album::id) { album ->
+            SwipeToQueue({ library.tracksOfAlbum(album.id) }, Modifier.animateItem()) { AlbumCard(album) }
+        }
             }
             LikedTab.ARTISTS -> if (artists.isEmpty()) {
                 wide { EmptyState(Lucide.UserRound, "No liked artists", "Artists you like appear here.") }
             } else {
-                items(artists, Artist::id) { ArtistCard(it, Modifier.animateItem()) }
+                items(artists, Artist::id) { artist ->
+            SwipeToQueue({ library.tracksOfArtist(artist.id) }, Modifier.animateItem()) { ArtistCard(artist) }
+        }
             }
         }
     }

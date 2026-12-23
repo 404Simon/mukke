@@ -15,6 +15,11 @@ interface LibraryTrack {
 
 const HOLD_MS = 400;
 
+async function pageSettled(page: Page): Promise<void> {
+  await expect(page).toHaveURL(/\/search$/);
+  await page.waitForFunction(() => !document.documentElement.matches(":active-view-transition"));
+}
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => {
@@ -479,6 +484,63 @@ test("phone full player slides over the page and follows a pull down", async ({ 
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/albums\//);
 
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("swiping search results fills the queue", async ({ browser }) => {
+  const context = await browser.newContext({
+    baseURL: origin(),
+    viewport: { width: 412, height: 915 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  const errors = watchErrors(page);
+  try {
+    await loginPhone(page);
+    await startNight(page);
+    const session = await context.newCDPSession(page);
+    const swipe = async (row: Locator, distance: number) => {
+      const box = await row.boundingBox();
+      if (box === null) throw new Error("the row is not visible");
+      await page.waitForTimeout(HOLD_MS);
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
+      for (let step = 1; step <= 6; step += 1) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: x + (distance * step) / 6, y, id: 1 }],
+        });
+      }
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    await page.getByRole("link", { name: "Search", exact: true }).tap();
+    await pageSettled(page);
+    const search = async (query: string) => {
+      await page.getByTestId("search-input").fill(query);
+      await expect(page.getByTestId("search-top-result")).toContainText(query);
+    };
+
+    await search("Dusk");
+    await swipe(page.getByTestId("search-top-result"), 40);
+    await expect(page.getByText("Playing next")).toHaveCount(0);
+    await swipe(page.getByTestId("search-top-result"), 130);
+    await expect(page.getByText("Playing next")).toBeVisible();
+    await search("Dawn");
+    await swipe(page.getByTestId("search-top-result"), -130);
+    await expect(page.getByText("Added to queue")).toBeVisible();
+
+    await page.getByTestId("player-cover").click();
+    await page.getByTestId("now-playing-queue").click();
+    const titles = page.getByTestId("queue-item").locator("p.font-medium");
+    await expect(titles).toHaveCount(8);
+    const order = await titles.allTextContents();
+    expect(order[order.indexOf("Night") + 1]).toBe("Dusk");
+    expect(order.at(-1)).toBe("Dawn");
     expect(errors).toEqual([]);
   } finally {
     await context.close();
