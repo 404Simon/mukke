@@ -7,6 +7,7 @@ use rune::{Cursor, Drag, El, LocalTime, Phase, TextEdit, Tx, col, el, row, text}
 use serde_json::{Value, json};
 
 use super::Page;
+use crate::dialogs::{Dialog, profile_select};
 use crate::format::{bytes, count};
 use crate::icons::Icon;
 use crate::link::Link;
@@ -100,6 +101,13 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         "Playback",
         "Audio settings are stored on this computer.",
         playback(s, p),
+    ));
+    sections = sections.child(section(
+        p,
+        wide,
+        "Keyboard",
+        "Every command can have its own keys.",
+        keyboard(s, p),
     ));
     sections = sections.child(section(
         p,
@@ -354,6 +362,28 @@ fn playback(s: &State, p: &Palette) -> El {
                 }
             }),
     ))
+}
+
+fn keyboard(s: &State, p: &Palette) -> El {
+    let customize = Button::new("Customize keys")
+        .icon(Icon::Command)
+        .variant(Variant::Outline)
+        .build(p, "customize-keys")
+        .on_press(|s: &mut State| s.dialog = Some(Dialog::Shortcuts));
+    col()
+        .gap(SETTING_GAP)
+        .child(setting(
+            p,
+            "Key profile",
+            "Standard uses arrow keys and letters. Vim moves with H, J, K and L.",
+            profile_select(s, p),
+        ))
+        .child(setting(
+            p,
+            "Shortcuts",
+            "Add, remove or reset the keys of a command.",
+            customize,
+        ))
 }
 
 fn save_threshold(s: &mut State) {
@@ -723,7 +753,7 @@ fn device_row(p: &Palette, device: &Device) -> El {
                 .build(p, format!("log-out-{id}"))
                 .on_press(move |s: &mut State| {
                     if current {
-                        s.dialog = Some(crate::dialogs::Dialog::Logout);
+                        s.dialog = Some(Dialog::Logout);
                         return;
                     }
                     s.link().call(

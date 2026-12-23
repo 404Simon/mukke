@@ -101,6 +101,8 @@ impl TrackList {
         let items = Rc::clone(&self.items);
         col()
             .key(self.key)
+            .role("list")
+            .focus_group()
             .w_full()
             .growth(GrowthSpec::default())
             .virtual_rows(
@@ -323,6 +325,7 @@ pub fn track_line(
         .fill(p.wash(if line.selected { 0.12 } else { 0.0 }))
         .hover_fill(p.wash(if line.selected { 0.14 } else { 0.07 }))
         .press_fill(p.wash(0.11))
+        .focus_ring(2.0, -2.0, p.tint)
         .child(lead)
         .child(
             col()

@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use rune::{Align, Cursor, El, PointerEvent, ScrollSpec, Side, Tx, col, el, row, text};
+use rune::{Align, Cursor, El, KeyEvent, PointerEvent, ScrollSpec, Side, Tx, col, el, row, text};
 
 use crate::icons::Icon;
 use crate::state::State;
@@ -8,6 +8,7 @@ use crate::theme::{self, CONTROL, ICON, Palette, RADIUS};
 use crate::widgets::popover;
 
 type Run = Rc<dyn Fn(&mut State, &mut Tx)>;
+pub type Entries = Box<dyn Fn(&State) -> Vec<Entry>>;
 
 #[derive(Clone)]
 pub enum Entry {
@@ -66,6 +67,18 @@ impl Entry {
         self
     }
 
+    fn named(self, wanted: &[&str]) -> Option<Run> {
+        match self {
+            Self::Item {
+                label,
+                enabled: true,
+                run,
+                ..
+            } if wanted.contains(&label.as_str()) => Some(run),
+            _ => None,
+        }
+    }
+
     pub fn enabled(mut self, on: bool) -> Self {
         if let Self::Item { enabled, .. } = &mut self {
             *enabled = on;
@@ -119,10 +132,25 @@ impl Menu {
 }
 
 pub fn with_menu(element: El, entries: impl Fn(&State) -> Vec<Entry> + 'static) -> El {
-    element.on_secondary_press_local(move |s: &mut State, at: PointerEvent, _: &mut Tx| {
-        let entries = entries(s);
-        s.menu = Some(Menu::new(Anchor::Point(at.window_x, at.window_y), entries));
-    })
+    let entries = Rc::new(entries);
+    let for_keys = Rc::clone(&entries);
+    element
+        .on_secondary_press_local(move |s: &mut State, at: PointerEvent, _: &mut Tx| {
+            let entries = entries(s);
+            s.menu = Some(Menu::new(Anchor::Point(at.window_x, at.window_y), entries));
+        })
+        .on_key(move |s: &mut State, event: &KeyEvent, tx: &mut Tx| {
+            let Some(wanted) = s.keymap.entries(event) else {
+                return false;
+            };
+            let found = for_keys(s)
+                .into_iter()
+                .find_map(|entry| entry.named(wanted));
+            if let Some(run) = &found {
+                run(s, tx);
+            }
+            found.is_some()
+        })
 }
 
 fn entries(p: &Palette, list: &[Entry], prefix: &str, open: Option<usize>) -> El {
@@ -178,6 +206,7 @@ fn entries(p: &Palette, list: &[Entry], prefix: &str, open: Option<usize>) -> El
     popover(p)
         .key(prefix)
         .role("menu")
+        .directional_focus()
         .min_w(208.0)
         .max_w(320.0)
         .child(

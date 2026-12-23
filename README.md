@@ -85,6 +85,8 @@ bindl = , XF86AudioNext, exec, mukke next
 bind = SUPER, M, exec, mukke-desktop
 ```
 
+Every command in the window has its own keys. Press `?` to see and change them, or to switch between the Standard and Vim profiles.
+
 ## Similar songs
 
 Radios, autoplay and the similar songs list need the analyser, a second container that listens to every track once. It uses an NVIDIA GPU with at least 4 GB through the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Without a GPU, remove `deploy` from the service: it then takes about 15 seconds per track.

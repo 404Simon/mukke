@@ -6,18 +6,17 @@ use super::Page;
 use super::home::sample;
 use crate::cards::{Item, section_title, shelf};
 use crate::icons::Icon;
-use crate::menu::{Entry, with_menu};
+use crate::menu::{Entries, with_menu};
+use crate::palette::hit_entries;
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, poster};
-use crate::tracks::{TrackList, single_entries};
+use crate::tracks::TrackList;
 use crate::widgets::{Variant, cover, empty_state, field, icon_button, search_field};
 
 const HIT_LIMIT: usize = 80;
 const FIELD_HEIGHT: f32 = 52.0;
 const SUGGESTIONS: usize = 16;
-
-type Entries = Box<dyn Fn(&State) -> Vec<Entry>>;
 
 struct Top {
     title: String,
@@ -45,10 +44,7 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: tracks.to_vec(),
                 start: tracks.iter().position(|id| *id == track.id).unwrap_or(0),
                 label: label.to_owned(),
-                entries: Box::new({
-                    let id = track.id;
-                    move |s| single_entries(s, id)
-                }),
+                entries: hit_entries(s, hit),
             }
         }
         Hit::Album(index) => {
@@ -63,10 +59,7 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: s.library.album_tracks(album.id).to_vec(),
                 start: 0,
                 label: album.title.clone(),
-                entries: Box::new({
-                    let item = Item::Album(album.id);
-                    move |s| item.entries(s)
-                }),
+                entries: hit_entries(s, hit),
             }
         }
         Hit::Artist(index) => {
@@ -80,10 +73,7 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: s.library.artist_tracks(artist.id).to_vec(),
                 start: 0,
                 label: artist.name.clone(),
-                entries: Box::new({
-                    let item = Item::Artist(artist.id);
-                    move |s| item.entries(s)
-                }),
+                entries: hit_entries(s, hit),
             }
         }
     }
