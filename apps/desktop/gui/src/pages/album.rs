@@ -1,21 +1,18 @@
 use mukke_api::Id;
 use mukke_api::entities::LikeKind;
-use mukke_api::realtime::EnqueueMode;
 use mukke_desktop_core::protocol::Pin;
 use rune::{Cursor, El, Tx, text};
 
 use super::Page;
 use super::collection::{cover_size, detail, dot, header, title};
-use crate::cards::duration;
+use crate::cards::{Item, duration};
 use crate::format::{count, long_time};
 use crate::icons::Icon;
-use crate::menu::{Anchor, Entry, Menu};
+use crate::menu::{Anchor, Menu, with_menu};
 use crate::shell::{Frame, not_found};
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette};
-use crate::tracks::{
-    Kind, TrackList, add_to_playlist_entries, enqueue, like_button, pin_entry, start_radio,
-};
+use crate::tracks::{Kind, TrackList, like_button, start_radio};
 use crate::widgets::{Button, Size, Variant, cover, icon_button};
 
 pub fn play_buttons(p: &Palette, ids: &[Id], label: &str) -> [El; 2] {
@@ -107,7 +104,6 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
     }
     actions.extend(radio_button(s, &p, &ids, &album.title));
     actions.push(download_button(s, &p, Pin::Album(id)));
-    let (menu_ids, label) = (ids.clone(), album.title.clone());
     actions.push(
         icon_button(
             &p,
@@ -117,7 +113,11 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
             Variant::Ghost,
         )
         .on_press(move |s: &mut State| {
-            s.menu = Some(album_menu(s, id, menu_ids.clone(), label.clone()));
+            let entries = Item::Album(id).entries(s);
+            s.menu = Some(Menu::new(
+                Anchor::Below("album-actions".to_owned()),
+                entries,
+            ));
         }),
     );
     let size = cover_size(frame.width);
@@ -129,43 +129,19 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
         p,
         &album.title,
         vec![
-            header(
-                &p,
-                frame.width,
-                cover(s, &p, album.artwork_id, &album.title, size),
-                false,
-                title(&p, &album.title, frame.width),
-                meta,
-                actions,
+            with_menu(
+                header(
+                    &p,
+                    frame.width,
+                    cover(s, &p, album.artwork_id, &album.title, size),
+                    false,
+                    title(&p, &album.title, frame.width),
+                    meta,
+                    actions,
+                ),
+                move |s| Item::Album(id).entries(s),
             ),
             list.view(s),
         ],
     )
-}
-
-fn album_menu(s: &State, album: Id, ids: Vec<Id>, label: String) -> Menu {
-    let (play, shuffle, queue) = (ids.clone(), ids.clone(), ids.clone());
-    let shuffle_label = label.clone();
-    let mut entries = vec![
-        Entry::new(Icon::Play, "Play", move |s, _| {
-            s.play(play.clone(), 0, label.clone());
-        }),
-        Entry::new(Icon::Shuffle, "Shuffle", move |s, _| {
-            s.shuffle(shuffle.clone(), shuffle_label.clone());
-        }),
-        Entry::new(Icon::ListEnd, "Add to queue", move |s, tx| {
-            enqueue(s, queue.clone(), EnqueueMode::Last, tx);
-        }),
-        Entry::Separator,
-    ];
-    if !s.is_guest() {
-        entries.push(add_to_playlist_entries(s, &ids));
-        let liked = s.library.is_liked(LikeKind::Album, album);
-        let label = if liked { "Unlike" } else { "Like" };
-        entries.push(Entry::new(Icon::Heart, label, move |s, _| {
-            s.toggle_like(LikeKind::Album, vec![album]);
-        }));
-    }
-    entries.push(pin_entry(s, Pin::Album(album)));
-    Menu::new(Anchor::Below("album-actions".to_owned()), entries)
 }

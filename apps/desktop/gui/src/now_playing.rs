@@ -11,7 +11,7 @@ use rune::{Align, Cursor, El, ScrollSpec, SurfaceFit, Tx, WheelEvent, col, el, r
 use crate::artwork::Cover;
 use crate::beat_map::{self, Mode};
 use crate::icons::Icon;
-use crate::menu::{Anchor, Menu};
+use crate::menu::with_menu;
 use crate::player_bar::{
     credits, device_button, eternal_button, repeat_button, seek_stacked, shuffle_button, transport,
     volume,
@@ -19,7 +19,7 @@ use crate::player_bar::{
 use crate::queue;
 use crate::state::{Panel, Route, State};
 use crate::theme::{self, ICON, Palette, poster};
-use crate::tracks::{TrackLine, like_button, track_entries, track_line};
+use crate::tracks::{TrackLine, current_entries, like_button, track_entries, track_line};
 use crate::widgets::{
     Button, Size, Variant, centered_spinner, cover, empty_state, hoverable, icon_button, pill,
     shadow,
@@ -319,7 +319,7 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
                 .pt(72.0)
                 .pb(24.0)
                 .gap(width * 0.05)
-                .child(
+                .child(with_menu(
                     col()
                         .w(left)
                         .h(body)
@@ -331,7 +331,8 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
                                 .box_shadow(shadow(dark, true)),
                         )
                         .child(controls(s, &p, track, height)),
-                )
+                    current_entries,
+                ))
                 .child(
                     el().w(right)
                         .h(body)
@@ -567,15 +568,14 @@ fn similar(s: &State, p: &Palette, width: f32, height: f32) -> El {
         };
         let (ids, label) = (Rc::clone(&ids), Rc::clone(&label));
         let play = move |s: &mut State| s.play(ids.to_vec(), index, &*label);
-        let (id, key) = (*id, line.key.clone());
+        let id = *id;
         let from_menu = play.clone();
-        let menu = move |s: &mut State, _: &mut Tx| {
+        let entries = move |s: &State| {
             let play = from_menu.clone();
-            let entries = track_entries(s, vec![id], move |s, _| play(s));
-            s.menu = Some(Menu::new(Anchor::Below(format!("{key}-menu")), entries));
+            track_entries(s, vec![id], move |s, _| play(s))
         };
         Some(
-            track_line(s, p, &line, Vec::new(), menu)
+            track_line(s, p, &line, Vec::new(), entries)
                 .mx(4.0)
                 .on_press(play),
         )

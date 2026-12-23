@@ -8,11 +8,11 @@ use super::Page;
 use super::album::{download_button, play_buttons};
 use super::collection::{cover_size, detail, dot, header, title_size};
 use super::tracks::selection_bar;
-use crate::cards::{duration, playlist_artwork};
+use crate::cards::{Item, duration, playlist_artwork};
 use crate::dialogs::Dialog;
 use crate::format::{count, long_time};
 use crate::icons::Icon;
-use crate::menu::Entry;
+use crate::menu::{Entry, with_menu};
 use crate::shell::{Frame, not_found};
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS_SMALL, poster};
@@ -330,6 +330,7 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
         meta,
         actions,
     );
+    let head = with_menu(head, move |s| Item::Playlist(id).entries(s));
     let mut content = vec![head];
     if ids.is_empty() {
         content.push(empty_state(

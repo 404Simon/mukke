@@ -5,12 +5,12 @@ use mukke_api::entities::LikeKind;
 use mukke_api::playlists::HistoryPage;
 use mukke_desktop_core::library::AlbumSort;
 use mukke_desktop_core::protocol::Method;
-use rune::{Cursor, El, PointerEvent, Tx, col, el, row, text};
+use rune::{Cursor, El, Tx, col, el, row, text};
 
 use super::Page;
 use crate::cards::{Item, section_title, shelf};
 use crate::icons::Icon;
-use crate::menu::{Anchor, Menu};
+use crate::menu::with_menu;
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS_LARGE, poster};
@@ -176,7 +176,7 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
         return el().w(width);
     };
     let p = Palette::toned(base.dark, s.tone(album.artwork_id, &album.title));
-    row()
+    let tile = row()
         .key(format!("tile-{id}"))
         .role("link")
         .label(album.title.clone())
@@ -211,7 +211,8 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
                         .mt(2.0),
                 ),
         )
-        .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(id), tx))
+        .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(id), tx));
+    with_menu(tile, move |s| Item::Album(id).entries(s))
 }
 
 #[allow(clippy::cast_precision_loss)]
@@ -231,28 +232,16 @@ fn recent_tracks(s: &State, p: &Palette, ids: &[Id], width: f32) -> El {
             let id = track.id;
             let all = ids.to_vec();
             let play = move |s: &mut State| s.play(all.clone(), index, "Recently played");
-            let open_menu = {
-                let play = play.clone();
-                move |s: &mut State, anchor: Anchor| {
-                    let play = play.clone();
-                    let entries = track_entries(s, vec![id], move |s, _| play(s));
-                    s.menu = Some(Menu::new(anchor, entries));
-                }
+            let from_menu = play.clone();
+            let entries = move |s: &State| {
+                let play = from_menu.clone();
+                track_entries(s, vec![id], move |s, _| play(s))
             };
-            let from_button = open_menu.clone();
-            let key = format!("recent-{index}-menu");
             Some(
-                track_line(s, p, &line, Vec::new(), move |s, _| {
-                    from_button(s, Anchor::Below(key.clone()));
-                })
-                .w(column_width)
-                .mx(0.0)
-                .on_press(play)
-                .on_secondary_press_local(
-                    move |s: &mut State, at: PointerEvent, _: &mut Tx| {
-                        open_menu(s, Anchor::Point(at.window_x, at.window_y));
-                    },
-                ),
+                track_line(s, p, &line, Vec::new(), entries)
+                    .w(column_width)
+                    .mx(0.0)
+                    .on_press(play),
             )
         })
     };

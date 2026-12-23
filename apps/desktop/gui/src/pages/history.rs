@@ -4,16 +4,17 @@ use std::rc::Rc;
 use mukke_api::Id;
 use mukke_api::playlists::{HistoryItem, HistoryPage, TopKind, TopStat};
 use mukke_desktop_core::protocol::Method;
-use rune::{Cursor, El, GrowthSpec, LocalTime, PointerEvent, Tx, col, el, row, text};
+use rune::{Cursor, El, GrowthSpec, LocalTime, Tx, col, el, row, text};
 
 use super::Page;
+use crate::cards::Item;
 use crate::format::{count, long_time, now_ms, rounded_time};
 use crate::icons::Icon;
-use crate::menu::{Anchor, Menu};
+use crate::menu::with_menu;
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, Palette, RADIUS, ROW, poster, tabular};
-use crate::tracks::{TrackLine, date, track_entries, track_line};
+use crate::tracks::{TrackLine, date, single_entries, track_entries, track_line};
 use crate::widgets::{Button, centered_spinner, cover, empty_state, pill};
 
 const PAGE_SIZE: usize = 100;
@@ -269,18 +270,10 @@ fn play_row(s: &State, p: &Palette, item: &HistoryItem, index: usize, width: f32
     columns.push(detail(format!("{:02}:{:02}", started.hour, started.minute)));
     let id = track.id;
     let play = move |s: &mut State| s.play(vec![id], 0, "History");
-    let open_menu = move |s: &mut State, anchor: Anchor| {
-        let entries = track_entries(s, vec![id], move |s, _| play(s));
-        s.menu = Some(Menu::new(anchor, entries));
-    };
-    let key = format!("history-{index}-menu");
-    track_line(s, p, &line, columns, move |s, _| {
-        open_menu(s, Anchor::Below(key.clone()));
+    track_line(s, p, &line, columns, move |s| {
+        track_entries(s, vec![id], move |s, _| play(s))
     })
     .on_press(play)
-    .on_secondary_press_local(move |s: &mut State, at: PointerEvent, _: &mut Tx| {
-        open_menu(s, Anchor::Point(at.window_x, at.window_y));
-    })
 }
 
 fn stats(s: &State, p: &Palette, frame: Frame) -> El {
@@ -369,9 +362,9 @@ fn stats_section(s: &State, p: &Palette, kind: TopKind, title: &str, stats: &[To
     let most = stats.first().map_or(1, |stat| stat.plays).max(1);
     let rows = stats.iter().enumerate().filter_map(|(index, stat)| {
         let shown = describe(s, kind, stat)?;
-        let route = shown.route;
+        let (id, route) = (stat.id, shown.route);
         let plays = usize::try_from(stat.plays).unwrap_or(0);
-        Some(
+        Some(with_menu(
             row()
                 .key(format!("{title}-{index}"))
                 .role("link")
@@ -422,7 +415,12 @@ fn stats_section(s: &State, p: &Palette, kind: TopKind, title: &str, stats: &[To
                         .color(p.foreground),
                 )
                 .on_press(move |s: &mut State, tx: &mut Tx| s.open(route, tx)),
-        )
+            move |s| match kind {
+                TopKind::Track => single_entries(s, id),
+                TopKind::Album => Item::Album(id).entries(s),
+                TopKind::Artist => Item::Artist(id).entries(s),
+            },
+        ))
     });
     col()
         .gap(4.0)

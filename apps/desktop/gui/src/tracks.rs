@@ -7,15 +7,13 @@ use mukke_api::realtime::{EnqueueMode, QueueOp};
 use mukke_api::similar::{RadioRequest, TrackIds};
 use mukke_desktop_core::library::TrackSort;
 use mukke_desktop_core::protocol::{Control, Method, Pin};
-use rune::{
-    Color, Cursor, DragPayload, El, GrowthSpec, LocalTime, PointerEvent, Tx, col, el, row, text,
-};
+use rune::{Color, Cursor, DragPayload, El, GrowthSpec, LocalTime, Tx, col, el, row, text};
 use serde_json::json;
 
 use crate::dialogs::Dialog;
 use crate::format::rounded_time;
 use crate::icons::Icon;
-use crate::menu::{Anchor, Entry, Menu};
+use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::pages::playlist;
 use crate::state::{Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_SMALL, ROW, poster, tabular};
@@ -164,15 +162,9 @@ impl TrackList {
                 width: self.width,
             },
             columns,
-            {
-                let list = self.clone();
-                move |s, tx| list.open_menu(s, index, None, tx)
-            },
+            move |s| menu.entries(s, index),
         )
-        .on_press(move |s: &mut State, tx: &mut Tx| press.pressed(s, index, tx))
-        .on_secondary_press_local(move |s: &mut State, at: PointerEvent, tx: &mut Tx| {
-            menu.open_menu(s, index, Some((at.window_x, at.window_y)), tx);
-        });
+        .on_press(move |s: &mut State, tx: &mut Tx| press.pressed(s, index, tx));
         line = if let Kind::Playlist(playlist) = self.kind {
             playlist::sortable(line, playlist, item)
         } else {
@@ -205,7 +197,7 @@ impl TrackList {
         s.play(self.ids.to_vec(), index, &*self.label);
     }
 
-    pub fn open_menu(&self, s: &mut State, index: usize, at: Option<(f32, f32)>, _: &mut Tx) {
+    fn entries(&self, s: &State, index: usize) -> Vec<Entry> {
         let list = self.clone();
         let mut entries = track_entries(s, self.chosen(s, index), move |s, _| {
             s.play(list.ids.to_vec(), index, &*list.label);
@@ -227,11 +219,7 @@ impl TrackList {
         if let Kind::Playlist(playlist) = self.kind {
             entries.extend(playlist::item_entries(playlist, item));
         }
-        let anchor = match at {
-            Some((x, y)) => Anchor::Point(x, y),
-            None => Anchor::Below(format!("{}-row-{index}-menu", self.key)),
-        };
-        s.menu = Some(Menu::new(anchor, entries));
+        entries
     }
 }
 
@@ -257,7 +245,7 @@ pub fn track_line(
     p: &Palette,
     line: &TrackLine<'_>,
     columns: Vec<El>,
-    on_menu: impl Fn(&mut State, &mut Tx) + 'static,
+    entries: impl Fn(&State) -> Vec<Entry> + 'static,
 ) -> El {
     let track = line.track;
     let is_current = s.playback.as_ref().and_then(|playback| playback.track_id) == Some(track.id);
@@ -366,17 +354,23 @@ pub fn track_line(
             ),
         );
     }
-    element.child(
+    let entries = Rc::new(entries);
+    let (from_button, key) = (Rc::clone(&entries), format!("{}-menu", line.key));
+    let element = element.child(
         icon_button(
             p,
-            format!("{}-menu", line.key),
+            key.clone(),
             Icon::More.draw(ICON).color(p.muted_foreground),
             format!("Actions for {}", track.title),
             Variant::Ghost,
         )
         .mr(-6.0)
-        .on_press(on_menu),
-    )
+        .on_press(move |s: &mut State| {
+            let entries = from_button(s);
+            s.menu = Some(Menu::new(Anchor::Below(key.clone()), entries));
+        }),
+    );
+    with_menu(element, move |s| entries(s))
 }
 
 pub fn like_button(p: &Palette, key: &str, kind: LikeKind, id: Id, liked: bool) -> El {
@@ -580,6 +574,19 @@ pub fn pin_entry(s: &State, pin: Pin) -> Entry {
     } else {
         Entry::new(Icon::Download, "Download", move |s, _| s.toggle_pin(pin))
     }
+}
+
+pub fn single_entries(s: &State, id: Id) -> Vec<Entry> {
+    track_entries(s, vec![id], move |s, _| {
+        let label = s.library.track(id).map(|track| track.title.clone());
+        s.play(vec![id], 0, label.unwrap_or_default());
+    })
+}
+
+pub fn current_entries(s: &State) -> Vec<Entry> {
+    s.track().map_or_else(Vec::new, |track| {
+        track_entries(s, vec![track.id], |s, _| s.control(Control::Play))
+    })
 }
 
 pub fn track_entries(

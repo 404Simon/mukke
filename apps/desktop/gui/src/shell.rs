@@ -1,10 +1,10 @@
 use mukke_desktop_core::protocol::Theme;
 use rune::{Cursor, Cx, Drag, El, PayloadHover, Phase, ScrollSpec, Tx, col, el, row, text};
 
-use crate::cards::playlist_artwork;
+use crate::cards::{Item, playlist_artwork};
 use crate::dialogs::Dialog;
 use crate::icons::Icon;
-use crate::menu::{Anchor, Entry, Menu};
+use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::pages::playlist;
 use crate::state::{Daemon, Panel, Route, State};
 use crate::theme::{self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster};
@@ -299,7 +299,7 @@ fn sidebar_playlists(s: &State, p: &Palette) -> El {
             } else {
                 p.wash(if current { 0.1 } else { 0.0 })
             });
-        pressable(element, true)
+        let element = pressable(element, true)
             .child(cover(s, p, playlist_artwork(s, id), &item.name, 36.0))
             .child(
                 text(item.name.clone())
@@ -315,7 +315,8 @@ fn sidebar_playlists(s: &State, p: &Palette) -> El {
             .on_payload_drop_as(move |s: &mut State, dragged: &DraggedTracks, _, _| {
                 s.pages.drop_target = None;
                 playlist::add_tracks(s, id, dragged.0.clone());
-            })
+            });
+        with_menu(element, move |s| Item::Playlist(id).entries(s))
     });
     col().w_full().child(header).children(rows)
 }

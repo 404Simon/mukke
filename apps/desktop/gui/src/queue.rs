@@ -4,17 +4,15 @@ use std::rc::Rc;
 use mukke_api::Id;
 use mukke_api::realtime::QueueOp;
 use mukke_desktop_core::protocol::Control;
-use rune::{
-    DragPayload, El, GrowthSpec, PayloadHover, PointerEvent, ScrollSpec, Tx, col, el, row, text,
-};
+use rune::{DragPayload, El, GrowthSpec, PayloadHover, ScrollSpec, Tx, col, el, row, text};
 
 use crate::format::{count, time};
 use crate::icons::Icon;
-use crate::menu::{Anchor, Entry, Menu};
+use crate::menu::{Entry, with_menu};
 use crate::now_playing::panel_title;
 use crate::state::State;
 use crate::theme::{self, Palette, RADIUS, ROW, tabular};
-use crate::tracks::{DraggedItem, track_entries};
+use crate::tracks::{DraggedItem, current_entries, track_entries};
 use crate::widgets::{Button, Size, Variant, cover, empty_state, icon_button};
 
 const HEADER: f32 = 44.0;
@@ -128,7 +126,7 @@ fn playing(s: &State, p: &Palette, index: usize) -> Option<El> {
         None => "Now playing".to_owned(),
     };
     let id = item.id;
-    Some(
+    Some(with_menu(
         col()
             .mx(8.0)
             .mb(4.0)
@@ -156,7 +154,12 @@ fn playing(s: &State, p: &Palette, index: usize) -> Option<El> {
                     .child(names(s, p, &track.title, &s.library.artist_names(track)))
                     .child(remove_button(p, id)),
             ),
-    )
+        move |s| {
+            let mut entries = current_entries(s);
+            entries.extend(remove_entry(id));
+            entries
+        },
+    ))
 }
 
 fn names(_: &State, p: &Palette, title: &str, artists: &str) -> El {
@@ -201,7 +204,7 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
         let index = i64::try_from(index).unwrap_or(0);
         s.control(Control::Queue(QueueOp::Jump { index }));
     };
-    row()
+    let line = row()
         .key(format!("queue-{id}"))
         .role("row")
         .label(track.title.clone())
@@ -230,14 +233,6 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
         )
         .child(remove_button(p, id))
         .on_press(jump)
-        .on_secondary_press_local(move |s: &mut State, at: PointerEvent, _: &mut Tx| {
-            let mut entries = track_entries(s, vec![track_id], move |s, _| jump(s));
-            entries.push(Entry::Separator);
-            entries.push(Entry::new(Icon::Close, "Remove from queue", move |s, _| {
-                remove(s, id);
-            }));
-            s.menu = Some(Menu::new(Anchor::Point(at.window_x, at.window_y), entries));
-        })
         .draggable(move |_: &State| {
             Some(DragPayload::new(DraggedItem {
                 list: None,
@@ -256,5 +251,19 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
                     to_index: i64::try_from(index).unwrap_or(0),
                 }));
             }
-        })
+        });
+    with_menu(line, move |s| {
+        let mut entries = track_entries(s, vec![track_id], move |s, _| jump(s));
+        entries.extend(remove_entry(id));
+        entries
+    })
+}
+
+fn remove_entry(item: Id) -> [Entry; 2] {
+    [
+        Entry::Separator,
+        Entry::new(Icon::Close, "Remove from queue", move |s, _| {
+            remove(s, item);
+        }),
+    ]
 }

@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use rune::{Align, Cursor, El, ScrollSpec, Side, Tx, col, el, row, text};
+use rune::{Align, Cursor, El, PointerEvent, ScrollSpec, Side, Tx, col, el, row, text};
 
 use crate::icons::Icon;
 use crate::state::State;
@@ -116,6 +116,13 @@ impl Menu {
             Anchor::Above(key) => list.anchored_fit(key, Side::Top, Align::End, 8.0),
         }
     }
+}
+
+pub fn with_menu(element: El, entries: impl Fn(&State) -> Vec<Entry> + 'static) -> El {
+    element.on_secondary_press_local(move |s: &mut State, at: PointerEvent, _: &mut Tx| {
+        let entries = entries(s);
+        s.menu = Some(Menu::new(Anchor::Point(at.window_x, at.window_y), entries));
+    })
 }
 
 fn entries(p: &Palette, list: &[Entry], prefix: &str, open: Option<usize>) -> El {

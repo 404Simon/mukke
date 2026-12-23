@@ -7,6 +7,7 @@ use super::album::{play_buttons, radio_button};
 use super::collection::{cover_size, detail, dot, header, title};
 use crate::cards::{Item, section_title, shelf};
 use crate::format::count;
+use crate::menu::with_menu;
 use crate::shell::{Frame, not_found};
 use crate::state::{Route, State};
 use crate::theme::Palette;
@@ -76,14 +77,17 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
         p,
         &artist.name,
         vec![
-            header(
-                &p,
-                frame.width,
-                cover(s, &p, artwork, &artist.name, size),
-                true,
-                title(&p, &artist.name, frame.width),
-                meta,
-                actions,
+            with_menu(
+                header(
+                    &p,
+                    frame.width,
+                    cover(s, &p, artwork, &artist.name, size),
+                    true,
+                    title(&p, &artist.name, frame.width),
+                    meta,
+                    actions,
+                ),
+                move |s| Item::Artist(id).entries(s),
             ),
             sections,
         ],

@@ -2,13 +2,18 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use mukke_api::Id;
-use mukke_api::entities::{Album, Artist, Playlist};
+use mukke_api::entities::{Album, Artist, LikeKind, Playlist};
+use mukke_api::realtime::EnqueueMode;
+use mukke_desktop_core::protocol::Pin;
 use rune::{Align, Cursor, El, ScrollPos, Tx, col, el, row, text};
 
+use crate::dialogs::Dialog;
 use crate::format::{count, long_time};
 use crate::icons::Icon;
+use crate::menu::{Entry, with_menu};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, poster};
+use crate::tracks::{add_to_playlist_entries, enqueue, pin_entry, start_radio};
 use crate::widgets::{Variant, cover, icon_button, shadow};
 
 const SHELF_CARD: f32 = 184.0;
@@ -46,6 +51,74 @@ impl Item {
             Self::Playlist(id) => s.library.playlist_tracks(id),
         }
     }
+
+    pub fn entries(self, s: &State) -> Vec<Entry> {
+        let ids = self.tracks(s);
+        let title = describe(s, self).map_or_else(String::new, |card| card.title);
+        let mut entries = Vec::new();
+        if !ids.is_empty() {
+            let (play, shuffle, queue) = (ids.clone(), ids.clone(), ids.clone());
+            let (play_label, shuffle_label) = (title.clone(), title.clone());
+            entries.extend([
+                Entry::new(Icon::Play, "Play", move |s, _| {
+                    s.play(play.clone(), 0, play_label.clone());
+                }),
+                Entry::new(Icon::Shuffle, "Shuffle", move |s, _| {
+                    s.shuffle(shuffle.clone(), shuffle_label.clone());
+                }),
+                Entry::new(Icon::ListEnd, "Add to queue", move |s, tx| {
+                    enqueue(s, queue.clone(), EnqueueMode::Last, tx);
+                }),
+            ]);
+            if s.connection.similar {
+                let seeds = ids.clone();
+                entries.push(Entry::new(Icon::Radio, "Start radio", move |s, _| {
+                    start_radio(s, seeds.clone(), &title);
+                }));
+            }
+            entries.push(Entry::Separator);
+            if !s.is_guest() {
+                entries.push(add_to_playlist_entries(s, &ids));
+            }
+        }
+        match self {
+            Self::Album(id) => {
+                entries.extend(like_entry(s, LikeKind::Album, id));
+                entries.push(pin_entry(s, Pin::Album(id)));
+                if let Some(artist) = s.library.album(id).map(|album| album.artist_id) {
+                    entries.push(Entry::Separator);
+                    entries.push(Entry::new(Icon::Artist, "Go to artist", move |s, tx| {
+                        s.open(Route::Artist(artist), tx);
+                    }));
+                }
+            }
+            Self::Artist(id) => entries.extend(like_entry(s, LikeKind::Artist, id)),
+            Self::Playlist(id) => {
+                entries.push(pin_entry(s, Pin::Playlist(id)));
+                entries.push(
+                    Entry::new(Icon::Trash, "Delete playlist", move |s, _| {
+                        s.dialog = Some(Dialog::DeletePlaylist(id));
+                    })
+                    .danger(),
+                );
+            }
+        }
+        entries
+    }
+}
+
+fn like_entry(s: &State, kind: LikeKind, id: Id) -> Option<Entry> {
+    if s.is_guest() {
+        return None;
+    }
+    let label = if s.library.is_liked(kind, id) {
+        "Unlike"
+    } else {
+        "Like"
+    };
+    Some(Entry::new(Icon::Heart, label, move |s, _| {
+        s.toggle_like(kind, vec![id]);
+    }))
 }
 
 struct Card {
@@ -140,7 +213,7 @@ pub fn card(s: &State, p: &Palette, item: Item, scope: &str, size: f32) -> El {
             .align(align)
             .w_full()
     };
-    col()
+    let element = col()
         .key(format!("{scope}-{}", item.id()))
         .role("link")
         .label(card.title.clone())
@@ -154,7 +227,8 @@ pub fn card(s: &State, p: &Palette, item: Item, scope: &str, size: f32) -> El {
         .child(el().h(10.0))
         .child(line(card.title, theme::BODY_STRONG, p.foreground))
         .child(line(card.subtitle, theme::SMALL, p.muted_foreground))
-        .on_press(move |s: &mut State, tx: &mut Tx| s.open(item.route(), tx))
+        .on_press(move |s: &mut State, tx: &mut Tx| s.open(item.route(), tx));
+    with_menu(element, move |s| item.entries(s))
 }
 
 pub fn section_title(p: &Palette, title: &str, tools: Vec<El>) -> El {

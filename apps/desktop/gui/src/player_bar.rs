@@ -7,10 +7,10 @@ use rune::{
 
 use crate::format::time;
 use crate::icons::Icon;
-use crate::menu::{Anchor, Entry, Menu};
+use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::state::{Panel, Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_PAGE, tabular};
-use crate::tracks::like_button;
+use crate::tracks::{current_entries, like_button};
 use crate::widgets::{Variant, cover, icon_button, pressable, slider, spinner, toggle_button};
 
 pub const HEIGHT: f32 = 84.0;
@@ -121,7 +121,7 @@ fn track_info(s: &State, p: &Palette, with_like: bool) -> El {
         let liked = s.library.is_liked(LikeKind::Track, id);
         info = info.child(like_button(p, "bar-like", LikeKind::Track, id, liked));
     }
-    info
+    with_menu(info, current_entries)
 }
 
 pub fn credits(
