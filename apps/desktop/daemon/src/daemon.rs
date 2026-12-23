@@ -514,6 +514,7 @@ impl Daemon {
             Signal::Up => {
                 self.connection.online = true;
                 self.media.set_online(true);
+                self.player.retry_eternal();
                 self.publish(&Event::Connection(self.connection));
                 self.unkeepable.clear();
                 self.sync();

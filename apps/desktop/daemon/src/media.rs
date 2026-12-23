@@ -181,7 +181,14 @@ impl Media {
     }
 
     pub async fn eternal(&self, track: &Track, threshold: Option<f32>) -> Result<String> {
-        let path = self.fetch(&eternal(track, threshold), &self.cache).await?;
+        let asset = eternal(track, threshold);
+        let path = if let Some(path) = self.stored(&asset.name) {
+            path
+        } else {
+            let response = self.api.download_patiently(&asset.path).await?;
+            self.save(response, &self.cache.join(&asset.name), |_| {})
+                .await?
+        };
         Ok(tokio::fs::read_to_string(path).await?)
     }
 

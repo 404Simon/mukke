@@ -15,6 +15,7 @@ use serde_json::Value;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
+const PATIENCE: Duration = Duration::from_mins(15);
 const DEFAULT_PORT: u16 = 4747;
 const LOCAL_SUFFIXES: [&str; 5] = [".local", ".lan", ".home", ".internal", ".home.arpa"];
 
@@ -66,6 +67,7 @@ pub struct Login {
 
 pub struct Api {
     http: Client,
+    patient_http: Client,
     login: Mutex<Option<Login>>,
 }
 
@@ -75,6 +77,10 @@ impl Api {
             http: Client::builder()
                 .connect_timeout(CONNECT_TIMEOUT)
                 .read_timeout(STALL_TIMEOUT)
+                .build()?,
+            patient_http: Client::builder()
+                .connect_timeout(CONNECT_TIMEOUT)
+                .timeout(PATIENCE)
                 .build()?,
             login: Mutex::new(login),
         })
@@ -144,7 +150,11 @@ impl Api {
         Ok(reached)
     }
 
-    pub fn request(&self, method: Method, path: &str) -> Result<RequestBuilder> {
+    fn request(&self, method: Method, path: &str) -> Result<RequestBuilder> {
+        self.request_over(&self.http, method, path)
+    }
+
+    fn request_over(&self, http: &Client, method: Method, path: &str) -> Result<RequestBuilder> {
         let login = self.login().ok_or(Error::Unauthorized)?;
         let server =
             Url::parse(&login.account.server).map_err(|error| Error::Local(error.to_string()))?;
@@ -156,7 +166,7 @@ impl Api {
             Method::Delete => reqwest::Method::DELETE,
         };
         let url = endpoint(&server, path)?;
-        Ok(self.http.request(method, url).bearer_auth(login.token))
+        Ok(http.request(method, url).bearer_auth(login.token))
     }
 
     pub async fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
@@ -166,6 +176,10 @@ impl Api {
 
     pub async fn download(&self, path: &str) -> Result<Response> {
         accept(self.request(Method::Get, path)?).await
+    }
+
+    pub async fn download_patiently(&self, path: &str) -> Result<Response> {
+        accept(self.request_over(&self.patient_http, Method::Get, path)?).await
     }
 
     pub async fn picture(&self, url: &str) -> Result<Response> {
@@ -191,7 +205,7 @@ impl Api {
             form = form.text("playlistId", playlist_id.to_string());
         }
         let request = self
-            .request(Method::Post, "ingest/uploads")?
+            .request_over(&self.patient_http, Method::Post, "ingest/uploads")?
             .multipart(form.part("files[]", part));
         Ok(accept(request).await?.json().await?)
     }

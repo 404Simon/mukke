@@ -412,6 +412,12 @@ impl<S: Sound> Player<S> {
         }
     }
 
+    pub fn retry_eternal(&mut self) {
+        if self.state.eternal == EternalStatus::Unavailable {
+            self.prepare_eternal();
+        }
+    }
+
     fn restart_eternal(&mut self) {
         if self.state.eternal != EternalStatus::Off {
             self.prepare_eternal();
