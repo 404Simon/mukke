@@ -75,6 +75,7 @@ mukke volume +5
 mukke transfer
 mukke download --playlist gym
 mukke status --json --follow
+mukke library --json
 ```
 
 `mukke help` lists all commands. When another device is playing, they control that device, and `mukke transfer` moves playback to this computer. Media keys and `playerctl` work too. In Hyprland:
