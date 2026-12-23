@@ -7,7 +7,7 @@ jobs:
     if: startsWith(github.head_ref, 'wp/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - run: python3 scripts/wp-check --static "${{ github.head_ref }}" origin/main
