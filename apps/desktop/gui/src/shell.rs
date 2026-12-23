@@ -521,24 +521,22 @@ fn topbar(s: &State, p: &Palette, width: f32, rail: bool) -> El {
 }
 
 pub fn page_title_bar(s: &State, p: &Palette, title: &str) -> El {
-    el().w_full().h(0.0).sticky_top(0.0).raise().child(
-        row()
-            .w_full()
-            .h(TOPBAR)
-            .absolute(0.0, 0.0)
-            .pl(64.0)
-            .pr(270.0)
-            .items_center()
-            .fill(p.background)
-            .live_opacity(&s.pages.title_opacity)
-            .child(
-                text(title)
-                    .font(poster(24.0))
-                    .color(p.foreground)
-                    .truncate()
-                    .pt(2.0),
-            ),
-    )
+    row()
+        .w_full()
+        .h(TOPBAR)
+        .absolute(0.0, 0.0)
+        .pl(64.0)
+        .pr(270.0)
+        .items_center()
+        .fill(p.background)
+        .live_opacity(&s.pages.title_opacity)
+        .child(
+            text(title)
+                .font(poster(24.0))
+                .color(p.foreground)
+                .truncate()
+                .pt(2.0),
+        )
 }
 
 pub fn page_header(p: &Palette, title: &str, meta: Option<String>, tools: Vec<El>) -> El {

@@ -236,11 +236,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> El {
         s.pages.title_opacity.clone(),
         s.route,
     );
-    let mut content = col()
-        .w_full()
-        .min_h(frame.height)
-        .pb(40.0)
-        .child(page_title_bar(s, &palette, &page.title));
+    let mut content = col().w_full().min_h(frame.height).pb(40.0);
     if page.tinted {
         content = content.child(
             rune::el()
@@ -260,11 +256,15 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> El {
             opacity.set(opacity_at(at.offset[1]));
         })
         .child(content.children(page.content));
-    match s.route {
+    let scroller = match s.route {
         Route::Playlist(id) => playlist::drop_zone(scroller, id),
         Route::AddMusic => ingest::drop_zone(scroller),
         _ => scroller,
-    }
+    };
+    rune::el()
+        .size(frame.width, frame.height)
+        .child(scroller)
+        .child(page_title_bar(s, &palette, &page.title))
 }
 
 impl State {
