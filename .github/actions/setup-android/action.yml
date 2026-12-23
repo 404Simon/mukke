@@ -1,0 +1,15 @@
+name: setup-android
+description: Install the tools that build the Android app
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+      with:
+        distribution: temurin
+        java-version: 21
+    - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      shell: bash
+    - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
+      with:
+        tool: cargo-ndk
+    - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
