@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT profile AS \"profile!: String\", synced_at AS \"synced_at!: i64\",\n                  error AS \"error: String\"\n           FROM soundcloud_accounts WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "profile!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "synced_at!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      },
+      {
+        "name": "error: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "0159e52a462153af66a4f1e5843ed2633a726f1f8ca1baf39b70b1c7a5edb9fd"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO soundcloud_accounts (user_id, profile, synced_at) VALUES (?, ?, ?)\n         ON CONFLICT(user_id) DO UPDATE SET\n           profile = excluded.profile, synced_at = excluded.synced_at, error = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "507d34f2f46a222b2d2b136944925ea37629da35bafb2e32ae93da3c72fbdaa5"
+}

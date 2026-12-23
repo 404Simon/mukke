@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE soundcloud_accounts SET synced_at = 0 WHERE user_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "e63249d4f918d1a3f647e7a3bf0b69d2ed02fc10d2110b110f46a2f166c5c60f"
+}

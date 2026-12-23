@@ -8,6 +8,7 @@ pub mod media;
 pub mod ops;
 pub mod playlists;
 pub mod realtime;
+pub mod soundcloud;
 pub mod sync;
 
 pub use id::Id;

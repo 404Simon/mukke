@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use mukke_api::Id;
-use mukke_api::ingest::{IngestSource, IngestStage, IngestStatus};
+use mukke_api::ingest::{IngestSearchResult, IngestSource, IngestStage, IngestStatus};
 use serde_json::Value;
 use sqlx::Connection;
 use tokio::time::sleep;
@@ -255,10 +255,22 @@ fn entry_to_item(
     index: usize,
     multiple: bool,
 ) -> (String, Option<String>, TrackTags, Option<String>) {
-    let title = value_str(value, "title")
+    let mut title = value_str(value, "title")
         .or_else(|| value_str(value, "id"))
         .unwrap_or_else(|| "Unknown".to_owned());
-    let artists = parse_artists(value);
+    let mut artists = parse_artists(value);
+    if value_str(value, "extractor_key").as_deref() == Some("Soundcloud") {
+        let uploader = value_str(value, "uploader");
+        if let Some((artist, rest)) = split_artist(&title, &artists, uploader.as_deref()) {
+            artists = vec![artist];
+            title = rest;
+        }
+        artists = artists
+            .iter()
+            .flat_map(|names| names.split('，'))
+            .map(|name| name.trim().to_owned())
+            .collect();
+    }
     let album = value_str(value, "album")
         .or_else(|| playlist_title.map(str::to_owned).filter(|_| multiple));
     let album_artist = value_str(value, "album_artist").or_else(|| artists.first().cloned());
@@ -288,6 +300,30 @@ fn entry_to_item(
     let url = entry_source_url(value, original_url, multiple);
     let thumbnail = value_thumbnail(value);
     (title, Some(url), tags, thumbnail)
+}
+
+fn split_artist(
+    title: &str,
+    artists: &[String],
+    uploader: Option<&str>,
+) -> Option<(String, String)> {
+    let (artist, rest) = title.split_once(" - ")?;
+    let (artist, rest) = (artist.trim(), rest.trim());
+    let credited = artists
+        .first()
+        .filter(|name| uploader != Some(name.as_str()));
+    let agrees = credited
+        .is_none_or(|name| matching::normalize_name(name) == matching::normalize_name(artist));
+    (agrees && !artist.is_empty() && !rest.is_empty()).then(|| (artist.to_owned(), rest.to_owned()))
+}
+
+pub(super) fn describe_download(value: &Value, url: &str) -> TrackTags {
+    entry_to_item(value, url, None, 0, false).2
+}
+
+pub(super) fn is_same_song(tags: &TrackTags, song: &IngestSearchResult) -> bool {
+    matching::song_key(&tags.title) == matching::song_key(&song.title)
+        && normalized_artist_match(&tags.artists, &song.artists)
 }
 
 fn tags_from_probed(probed: &Probed, fallback_title: &str) -> TrackTags {

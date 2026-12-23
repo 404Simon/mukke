@@ -5,6 +5,31 @@ pub fn normalize_name(name: &str) -> String {
     normalized.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+const EDITION_WORDS: [&str; 8] = [
+    "remaster", "feat", "ft.", "official", "audio", "video", "lyric", "visuali",
+];
+
+pub fn song_key(title: &str) -> String {
+    let mut rest = normalize_name(title);
+    while let Some((start, end)) = rest
+        .match_indices(['(', '['])
+        .filter_map(|(start, _)| Some((start, start + rest[start..].find([')', ']'])? + 1)))
+        .find(|(start, end)| is_edition(&rest[*start..*end]))
+    {
+        rest.replace_range(start..end, "");
+    }
+    if let Some((song, note)) = rest.rsplit_once(" - ")
+        && is_edition(note)
+    {
+        rest.truncate(song.len());
+    }
+    normalize_name(&rest)
+}
+
+fn is_edition(note: &str) -> bool {
+    !note.contains("remix") && EDITION_WORDS.iter().any(|word| note.contains(word))
+}
+
 pub fn clean_mbid(mbid: Option<&str>) -> Option<String> {
     mbid.map(str::trim)
         .filter(|value| !value.is_empty())
@@ -27,6 +52,28 @@ mod tests {
     fn normalizes_names() {
         assert_eq!(normalize_name("  Die   Ärzte  "), "die ärzte");
         assert_eq!(normalize_name("The Testers"), "the testers");
+    }
+
+    #[test]
+    fn song_keys_ignore_editions_but_keep_versions() {
+        for title in [
+            "In the Air Tonight",
+            "In The Air Tonight (2015 Remaster)",
+            "In the Air Tonight - 2015 Remastered",
+            "In the Air Tonight [Official Video] (feat. Nobody)",
+        ] {
+            assert_eq!(song_key(title), "in the air tonight");
+        }
+        assert_eq!(
+            song_key("Six Days (Remix) (feat. Mos Def)"),
+            "six days (remix)"
+        );
+        assert_eq!(
+            song_key("Six Days (Machinedrum Remix)"),
+            "six days (machinedrum remix)"
+        );
+        assert_eq!(song_key("Hurt (Live)"), "hurt (live)");
+        assert_eq!(song_key("Open (bracket"), "open (bracket");
     }
 
     #[test]

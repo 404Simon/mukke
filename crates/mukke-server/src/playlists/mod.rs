@@ -734,9 +734,22 @@ async fn put_like(
     auth: UserAuth,
     Path((kind, item_id)): Path<(LikeKind, Id)>,
 ) -> Result<Json<Like>, ApiError> {
-    let owner = user_id(&auth)?;
+    let created_at = like(&state, user_id(&auth)?, kind, item_id, now_ms()).await?;
+    Ok(Json(Like {
+        kind,
+        item_id,
+        created_at,
+    }))
+}
+
+pub(crate) async fn like(
+    state: &AppState,
+    owner: Id,
+    kind: LikeKind,
+    item_id: Id,
+    at: i64,
+) -> Result<i64, ApiError> {
     let kind_str = like_kind_str(kind);
-    let now = now_ms();
     let mut writer = state.db.writer.lock().await;
     let mut tx = writer.begin().await?;
     let inserted = sqlx::query!(
@@ -744,12 +757,12 @@ async fn put_like(
         owner,
         kind_str,
         item_id,
-        now
+        at
     )
     .execute(&mut *tx)
     .await?
     .rows_affected();
-    let created_at = if inserted > 0 {
+    if inserted > 0 {
         let seq = changes::record(
             &mut tx,
             "like",
@@ -761,7 +774,7 @@ async fn put_like(
         tx.commit().await?;
         drop(writer);
         state.bus.changed(seq, Some(owner));
-        now
+        Ok(at)
     } else {
         let created_at = sqlx::query_scalar!(
             r#"SELECT created_at AS "created_at!: i64" FROM likes
@@ -773,13 +786,8 @@ async fn put_like(
         .fetch_one(&mut *tx)
         .await?;
         tx.commit().await?;
-        created_at
-    };
-    Ok(Json(Like {
-        kind,
-        item_id,
-        created_at,
-    }))
+        Ok(created_at)
+    }
 }
 
 #[utoipa::path(

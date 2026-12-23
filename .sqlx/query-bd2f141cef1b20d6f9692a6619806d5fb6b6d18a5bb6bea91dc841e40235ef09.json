@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id AS \"user_id!: Id\", profile AS \"profile!: String\"\n           FROM soundcloud_accounts WHERE synced_at <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "profile!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "bd2f141cef1b20d6f9692a6619806d5fb6b6d18a5bb6bea91dc841e40235ef09"
+}

@@ -6,6 +6,7 @@ use common::fakes::Fakes;
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
 use mukke_api::ingest::{IngestJob, IngestKind, IngestSource, IngestStatus};
+use mukke_api::soundcloud::SoundcloudSync;
 use mukke_api::sync::{ChangeData, ChangeEntity, SyncResponse};
 use mukke_server::app::{self, AppState, Paths};
 use mukke_server::auth::extract::issue_token;
@@ -1430,4 +1431,123 @@ async fn live_download_creative_commons_track() {
         .await
         .expect("live lyrics");
     assert_eq!(lyrics_count, 1);
+}
+
+const SOUNDCLOUD_YTDLP: &str = r#"#!/usr/bin/env bash
+set -euo pipefail
+dir="$(dirname "$0")"
+out=""
+for last; do :; done
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o|--output) out="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+if [ -n "$out" ]; then
+  case "$last" in
+    *preview*|*gone*) echo "ERROR: Requested format is not available" >&2; exit 1 ;;
+  esac
+  mkdir -p "$(dirname "$out")"
+  cp "$dir/sample.opus" "${out//%(ext)s/opus}"
+  exit 0
+fi
+case "$last" in
+  https://soundcloud.com/secret/likes) echo "ERROR: HTTP Error 404: Not Found" >&2; exit 1 ;;
+  https://soundcloud.com/fan/likes)
+    echo '{"id":"9","url":"https://soundcloud.com/x/sets/mix","title":"A set"}'
+    echo '{"ie_key":"Soundcloud","id":"3","url":"https://soundcloud.com/label/open","title":"Noah - Blue"}'
+    echo '{"ie_key":"Soundcloud","id":"2","url":"https://soundcloud.com/label/preview","title":"Morning"}'
+    echo '{"ie_key":"Soundcloud","id":"1","url":"https://soundcloud.com/label/gone","title":"Gone"}' ;;
+  *open) echo '{"extractor_key":"Soundcloud","id":"3","title":"Noah - Blue","uploader":"Label","duration":2}' ;;
+  *preview) echo '{"extractor_key":"Soundcloud","id":"2","title":"Morning","uploader":"Label","artist":"The Testers","duration":2}' ;;
+  *gone) echo '{"extractor_key":"Soundcloud","id":"1","title":"Gone","uploader":"Label","duration":2}' ;;
+  *) echo '{"id":"fake-song","title":"Morning","artist":"The Testers","duration":2}' ;;
+esac
+"#;
+
+#[tokio::test]
+async fn soundcloud_likes_are_imported_and_liked() {
+    let env = FakeEnv::start().await;
+    env.write_script("yt-dlp", SOUNDCLOUD_YTDLP);
+    let mut clients = env.clients();
+    let musicbrainz = no_matches().await;
+    clients.musicbrainz_url = musicbrainz.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (user_id, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+
+    let secret = client
+        .put(app.url("/api/v1/soundcloud"))
+        .json(&json!({ "profile": "secret" }))
+        .send()
+        .await
+        .expect("connect");
+    assert_eq!(secret.status(), StatusCode::BAD_REQUEST);
+
+    let connected: SoundcloudSync = client
+        .put(app.url("/api/v1/soundcloud"))
+        .json(&json!({ "profile": "https://soundcloud.com/Fan/likes" }))
+        .send()
+        .await
+        .expect("connect")
+        .json()
+        .await
+        .expect("status");
+    assert_eq!(connected.profile.as_deref(), Some("fan"));
+    assert_eq!(connected.waiting + connected.imported, 3);
+
+    let started = Instant::now();
+    let done = loop {
+        let status: SoundcloudSync = client
+            .get(app.url("/api/v1/soundcloud"))
+            .send()
+            .await
+            .expect("status")
+            .json()
+            .await
+            .expect("status");
+        if status.waiting == 0 {
+            break status;
+        }
+        assert!(started.elapsed() < Duration::from_secs(40), "{status:?}");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    };
+    assert_eq!(done.imported, 2);
+    assert_eq!(done.failed.len(), 1);
+    assert_eq!(done.failed[0].title, "Gone");
+
+    let liked: Vec<(String, String)> = sqlx::query_as(
+        "SELECT t.title, a.name FROM likes l
+         JOIN tracks t ON t.id = l.item_id
+         JOIN track_artists ta ON ta.track_id = t.id
+         JOIN artists a ON a.id = ta.artist_id
+         WHERE l.user_id = ? ORDER BY l.created_at DESC",
+    )
+    .bind(user_id)
+    .fetch_all(&app.state.db.reader)
+    .await
+    .expect("likes");
+    assert_eq!(
+        liked,
+        [
+            ("Blue".to_owned(), "Noah".to_owned()),
+            ("Morning".to_owned(), "The Testers".to_owned())
+        ]
+    );
+    let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ingest_jobs")
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("jobs");
+    assert_eq!(jobs, 0);
+}
+
+async fn no_matches() -> MockServer {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/ws/2/.*"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "recordings": [] })))
+        .mount(&server)
+        .await;
+    server
 }

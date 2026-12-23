@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM soundcloud_likes WHERE user_id = ? AND status != 'imported'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "4715538339087a9fa41b68a61a7cc4a22d2ec7be5402fce08bf158e682329fb0"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO soundcloud_likes (user_id, soundcloud_id, url, title, liked_at)\n             VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "252d689735227cb38fc30b1798879e0942e73276fa68549bb7bdf64421bfd571"
+}

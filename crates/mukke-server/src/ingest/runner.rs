@@ -14,6 +14,7 @@ use crate::time::now_ms;
 use super::cancel::Cancel;
 use super::clients::Clients;
 use super::pipeline::{self, JobError};
+use super::soundcloud;
 use super::store::{self, ClaimedJob};
 
 const PUBLISH_INTERVAL: Duration = Duration::from_millis(250);
@@ -23,6 +24,7 @@ pub struct IngestRuntime {
     pub clients: Clients,
     cancellations: Mutex<HashMap<Id, Cancel>>,
     notify: tokio::sync::Notify,
+    pub(super) soundcloud: tokio::sync::Notify,
     publish_times: StdMutex<HashMap<Id, Instant>>,
     started: Mutex<bool>,
 }
@@ -39,6 +41,7 @@ pub(super) fn runtime(state: &AppState) -> Arc<IngestRuntime> {
                 clients: Clients::from_data_dir(&state.paths.data),
                 cancellations: Mutex::new(HashMap::new()),
                 notify: tokio::sync::Notify::new(),
+                soundcloud: tokio::sync::Notify::new(),
                 publish_times: StdMutex::new(HashMap::new()),
                 started: Mutex::new(false),
             })
@@ -239,6 +242,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
             worker(state_clone, runtime_clone).await;
         });
     }
+    tokio::spawn(soundcloud::run(state.clone(), Arc::clone(&runtime)));
     let state_cleanup = state.clone();
     tokio::spawn(async move {
         if let Err(error) = cleanup_expired_failed(&state_cleanup).await {
