@@ -801,8 +801,15 @@ dependencies = [
 name = "eternal-jni"
 version = "0.1.2"
 dependencies = [
- "eternal-core",
+ "eternal-walk",
  "jni",
+]
+
+[[package]]
+name = "eternal-walk"
+version = "0.1.1"
+dependencies = [
+ "eternal-core",
  "serde",
  "serde_json",
  "symphonia",
@@ -1994,6 +2001,7 @@ dependencies = [
 name = "mukke-api"
 version = "0.1.2"
 dependencies = [
+ "getrandom 0.3.4",
  "serde",
  "serde_json",
  "sqlx",

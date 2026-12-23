@@ -27,7 +27,7 @@ jobs:
           filters: |
             rust: ['crates/**', 'Cargo.*', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
             web: ['apps/web/**', 'openapi.json', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
-            android: ['apps/android/**', 'crates/eternal-jni/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
+            android: ['apps/android/**', 'crates/eternal-jni/**', 'crates/eternal-walk/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 
   rust:
     needs: changes
