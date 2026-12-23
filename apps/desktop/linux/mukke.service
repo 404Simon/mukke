@@ -1,0 +1,9 @@
+[Unit]
+Description=mukke player
+
+[Service]
+ExecStart=%h/.local/bin/mukke daemon
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
