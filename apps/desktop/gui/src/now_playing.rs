@@ -13,8 +13,8 @@ use crate::beat_map::{self, Mode};
 use crate::icons::Icon;
 use crate::menu::{Anchor, Menu};
 use crate::player_bar::{
-    artist_links, device_button, eternal_button, repeat_button, seek_stacked, shuffle_button,
-    transport, volume,
+    credits, device_button, eternal_button, repeat_button, seek_stacked, shuffle_button, transport,
+    volume,
 };
 use crate::queue;
 use crate::state::{Panel, Route, State};
@@ -371,7 +371,6 @@ fn controls(s: &State, p: &Palette, track: &Track, height: f32) -> El {
     } else {
         72.0
     };
-    let album = track.album_id;
     let id = track.id;
     let title = col()
         .grow(1.0)
@@ -384,26 +383,7 @@ fn controls(s: &State, p: &Palette, track: &Track, height: f32) -> El {
                 .wrap()
                 .max_lines(2),
         )
-        .child(
-            row()
-                .w_full()
-                .mt(4.0)
-                .child(artist_links(s, p, "stage", theme::LARGE, 0.8))
-                .child(text(" · ").font(theme::LARGE).color(p.wash(0.8)))
-                .child(hoverable(
-                    text(s.library.album_title(track).to_owned())
-                        .key("stage-album")
-                        .role("link")
-                        .font(theme::LARGE)
-                        .color(p.wash(0.8))
-                        .group_color(p.foreground)
-                        .cursor(Cursor::Pointer)
-                        .truncate()
-                        .on_press(move |s: &mut State, tx: &mut Tx| {
-                            s.open(Route::Album(album), tx);
-                        }),
-                )),
-        );
+        .child(credits(s, p, "stage-credits", theme::LARGE, 0.8, true).mt(4.0));
     let mut heading = row().w_full().gap(16.0).items_end().child(title);
     if !s.is_guest() {
         let liked = s.library.is_liked(LikeKind::Track, id);

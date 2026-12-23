@@ -1,7 +1,9 @@
 use mukke_api::entities::{DeviceClient, LikeKind};
 use mukke_api::realtime::RepeatMode;
 use mukke_desktop_core::protocol::{Control, EternalStatus};
-use rune::{Align, Cursor, Drag, El, Key, KeyEvent, Phase, Shape, Tx, col, el, row, text};
+use rune::{
+    Align, Cursor, Drag, El, Key, KeyEvent, Link, LinkPaint, Phase, Shape, Tx, col, el, row, text,
+};
 
 use crate::format::time;
 use crate::icons::Icon;
@@ -9,9 +11,7 @@ use crate::menu::{Anchor, Entry, Menu};
 use crate::state::{Panel, Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_PAGE, tabular};
 use crate::tracks::like_button;
-use crate::widgets::{
-    Variant, cover, hoverable, icon_button, pressable, slider, spinner, toggle_button,
-};
+use crate::widgets::{Variant, cover, icon_button, pressable, slider, spinner, toggle_button};
 
 pub const HEIGHT: f32 = 84.0;
 const MIN_LEVEL: f32 = 0.08;
@@ -115,7 +115,7 @@ fn track_info(s: &State, p: &Palette, with_like: bool) -> El {
                         .truncate()
                         .on_press(open),
                 )
-                .child(artist_links(s, p, "bar", theme::SMALL, 0.75)),
+                .child(credits(s, p, "bar-credits", theme::SMALL, 0.75, false)),
         );
     if with_like && !s.is_guest() {
         let liked = s.library.is_liked(LikeKind::Track, id);
@@ -124,34 +124,52 @@ fn track_info(s: &State, p: &Palette, with_like: bool) -> El {
     info
 }
 
-pub fn artist_links(
+pub fn credits(
     s: &State,
     p: &Palette,
-    scope: &str,
+    key: &'static str,
     font: rune::tok::TextStyle,
     strength: f32,
+    with_album: bool,
 ) -> El {
-    let ids = s
-        .track()
-        .map_or(&[][..], |track| track.artist_ids.as_slice());
-    let last = ids.len().saturating_sub(1);
-    row()
-        .shrink()
-        .children(ids.iter().enumerate().map(|(index, id)| {
-            let id = *id;
-            let separator = if index < last { ", " } else { "" };
-            hoverable(
-                text(format!("{}{separator}", s.library.artist_name(id)))
-                    .key(format!("{scope}-artist-{index}"))
-                    .role("link")
-                    .font(font)
-                    .color(p.wash(strength))
-                    .group_color(p.foreground)
-                    .cursor(Cursor::Pointer)
-                    .truncate()
-                    .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Artist(id), tx)),
-            )
-        }))
+    let Some(track) = s.track() else {
+        return el();
+    };
+    let artists = track
+        .artist_ids
+        .iter()
+        .map(|id| (s.library.artist_name(*id), Route::Artist(*id)));
+    let album = with_album.then(|| (s.library.album_title(track), Route::Album(track.album_id)));
+    let mut line = String::new();
+    let mut links = Vec::new();
+    let mut routes = Vec::new();
+    for (name, route) in artists.chain(album) {
+        if !line.is_empty() {
+            line.push_str(match route {
+                Route::Album(_) => " · ",
+                _ => ", ",
+            });
+        }
+        let start = line.len();
+        line.push_str(name);
+        let paint = LinkPaint::default()
+            .color(p.foreground)
+            .underline(p.foreground);
+        links.push(Link::new(start..line.len(), routes.len().to_string()).hover(paint));
+        routes.push(route);
+    }
+    let line = text(line)
+        .key(key)
+        .font(font)
+        .color(p.wash(strength))
+        .truncate()
+        .on_link(move |s: &mut State, index: &str, tx: &mut Tx| {
+            let index = index.parse::<usize>().ok();
+            if let Some(route) = index.and_then(|index| routes.get(index)) {
+                s.open(*route, tx);
+            }
+        });
+    links.into_iter().fold(line, El::link)
 }
 
 fn panel_toggle(s: &State, p: &Palette, panel: Panel, label: &str, icon: Icon) -> El {
