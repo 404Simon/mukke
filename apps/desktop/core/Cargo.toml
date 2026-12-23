@@ -1,0 +1,17 @@
+[package]
+name = "mukke-desktop-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+directories = "6"
+mukke-api.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+unicode-normalization = "0.1"
+
+[lints]
+workspace = true
