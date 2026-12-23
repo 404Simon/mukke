@@ -17,8 +17,9 @@ type Stream = std::os::unix::net::UnixStream;
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 const START_POLL: Duration = Duration::from_millis(10);
 
-type Answer = Result<Response, String>;
-type Waiting = Arc<Mutex<HashMap<u64, mpsc::Sender<Answer>>>>;
+pub type Answer = Result<Response, String>;
+type Callback = Box<dyn FnOnce(Answer) + Send>;
+type Waiting = Arc<Mutex<HashMap<u64, Callback>>>;
 
 pub struct Client {
     stream: Mutex<Stream>,
@@ -47,8 +48,9 @@ impl Client {
             for line in reader.lines().map_while(Result::ok) {
                 match serde_json::from_str(&line) {
                     Ok(Frame::Reply { id, result }) => {
-                        if let Some(sender) = lock(&replies).remove(&id) {
-                            let _ = sender.send(result);
+                        let callback = lock(&replies).remove(&id);
+                        if let Some(callback) = callback {
+                            callback(result);
                         }
                     }
                     Ok(Frame::Event(event)) => on_event(event),
@@ -65,20 +67,27 @@ impl Client {
     }
 
     pub fn request(&self, request: Request) -> Result<Response> {
-        self.send(request)?
+        let (sender, receiver) = mpsc::channel();
+        self.send(request, move |answer| {
+            let _ = sender.send(answer);
+        })?;
+        receiver
             .recv()
             .context("the daemon closed the connection")?
             .map_err(|message| anyhow!(message))
     }
 
-    pub fn send(&self, request: Request) -> Result<mpsc::Receiver<Answer>> {
+    pub fn send(
+        &self,
+        request: Request,
+        on_answer: impl FnOnce(Answer) + Send + 'static,
+    ) -> Result<()> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let mut line = serde_json::to_vec(&Envelope { id, request })?;
         line.push(b'\n');
-        let (sender, receiver) = mpsc::channel();
-        lock(&self.waiting).insert(id, sender);
+        lock(&self.waiting).insert(id, Box::new(on_answer));
         lock(&self.stream).write_all(&line)?;
-        Ok(receiver)
+        Ok(())
     }
 }
 

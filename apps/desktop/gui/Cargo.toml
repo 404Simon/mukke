@@ -1,0 +1,22 @@
+[package]
+name = "mukke-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+icondata_core = "0.1"
+icondata_lu = "0.1"
+mukke-api.workspace = true
+mukke-desktop-core.workspace = true
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+sha2 = "0.10"
+
+[lints]
+workspace = true
