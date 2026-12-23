@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(SUM(status = 'imported'), 0) AS \"imported!: i64\",\n                  COALESCE(SUM(status = 'waiting'), 0) AS \"waiting!: i64\"\n           FROM soundcloud_likes WHERE user_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "imported!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "waiting!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b8069bf9ac62b906efb6fa4678a5ecba06b2c2bfc8ca15dc4c017aed7c356005"
+}

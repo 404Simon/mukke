@@ -3,6 +3,7 @@
 Self-hosted music server with a web app and an Android app.
 
 - Downloads from YouTube Music or any URL yt-dlp supports, and accepts uploads.
+- Keeps your public SoundCloud likes in sync.
 - Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
 - Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.
 - Moves playback between your devices with Connect.

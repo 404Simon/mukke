@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM soundcloud_accounts WHERE user_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "f34db2ef4abb9fca6f2cb9b9aa8cdace1848a8e70efb2efba228f6b8f10759c6"
+}

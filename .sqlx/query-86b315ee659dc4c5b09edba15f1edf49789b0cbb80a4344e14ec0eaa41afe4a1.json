@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE soundcloud_likes SET status = 'imported', track_id = ?, error = NULL\n         WHERE user_id = ? AND soundcloud_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "86b315ee659dc4c5b09edba15f1edf49789b0cbb80a4344e14ec0eaa41afe4a1"
+}

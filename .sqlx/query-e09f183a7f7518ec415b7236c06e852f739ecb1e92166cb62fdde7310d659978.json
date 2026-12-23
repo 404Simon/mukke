@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT track_id AS \"track_id!: Id\" FROM soundcloud_likes\n           WHERE soundcloud_id = ? AND track_id IS NOT NULL LIMIT 1",
+  "describe": {
+    "columns": [
+      {
+        "name": "track_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e09f183a7f7518ec415b7236c06e852f739ecb1e92166cb62fdde7310d659978"
+}

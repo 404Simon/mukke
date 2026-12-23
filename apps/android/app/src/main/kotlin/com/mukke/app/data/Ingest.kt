@@ -62,6 +62,15 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
         store(api.execute(request) { AppJson.decodeFromString(it.body.string()) })
     }
 
+    suspend fun soundcloud(): SoundcloudSync = api.get(api.url("soundcloud"))
+
+    suspend fun connectSoundcloud(profile: String): SoundcloudSync =
+        api.exchange("PUT", api.url("soundcloud"), ConnectSoundcloud(profile))
+
+    suspend fun syncSoundcloud() = api.send("POST", api.url("soundcloud/sync"))
+
+    suspend fun disconnectSoundcloud() = api.send("DELETE", api.url("soundcloud"))
+
     fun clear() {
         current.value = emptyList()
     }

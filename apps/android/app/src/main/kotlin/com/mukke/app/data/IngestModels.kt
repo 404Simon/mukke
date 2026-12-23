@@ -109,3 +109,18 @@ data class IngestAlbumTrack(
     val durationMs: Long? = null,
     val trackNumber: Int? = null,
 )
+
+@Serializable
+data class SoundcloudFailure(val title: String, val url: String, val error: String)
+
+@Serializable
+data class SoundcloudSync(
+    val profile: String? = null,
+    val error: String? = null,
+    val imported: Int,
+    val waiting: Int,
+    val failed: List<SoundcloudFailure>,
+)
+
+@Serializable
+data class ConnectSoundcloud(val profile: String)

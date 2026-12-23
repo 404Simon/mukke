@@ -3,6 +3,7 @@ mod clients;
 mod musicbrainz;
 mod pipeline;
 mod runner;
+mod soundcloud;
 mod store;
 mod tag;
 
@@ -57,6 +58,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(get_job))
         .routes(routes!(retry_job))
         .routes(routes!(cancel_job))
+        .merge(soundcloud::router())
 }
 
 fn user_id(auth: &UserAuth) -> Result<Id, ApiError> {

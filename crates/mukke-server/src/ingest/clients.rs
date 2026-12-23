@@ -470,6 +470,7 @@ impl YtDlp for CliYtDlp {
             let args = vec![
                 OsString::from("--dump-json"),
                 OsString::from("--no-playlist"),
+                OsString::from("--ignore-no-formats-error"),
                 OsString::from("--no-warnings"),
                 OsString::from(url),
             ];
@@ -504,7 +505,7 @@ impl YtDlp for CliYtDlp {
         Box::pin(async move {
             let args = vec![
                 OsString::from("-f"),
-                OsString::from("bestaudio"),
+                OsString::from("bestaudio[format_id!*=preview]"),
                 OsString::from("--no-playlist"),
                 OsString::from("--no-progress"),
                 OsString::from("--continue"),

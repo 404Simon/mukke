@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title AS \"title!: String\", url AS \"url!: String\", COALESCE(error, '') AS \"error!: String\"\n           FROM soundcloud_likes WHERE user_id = ? AND status = 'failed'\n           ORDER BY liked_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "title!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "url!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "error!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7002d74b4c00f211453e3563460e094f1f560b95c862ce7b81737a5282c19841"
+}

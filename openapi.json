@@ -1331,6 +1331,81 @@
         }
       }
     },
+    "/api/v1/soundcloud": {
+      "get": {
+        "tags": [
+          "ingest"
+        ],
+        "operationId": "soundcloud_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundcloudSync"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ingest"
+        ],
+        "operationId": "connect_soundcloud",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectSoundcloud"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundcloudSync"
+                }
+              }
+            }
+          },
+          "400": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "ingest"
+        ],
+        "operationId": "disconnect_soundcloud",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/soundcloud/sync": {
+      "post": {
+        "tags": [
+          "ingest"
+        ],
+        "operationId": "sync_soundcloud",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundcloudSync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stats/top": {
       "get": {
         "tags": [
@@ -1982,6 +2057,17 @@
             }
           }
         ]
+      },
+      "ConnectSoundcloud": {
+        "type": "object",
+        "required": [
+          "profile"
+        ],
+        "properties": {
+          "profile": {
+            "type": "string"
+          }
+        }
       },
       "CreateGuestPin": {
         "type": "object",
@@ -3680,6 +3766,68 @@
           "volume": {
             "type": "number",
             "format": "double"
+          }
+        }
+      },
+      "SoundcloudFailure": {
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "SoundcloudSync": {
+        "type": "object",
+        "required": [
+          "imported",
+          "waiting",
+          "failed"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SoundcloudFailure"
+            }
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "syncedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "waiting": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
