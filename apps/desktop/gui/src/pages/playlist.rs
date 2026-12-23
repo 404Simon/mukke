@@ -92,7 +92,9 @@ pub fn delete(s: &mut State, playlist: Id, tx: &mut Tx) {
         None,
         None,
     );
-    s.open(Route::Playlists, tx);
+    if s.route == Route::Playlist(playlist) {
+        s.open(Route::Playlists, tx);
+    }
 }
 
 fn item_ids(s: &State, playlist: Id) -> Vec<Id> {

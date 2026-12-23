@@ -148,16 +148,19 @@ impl State {
     pub fn receive(&mut self, event: Event, tx: &mut Tx) {
         match event {
             Event::Account(account) => {
-                self.account = account;
-                self.pages = Pages::default();
-                self.ingest = Ingest::default();
+                self.daemon = Daemon::Ready;
+                self.login.stop();
+                if account != self.account {
+                    self.account = account;
+                    self.start_over();
+                }
             }
             Event::Connection(connection) => {
                 let came_online = connection.online && !self.connection.online;
                 self.connection = connection;
                 if came_online {
                     if let Some(artwork) = &self.artwork {
-                        artwork.forget_failures();
+                        artwork.forget_unfinished();
                     }
                     self.load_page(tx);
                     self.now_playing.forget_failures();
@@ -175,15 +178,17 @@ impl State {
             Event::Library(data) => {
                 self.library = Rc::new(Library::new(data));
                 self.index = OnceCell::new();
-                self.pages.library_changed();
             }
             Event::Queue(queue) => self.queue = queue,
             Event::Playback(playback) => {
                 if playback.volume > 0.0 {
                     self.audible_volume = playback.volume;
                 }
-                self.playback = Some(playback);
-                self.daemon = Daemon::Ready;
+                let before = self.playback.replace(playback);
+                let now = self.playback.as_ref().and_then(|now| now.track_id);
+                if before.and_then(|before| before.track_id) != now {
+                    self.seek_preview = None;
+                }
                 self.load_now_playing();
             }
             Event::Beat(beat) => {
@@ -200,8 +205,30 @@ impl State {
         }
     }
 
-    pub fn lost_daemon(&mut self, message: String, _: &mut Tx) {
+    fn start_over(&mut self) {
+        self.pages = Pages::default();
+        self.ingest = Ingest::default();
+        self.now_playing = NowPlaying::default();
+        self.route = Route::Home;
+        self.back.clear();
+        self.now_playing_open = false;
+        self.panel = None;
+        self.menu = None;
+        self.dialog = None;
+        self.palette = None;
+    }
+
+    pub fn lost_daemon(&mut self, message: String) {
         self.daemon = Daemon::Lost(message);
+    }
+
+    pub fn disconnected(&mut self) {
+        self.daemon = Daemon::Connecting;
+        self.connection = Connection::default();
+        self.now_playing.forget_loads();
+        if let Some(artwork) = &self.artwork {
+            artwork.forget_unfinished();
+        }
     }
 
     pub fn link(&self) -> &Link {
@@ -280,6 +307,7 @@ impl State {
     pub fn show_panel(&mut self, panel: Panel) {
         self.panel = Some(panel);
         self.last_panel = panel;
+        self.now_playing.lose_line();
         self.load_now_playing();
     }
 
@@ -437,10 +465,10 @@ impl State {
             ingest::search(self);
             changed = true;
         }
+        changed |= self.follow_lyrics(tx);
         if self.is_playing() {
             if self.next_tick <= now {
                 self.next_tick = now + TICK_SECONDS;
-                self.follow_lyrics(tx);
                 changed = true;
             }
             tx.wake_at(self.next_tick);

@@ -146,9 +146,9 @@ impl Artwork {
         decoding.len() != waiting
     }
 
-    pub fn forget_failures(&self) {
+    pub fn forget_unfinished(&self) {
         self.entries
             .borrow_mut()
-            .retain(|_, entry| !matches!(entry.slot, Slot::Failed));
+            .retain(|_, entry| matches!(entry.slot, Slot::Loaded(_)));
     }
 }

@@ -193,7 +193,6 @@ impl TrackList {
             s.pages.select(&self.items, self.items[index], mods.shift);
             return;
         }
-        s.pages.focused_row = Some(index);
         s.play(self.ids.to_vec(), index, &*self.label);
     }
 
@@ -499,15 +498,18 @@ pub fn sort_header(list: &TrackList, sort: TrackSort, descending: bool) -> El {
     if list.selectable {
         header = header.child(el().w(24.0));
     }
-    header
-        .child(el().w(CONTROL))
-        .child(
+    if list.width >= SHOWS_LIKE {
+        header = header.child(el().w(CONTROL));
+    }
+    if list.width >= SHOWS_DURATION {
+        header = header.child(
             row()
                 .w(44.0)
                 .justify_end()
                 .child(cell("Duration", TrackSort::Duration)),
-        )
-        .child(el().w(CONTROL).mr(-6.0))
+        );
+    }
+    header.child(el().w(CONTROL).mr(-6.0))
 }
 
 pub fn enqueue(s: &mut State, track_ids: Vec<Id>, mode: EnqueueMode, tx: &mut Tx) {

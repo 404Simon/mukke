@@ -27,6 +27,11 @@ use crate::widgets::{
 
 pub const LYRICS_VIEW: &str = "lyrics-view";
 const LONG_TITLE: usize = 22;
+const CONTROLS_HEIGHT: f32 = 318.0;
+const SMALLEST_COVER: f32 = 80.0;
+const SIDE_BY_SIDE: f32 = 900.0;
+const TALL: f32 = 800.0;
+const SHOWS_VOLUME: f32 = 860.0;
 const JUMP_SECONDS: f64 = 9.0;
 
 pub enum Load<T> {
@@ -70,7 +75,7 @@ impl<T> Keyed<T> {
         }
     }
 
-    fn load(&self) -> Option<&Load<T>> {
+    pub fn load(&self) -> Option<&Load<T>> {
         self.0.as_ref().map(|(_, load)| load)
     }
 
@@ -127,6 +132,18 @@ impl NowPlaying {
         self.map.forget_failure();
     }
 
+    pub fn forget_loads(&mut self) {
+        self.waveform = Keyed::default();
+        self.lyrics = Keyed::default();
+        self.similar = Keyed::default();
+        self.map = Keyed::default();
+    }
+
+    pub fn lose_line(&mut self) {
+        self.active_line = None;
+        self.scrolled_by_hand = false;
+    }
+
     pub fn jumped(&mut self, beat: Beat, now: f64) {
         self.jumps.retain(|jump| now - jump.at < JUMP_SECONDS);
         if let Some(from) = beat.jumped_from
@@ -153,7 +170,7 @@ impl State {
     pub fn open_now_playing(&mut self) {
         if self.track().is_some() {
             self.now_playing_open = true;
-            self.now_playing.active_line = None;
+            self.now_playing.lose_line();
             self.load_now_playing();
         }
     }
@@ -174,8 +191,7 @@ impl State {
                 });
         }
         if self.shows(Panel::Lyrics) && self.now_playing.lyrics.begin(id) {
-            self.now_playing.active_line = None;
-            self.now_playing.scrolled_by_hand = false;
+            self.now_playing.lose_line();
             self.link()
                 .send(Request::Lyrics(id), move |s: &mut State, answer, _| {
                     let result = unwrap(answer, |response| match response {
@@ -210,9 +226,9 @@ impl State {
         }
     }
 
-    pub fn follow_lyrics(&mut self, tx: &mut Tx) {
+    pub fn follow_lyrics(&mut self, tx: &mut Tx) -> bool {
         if !self.shows(Panel::Lyrics) {
-            return;
+            return false;
         }
         let Some(lyrics) = self
             .now_playing
@@ -220,7 +236,7 @@ impl State {
             .ready()
             .filter(|lyrics| lyrics.synced)
         else {
-            return;
+            return false;
         };
         let position = self.position_ms();
         let active = lyrics
@@ -228,12 +244,13 @@ impl State {
             .iter()
             .rposition(|line| line.time_ms.is_some_and(|time| time <= position));
         if active == self.now_playing.active_line {
-            return;
+            return false;
         }
         self.now_playing.active_line = active;
         if !self.now_playing.scrolled_by_hand {
             self.scroll_to_line(tx);
         }
+        true
     }
 
     fn scroll_to_line(&self, tx: &mut Tx) {
@@ -265,6 +282,9 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
         );
     };
     let artwork = s.library.track_artwork(track);
+    let stacked = width < SIDE_BY_SIDE;
+    let below = if height >= TALL { height * 0.4 } else { 0.0 };
+    let has_panel = !stacked || below > 0.0;
     let tabs = [
         (Panel::Lyrics, "Lyrics", Icon::Mic),
         (Panel::Queue, "Queue", Icon::ListMusic),
@@ -273,7 +293,7 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
     ];
     let tabs = tabs
         .into_iter()
-        .filter(|(tab, ..)| *tab != Panel::Similar || s.connection.similar)
+        .filter(|(tab, ..)| has_panel && (*tab != Panel::Similar || s.connection.similar))
         .map(|(tab, label, icon)| {
             pill(
                 &p,
@@ -284,6 +304,7 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
             )
             .on_press(move |s: &mut State| {
                 s.now_playing.tab = tab;
+                s.now_playing.lose_line();
                 s.load_now_playing();
             })
         });
@@ -304,41 +325,53 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
             .on_press(|s: &mut State| s.now_playing_open = false),
         )
         .child(row().gap(6.0).children(tabs));
-    let inner = width - width * 0.08 - width * 0.05;
-    let left = inner * 5.0 / 11.0;
-    let right = inner - left;
     let body = height - 72.0 - 24.0;
-    let controls_height = 318.0;
-    let picture = left.min(body - controls_height).max(120.0);
+    let (left, stage, panel_size) = if stacked {
+        let left = width * 0.92;
+        (left, body - below, (left, below))
+    } else {
+        let inner = width - width * 0.08 - width * 0.05;
+        let left = inner * 5.0 / 11.0;
+        (left, body, (inner - left, body))
+    };
+    let picture = left.min(stage - CONTROLS_HEIGHT);
+    let mut player = col().w(left).h(stage).justify_end();
+    if picture >= SMALLEST_COVER {
+        player = player.child(
+            cover(s, &p, artwork, &track.title, picture)
+                .key(format!("stage-cover-{}", track.album_id))
+                .radius(16.0)
+                .box_shadow(shadow(dark, true)),
+        );
+    }
+    let player = with_menu(
+        player.child(controls(s, &p, track, left, stage)),
+        current_entries,
+    );
+    let content = if stacked {
+        col()
+    } else {
+        row().gap(width * 0.05)
+    };
+    let mut content = content
+        .size(width, height)
+        .absolute(0.0, 0.0)
+        .px(width * 0.04)
+        .pt(72.0)
+        .pb(24.0)
+        .child(player);
+    if has_panel {
+        let (width, height) = panel_size;
+        content = content.child(el().size(width, height).child(panel(
+            s,
+            &p,
+            s.now_playing.tab,
+            width,
+            height,
+        )));
+    }
     root.child(backdrop(s, &p, artwork, width, height))
-        .child(
-            row()
-                .size(width, height)
-                .absolute(0.0, 0.0)
-                .px(width * 0.04)
-                .pt(72.0)
-                .pb(24.0)
-                .gap(width * 0.05)
-                .child(with_menu(
-                    col()
-                        .w(left)
-                        .h(body)
-                        .justify_end()
-                        .child(
-                            cover(s, &p, artwork, &track.title, picture)
-                                .key(format!("stage-cover-{}", track.album_id))
-                                .radius(16.0)
-                                .box_shadow(shadow(dark, true)),
-                        )
-                        .child(controls(s, &p, track, height)),
-                    current_entries,
-                ))
-                .child(
-                    el().w(right)
-                        .h(body)
-                        .child(panel(s, &p, s.now_playing.tab, right, body)),
-                ),
-        )
+        .child(content)
         .child(header)
 }
 
@@ -366,8 +399,8 @@ fn backdrop(s: &State, p: &Palette, artwork: Option<Id>, width: f32, height: f32
         )
 }
 
-fn controls(s: &State, p: &Palette, track: &Track, height: f32) -> El {
-    let size = if track.title.chars().count() > LONG_TITLE {
+fn controls(s: &State, p: &Palette, track: &Track, width: f32, height: f32) -> El {
+    let size = if track.title.chars().count() > LONG_TITLE || width < 360.0 {
         48.0
     } else {
         72.0
@@ -415,7 +448,7 @@ fn controls(s: &State, p: &Palette, track: &Track, height: f32) -> El {
                         .children(device_button(s, p, "stage-devices")),
                 ),
         );
-    if height >= 960.0 {
+    if height >= SHOWS_VOLUME {
         element = element.child(volume(s, p, "stage", 160.0).self_center());
     }
     element
@@ -549,6 +582,16 @@ fn similar(s: &State, p: &Palette, width: f32, height: f32) -> El {
         centered(width, height, state)
     };
     let ids = match s.now_playing.similar.load() {
+        Some(Load::Failed) => {
+            let state = empty_state(
+                p,
+                Some(Icon::AudioLines),
+                "Couldn't load similar songs",
+                "Try again when the connection is back.",
+                None,
+            );
+            return centered(width, height, state);
+        }
         Some(Load::Ready(ids)) if !ids.is_empty() => Rc::clone(ids),
         Some(Load::Loading) => return centered(width, height, centered_spinner(p)),
         _ => return nothing(),

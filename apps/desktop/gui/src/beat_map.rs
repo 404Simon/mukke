@@ -6,7 +6,7 @@ use mukke_desktop_core::protocol::EternalStatus;
 use rune::{Color, El, LineCap, Shape, canvas_with, col, el, row, text};
 
 use crate::icons::Icon;
-use crate::now_playing::panel_title;
+use crate::now_playing::{Load, panel_title};
 use crate::state::State;
 use crate::theme::{self, Palette, tabular};
 use crate::widgets::{Button, Size, Variant, empty_state, spinner};
@@ -165,6 +165,13 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
             );
         }
         EternalStatus::Loading | EternalStatus::Ready => {}
+    }
+    if matches!(s.now_playing.map.load(), Some(Load::Failed)) {
+        return message(
+            "Couldn't load the beat map",
+            "Try again when the connection is back.",
+            None,
+        );
     }
     let Some(map) = s.now_playing.map.ready() else {
         return centered(

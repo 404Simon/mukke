@@ -22,6 +22,12 @@ pub struct Login {
     error: Option<String>,
 }
 
+impl Login {
+    pub fn stop(&mut self) {
+        self.busy = false;
+    }
+}
+
 pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
     let form = el().center().child(form(&s.login, p));
     if width < TWO_COLUMNS {

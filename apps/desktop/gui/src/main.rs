@@ -70,7 +70,7 @@ fn on_shortcut(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
         return true;
     }
     let is_space = event.key == Key::Text(" ".to_owned()) && event.mods == Mods::default();
-    if is_space && takes_keys(s) && !tx.text_focused() && !tx.focus_visible() {
+    if is_space && takes_keys(s) && !tx.text_focused() {
         if !tx.key_repeat() {
             s.control(Control::Toggle);
         }

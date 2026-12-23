@@ -1,4 +1,7 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::sleep;
+use std::time::Duration;
 
 use mukke_desktop_core::client::{Answer, Client};
 use mukke_desktop_core::protocol::{Control, Event, Method, Request, Response};
@@ -8,9 +11,12 @@ use serde_json::Value;
 
 use crate::state::State;
 
+const RECONNECT_DELAY: Duration = Duration::from_secs(1);
+const ATTEMPTS_BEFORE_START: u32 = 3;
+
 #[derive(Clone)]
 pub struct Link {
-    client: Arc<OnceLock<Client>>,
+    client: Arc<Mutex<Option<Arc<Client>>>>,
     handle: AppHandle<State>,
 }
 
@@ -21,30 +27,55 @@ impl Link {
             handle,
         };
         let connecting = link.clone();
-        std::thread::spawn(move || connecting.connect());
+        std::thread::spawn(move || connecting.stay_connected());
         link
     }
 
-    fn connect(&self) {
-        let events = self.handle.clone();
-        let connected = Client::connect_or_start(move |event: Event| {
-            events.update(move |state, tx| state.receive(event, tx));
-        });
-        match connected {
-            Ok(client) => {
-                let subscribed = client.send(Request::Subscribe, |_| {});
-                let _ = self.client.set(client);
-                if let Err(error) = subscribed {
-                    self.report(error.to_string());
+    fn stay_connected(&self) {
+        let mut failures = ATTEMPTS_BEFORE_START;
+        loop {
+            match self.connect(failures >= ATTEMPTS_BEFORE_START) {
+                Ok(closed) => {
+                    let _ = closed.recv();
+                    *self.client() = None;
+                    self.handle.update(|state, _| state.disconnected());
+                    failures = 0;
+                }
+                Err(error) => {
+                    if failures >= ATTEMPTS_BEFORE_START {
+                        self.report(error.to_string());
+                    }
+                    failures += 1;
                 }
             }
-            Err(error) => self.report(error.to_string()),
+            sleep(RECONNECT_DELAY);
         }
+    }
+
+    fn connect(&self, may_start: bool) -> anyhow::Result<Receiver<()>> {
+        let events = self.handle.clone();
+        let (open, closed) = channel::<()>();
+        let on_event = move |event: Event| {
+            let _ = &open;
+            events.update(move |state, tx| state.receive(event, tx));
+        };
+        let client = Arc::new(if may_start {
+            Client::connect_or_start(on_event)?
+        } else {
+            Client::connect(on_event)?
+        });
+        *self.client() = Some(Arc::clone(&client));
+        client.send(Request::Subscribe, |_| {})?;
+        Ok(closed)
+    }
+
+    fn client(&self) -> MutexGuard<'_, Option<Arc<Client>>> {
+        self.client.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn report(&self, message: String) {
         self.handle
-            .update(move |state, tx| state.lost_daemon(message, tx));
+            .update(move |state, _| state.lost_daemon(message));
     }
 
     pub fn send(
@@ -53,13 +84,11 @@ impl Link {
         on_answer: impl FnOnce(&mut State, Answer, &mut Tx) + Send + 'static,
     ) {
         let handle = self.handle.clone();
-        let sent = self.client.get().map(|client| {
-            client.send(request, move |answer| {
+        let client = self.client().clone();
+        if let Some(client) = client {
+            let _ = client.send(request, move |answer| {
                 handle.update(move |state, tx| on_answer(state, answer, tx));
-            })
-        });
-        if let Some(Err(error)) = sent {
-            self.report(error.to_string());
+            });
         }
     }
 

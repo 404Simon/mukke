@@ -41,7 +41,6 @@ pub struct Pages {
     offsets: Rc<RefCell<HashMap<Route, f32>>>,
     selection: HashSet<Id>,
     anchor: Option<Id>,
-    pub focused_row: Option<usize>,
     pub drop_target: Option<Id>,
     pub sort_target: Option<Id>,
     pub album_filter: TextEdit,
@@ -67,7 +66,6 @@ impl Default for Pages {
             offsets: Rc::default(),
             selection: HashSet::new(),
             anchor: None,
-            focused_row: None,
             drop_target: None,
             sort_target: None,
             album_filter: TextEdit::default(),
@@ -89,10 +87,6 @@ impl Default for Pages {
 }
 
 impl Pages {
-    pub fn library_changed(&mut self) {
-        self.playlist.reset();
-    }
-
     pub fn is_selected(&self, item: Id) -> bool {
         self.selection.contains(&item)
     }
@@ -104,7 +98,6 @@ impl Pages {
     pub fn clear_selection(&mut self) {
         self.selection.clear();
         self.anchor = None;
-        self.focused_row = None;
     }
 
     pub fn toggle_selected(&mut self, item: Id) {
