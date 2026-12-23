@@ -19,6 +19,7 @@ const PANEL_WIDTH: f32 = 384.0;
 const SIDEBAR_MIN: f32 = 200.0;
 const SIDEBAR_MAX: f32 = 420.0;
 const TOAST_WIDTH: f32 = 384.0;
+const NARROWEST_PAGE: f32 = 420.0;
 
 #[derive(Clone, Copy)]
 pub struct Frame {
@@ -79,7 +80,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     };
     let mut root = root.child(content);
     if let Some(palette) = &s.palette {
-        root = root.child(palette.view(s, &p, height));
+        root = root.child(palette.view(s, &p, width, height));
     }
     if let Some(dialog) = &s.dialog {
         root = root.child(dialog.view(s, &p));
@@ -117,12 +118,18 @@ fn signed_in(s: &State, p: &Palette, width: f32, height: f32) -> El {
     } else {
         s.settings.sidebar_width.clamp(SIDEBAR_MIN, SIDEBAR_MAX)
     };
-    let panel = s.panel.map(|panel| (panel, PANEL_WIDTH.min(width * 0.42)));
     let lead = if navigation > 0.0 {
         navigation + GAP
     } else {
         GAP
     };
+    let free = width - lead - GAP;
+    let panel = s.panel.map(|panel| {
+        let beside = PANEL_WIDTH.min(width * 0.42);
+        let fits = free - beside - GAP >= NARROWEST_PAGE;
+        (panel, if fits { beside } else { free })
+    });
+    let covers_page = panel.is_some_and(|(_, width)| width >= free);
     let trail = panel.map_or(0.0, |(_, width)| width + GAP);
     let frame = Frame {
         width: width - lead - trail - GAP,
@@ -138,18 +145,21 @@ fn signed_in(s: &State, p: &Palette, width: f32, height: f32) -> El {
     } else {
         body = body.child(el().w(GAP));
     }
-    body = body.child(
-        el().key("page-frame")
-            .size(frame.width, frame.height)
-            .clip_rounded(RADIUS_PAGE)
-            .fill(p.background)
-            .child(pages::view(s, p, frame))
-            .child(topbar(s, p, frame.width, rail)),
-    );
+    if !covers_page {
+        body = body.child(
+            el().key("page-frame")
+                .size(frame.width, frame.height)
+                .clip_rounded(RADIUS_PAGE)
+                .fill(p.background)
+                .child(pages::view(s, p, frame))
+                .child(topbar(s, p, frame.width, rail)),
+        );
+    }
     if let Some((panel, width)) = panel {
-        body = body
-            .child(el().w(GAP))
-            .child(side_panel(s, p, panel, width, frame.height));
+        if !covers_page {
+            body = body.child(el().w(GAP));
+        }
+        body = body.child(side_panel(s, p, panel, width, frame.height));
     }
     col().size(width, height).child(body).child(
         player_bar::view(s, p.dark, width - GAP * 2.0)
@@ -561,6 +571,7 @@ pub fn page_header(p: &Palette, title: &str, meta: Option<String>, tools: Vec<El
         .pt(TOPBAR + 8.0)
         .pb(20.0)
         .gap(24.0)
+        .flex_wrap()
         .items_end()
         .justify_between()
         .child(heading)

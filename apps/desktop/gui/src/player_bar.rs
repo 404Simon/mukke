@@ -45,6 +45,7 @@ pub fn view(s: &State, dark: bool, width: f32) -> El {
     if width >= 1152.0 {
         tools = tools.child(volume(s, &p, "bar", 96.0).ml(4.0));
     }
+    let roomy = width >= 720.0;
     let gap = if width >= 1024.0 { 32.0 } else { 16.0 };
     row()
         .key("player-bar")
@@ -66,11 +67,11 @@ pub fn view(s: &State, dark: bool, width: f32) -> El {
                     row()
                         .gap(4.0)
                         .items_center()
-                        .child(shuffle_button(s, &p, "bar-shuffle"))
+                        .children(roomy.then(|| shuffle_button(s, &p, "bar-shuffle")))
                         .child(transport(s, &p, "bar", false))
-                        .child(repeat_button(s, &p, "bar-repeat")),
+                        .children(roomy.then(|| repeat_button(s, &p, "bar-repeat"))),
                 )
-                .child(seek_inline(s, &p)),
+                .child(seek_inline(s, &p, roomy)),
         )
         .child(tools)
 }
@@ -352,16 +353,16 @@ fn clock(p: &Palette, milliseconds: i64) -> El {
         .color(p.wash(0.8))
 }
 
-fn seek_inline(s: &State, p: &Palette) -> El {
+fn seek_inline(s: &State, p: &Palette, with_clocks: bool) -> El {
     let (ratio, position, duration) = progress(s);
     row()
         .grow(1.0)
         .shrink()
         .gap(12.0)
         .items_center()
-        .child(clock(p, position).w(40.0).align(Align::End))
+        .children(with_clocks.then(|| clock(p, position).w(40.0).align(Align::End)))
         .child(waveform(s, p, "bar-seek", ratio, 40.0, 2.0).grow(1.0))
-        .child(clock(p, duration).w(40.0))
+        .children(with_clocks.then(|| clock(p, duration).w(40.0)))
 }
 
 pub fn seek_stacked(s: &State, p: &Palette) -> El {
@@ -452,7 +453,7 @@ fn waveform(s: &State, p: &Palette, key: &str, ratio: f32, height: f32, bar: f32
             s.seek_preview = Some(at);
             if drag.phase == Phase::Up {
                 s.seek_preview = None;
-                if !drag.escaped {
+                if !drag.cancelled() {
                     s.seek_to_ratio(at);
                 }
             }

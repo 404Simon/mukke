@@ -93,7 +93,10 @@ fn load_plays(s: &mut State, before: Option<String>) {
                     history.cursor = page.next_cursor;
                     history.loaded = true;
                 }
-                Err(error) => history.error = Some(error),
+                Err(error) => {
+                    history.error = Some(error);
+                    history.cursor = before;
+                }
             }
         },
     );

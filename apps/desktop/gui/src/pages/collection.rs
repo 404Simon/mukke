@@ -89,11 +89,23 @@ pub fn header(
                 .shrink()
                 .gap(16.0)
                 .child(
-                    col()
-                        .w_full()
-                        .child(heading)
-                        .child(row().mt(10.0).gap(8.0).items_center().children(meta)),
+                    col().w_full().child(heading).child(
+                        row()
+                            .w_full()
+                            .mt(10.0)
+                            .gap(8.0)
+                            .flex_wrap()
+                            .items_center()
+                            .children(meta),
+                    ),
                 )
-                .child(row().gap(8.0).items_center().children(actions)),
+                .child(
+                    row()
+                        .w_full()
+                        .gap(8.0)
+                        .flex_wrap()
+                        .items_center()
+                        .children(actions),
+                ),
         )
 }

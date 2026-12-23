@@ -100,7 +100,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         .filter(|album| seen.insert(*album))
         .take(TILES)
         .collect();
-    let columns = if frame.width >= 1024.0 { 4 } else { 2 };
+    let columns = columns(frame.width, 4);
     let tile_width =
         (frame.width - GUTTER * 2.0 - TILE_GAP * (columns as f32 - 1.0)) / columns as f32;
     let tile_rows = tiles.chunks(columns).map(|chunk| {
@@ -171,6 +171,16 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
     Page::plain(p, "Home", vec![sections])
 }
 
+fn columns(width: f32, most: usize) -> usize {
+    if width >= 1024.0 {
+        most
+    } else if width >= 560.0 {
+        2
+    } else {
+        1
+    }
+}
+
 fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
     let Some(album) = s.library.album(id) else {
         return el().w(width);
@@ -217,7 +227,7 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
 
 #[allow(clippy::cast_precision_loss)]
 fn recent_tracks(s: &State, p: &Palette, ids: &[Id], width: f32) -> El {
-    let columns = if width >= 1024.0 { 3 } else { 2 };
+    let columns = columns(width, 3);
     let column_width = (width - 32.0 - 8.0 * (columns as f32 - 1.0)) / columns as f32;
     let cells = |start: usize| {
         (start..ids.len().min(start + columns)).filter_map(move |index| {

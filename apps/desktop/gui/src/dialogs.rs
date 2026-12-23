@@ -48,6 +48,7 @@ impl Dialog {
             panel(p)
                 .role("dialog")
                 .w(width)
+                .max_w_frac(0.94)
                 .padding(20.0)
                 .transition(Transition::offset(0.0, 16.0).combined(Transition::opacity()))
                 .modal(true, |s: &mut State| s.dialog = None)

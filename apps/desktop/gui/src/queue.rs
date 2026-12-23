@@ -73,6 +73,16 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
         lines.push(Line::Header("Rest"));
         lines.extend((0..current).map(Line::Item));
     }
+    let element = element.children(playing(s, p, current));
+    if lines.is_empty() {
+        return element.child(
+            row().w_full().py(16.0).justify_center().child(
+                text("Nothing up next")
+                    .font(theme::SMALL)
+                    .color(p.muted_foreground),
+            ),
+        );
+    }
     let lines: Rc<[Line]> = lines.into();
     let (keys, heights) = (Rc::clone(&lines), Rc::clone(&lines));
     let palette = *p;
@@ -107,7 +117,7 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
             Line::Header(_) => HEADER,
             Line::Item(_) => ROW,
         });
-    element.children(playing(s, p, current)).child(
+    element.child(
         col()
             .key("queue-view")
             .w_full()

@@ -36,6 +36,7 @@ struct Command {
     keywords: &'static str,
     icon: Icon,
     shortcut: Option<&'static str>,
+    for_guests: bool,
     run: fn(&mut State, &mut Tx),
 }
 
@@ -66,8 +67,14 @@ const fn command(
         keywords,
         icon,
         shortcut,
+        for_guests: true,
         run,
     }
+}
+
+const fn members(mut command: Command) -> Command {
+    command.for_guests = false;
+    command
 }
 
 const COMMANDS: &[Command] = &[
@@ -253,7 +260,7 @@ const COMMANDS: &[Command] = &[
             s.open(Route::Tracks, tx);
         },
     ),
-    command(
+    members(command(
         "Navigation",
         "Go to playlists",
         "",
@@ -262,8 +269,8 @@ const COMMANDS: &[Command] = &[
         |s, tx| {
             s.open(Route::Playlists, tx);
         },
-    ),
-    command(
+    )),
+    members(command(
         "Navigation",
         "Go to liked",
         "favorites",
@@ -272,8 +279,8 @@ const COMMANDS: &[Command] = &[
         |s, tx| {
             s.open(Route::Liked, tx);
         },
-    ),
-    command(
+    )),
+    members(command(
         "Navigation",
         "Go to history",
         "plays stats",
@@ -282,15 +289,15 @@ const COMMANDS: &[Command] = &[
         |s, tx| {
             s.open(Route::History, tx);
         },
-    ),
-    command(
+    )),
+    members(command(
         "Navigation",
         "Add music",
         "download upload import",
         Icon::CirclePlus,
         None,
         |s, tx| s.open(Route::AddMusic, tx),
-    ),
+    )),
     command(
         "Navigation",
         "Open settings",
@@ -299,7 +306,7 @@ const COMMANDS: &[Command] = &[
         None,
         |s, tx| s.open(Route::Settings, tx),
     ),
-    command(
+    members(command(
         "Library",
         "New playlist",
         "create",
@@ -308,7 +315,7 @@ const COMMANDS: &[Command] = &[
         |s, tx| {
             s.dialog = Some(Dialog::new_playlist(Vec::new(), tx));
         },
-    ),
+    )),
     command(
         "Library",
         "Shuffle everything",
@@ -506,6 +513,7 @@ impl CommandPalette {
         }
         let commands: Vec<Line> = COMMANDS
             .iter()
+            .filter(|command| command.for_guests || !s.is_guest())
             .filter(|command| {
                 matches(&format!(
                     "{} {} {}",
@@ -541,7 +549,8 @@ impl CommandPalette {
         lines
     }
 
-    pub fn view(&self, s: &State, p: &Palette, height: f32) -> El {
+    pub fn view(&self, s: &State, p: &Palette, width: f32, height: f32) -> El {
+        let panel_width = WIDTH.min(width * 0.94);
         let list_height = 480.0_f32.min(height * 0.6);
         let mut index = 0;
         let rows: Vec<El> = self
@@ -632,11 +641,8 @@ impl CommandPalette {
                 panel(p)
                     .role("dialog")
                     .label("Command palette")
-                    .w(WIDTH)
-                    .max_w_frac(0.94)
-                    .pin(None, Some(height * 0.1 + 16.0), None, None)
-                    .left_frac(0.5)
-                    .ml(-WIDTH / 2.0)
+                    .w(panel_width)
+                    .absolute((width - panel_width) / 2.0, height * 0.1 + 16.0)
                     .modal(true, |s: &mut State| s.palette = None)
                     .child(input)
                     .child(line())

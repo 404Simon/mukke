@@ -179,7 +179,10 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
                 Variant::Ghost,
             )
             .pin(None, Some(8.0), Some(GUTTER + 6.0), None)
-            .on_press(|s: &mut State| s.pages.search.replace_text("")),
+            .on_press(|s: &mut State, tx: &mut Tx| {
+                s.pages.search.replace_text("");
+                tx.focus("search-input", false);
+            }),
         );
     }
     let mut content = vec![page_header(p, "Search", None, Vec::new()), input];
