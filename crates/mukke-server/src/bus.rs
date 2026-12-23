@@ -6,7 +6,7 @@ use tokio::sync::broadcast;
 #[derive(Clone, Debug)]
 pub enum Event {
     Changed { seq: i64, user_id: Option<Id> },
-    Job { user_id: Id, job: IngestJob },
+    Job { user_id: Id, job: Box<IngestJob> },
     JobRemoved { user_id: Id, id: Id },
     Scan { status: ScanStatus },
     DeviceRevoked { device_id: Id },

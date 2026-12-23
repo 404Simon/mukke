@@ -236,7 +236,9 @@ fn validate_source(source: &IngestSource) -> Result<(), ApiError> {
 
 fn initial_title(source: &IngestSource) -> String {
     match source {
-        IngestSource::Ytmusic { kind, source_id } => match kind {
+        IngestSource::Ytmusic {
+            kind, source_id, ..
+        } => match kind {
             IngestKind::Song => format!("Song {source_id}"),
             IngestKind::Album => format!("Album {source_id}"),
         },

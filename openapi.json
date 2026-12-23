@@ -2944,6 +2944,16 @@
               "sourceId": {
                 "type": "string"
               },
+              "tracks": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The source ids of the album tracks to import, all when absent"
+              },
               "type": {
                 "type": "string",
                 "enum": [

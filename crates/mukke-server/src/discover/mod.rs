@@ -310,6 +310,7 @@ async fn add_suggestion(
         source: IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: suggestion.source_id,
+            tracks: None,
         },
         playlist_id: None,
         force: None,

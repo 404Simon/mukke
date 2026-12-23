@@ -94,7 +94,10 @@ pub(super) async fn publish_job(
         break;
     }
     if let Ok(Some(job)) = store::load_job(state, job_id).await {
-        state.bus.publish(Event::Job { user_id, job });
+        state.bus.publish(Event::Job {
+            user_id,
+            job: Box::new(job),
+        });
     }
 }
 

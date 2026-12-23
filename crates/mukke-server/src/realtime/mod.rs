@@ -780,7 +780,7 @@ impl UserActor {
                         .push_back(Action::All(ServerMessage::Changed { seq }));
                 }
             }
-            Event::Job { user_id, job } => self.push_job(user_id, ServerMessage::Job { job }),
+            Event::Job { user_id, job } => self.push_job(user_id, ServerMessage::Job { job: *job }),
             Event::JobRemoved { user_id, id } => {
                 self.push_job(user_id, ServerMessage::JobRemoved { id });
             }

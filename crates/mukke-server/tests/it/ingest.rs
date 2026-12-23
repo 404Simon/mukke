@@ -386,6 +386,7 @@ async fn song_search_download_tags_lyrics_replaygain_and_changed() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: "fake-song".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -529,6 +530,32 @@ async fn album_preview_returns_tracks() {
 }
 
 #[tokio::test]
+async fn album_import_takes_only_the_chosen_tracks() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("ytm-search", &album_ytm_script());
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let source = IngestSource::Ytmusic {
+        kind: IngestKind::Album,
+        source_id: "MPREb_fake".to_owned(),
+        tracks: Some(vec!["song-3".to_owned(), "song-7".to_owned()]),
+    };
+    let job = create_job(&client, &app, source, None, Some(true)).await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let tracks: Vec<(String, i64)> =
+        sqlx::query_as("SELECT title, track_no FROM tracks ORDER BY track_no")
+            .fetch_all(&app.state.db.reader)
+            .await
+            .expect("tracks");
+    assert_eq!(
+        tracks,
+        [("Track 3".to_owned(), 3), ("Track 7".to_owned(), 7)]
+    );
+}
+
+#[tokio::test]
 async fn album_download_with_ten_tracks_and_one_duplicate() {
     let fake = FakeEnv::start().await;
     fake.write_script("ytm-search", &album_ytm_script());
@@ -615,6 +642,7 @@ async fn album_download_with_ten_tracks_and_one_duplicate() {
         IngestSource::Ytmusic {
             kind: IngestKind::Album,
             source_id: "MPREb_fake".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -759,6 +787,7 @@ async fn album_download_uses_one_release_for_all_tracks() {
         IngestSource::Ytmusic {
             kind: IngestKind::Album,
             source_id: "MPREb_fake".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -901,6 +930,7 @@ async fn downloaded_track_is_added_to_playlist() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: "fake-song".to_owned(),
+            tracks: None,
         },
         Some(playlist_id),
         None,
@@ -943,6 +973,7 @@ fn fake_song() -> IngestSource {
     IngestSource::Ytmusic {
         kind: IngestKind::Song,
         source_id: "fake-song".to_owned(),
+        tracks: None,
     }
 }
 
@@ -1071,6 +1102,7 @@ async fn cancelled_job_kills_child_processes_and_cleans_up() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: "fake-song".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -1121,6 +1153,7 @@ async fn failed_job_retries_and_can_be_retried() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: "fake-song".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -1247,6 +1280,7 @@ async fn interrupted_album_resumes_without_redownloading_finished_tracks() {
         IngestSource::Ytmusic {
             kind: IngestKind::Album,
             source_id: "MPREb_fake".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -1337,6 +1371,7 @@ async fn aac_download_keeps_m4a_format() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id: "fake-m4a".to_owned(),
+            tracks: None,
         },
         None,
         None,
@@ -1404,6 +1439,7 @@ async fn live_download_creative_commons_track() {
         IngestSource::Ytmusic {
             kind: IngestKind::Song,
             source_id,
+            tracks: None,
         },
         None,
         None,
