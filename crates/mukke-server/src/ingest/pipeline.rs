@@ -888,12 +888,6 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
     let source_album = item.tags.album.clone();
     let album_matches = album_matches(source_album.as_deref(), matched.album.as_deref());
     item.tags.recording_mbid = Some(matched.recording_mbid.clone());
-    if !matched.title.trim().is_empty() {
-        item.tags.title.clone_from(&matched.title);
-    }
-    if !matched.artist.trim().is_empty() {
-        item.tags.artists = vec![matched.artist.clone()];
-    }
     item.tags.artist_mbid.clone_from(&matched.artist_mbid);
     item.tags.duration_ms = matched.duration_ms.or(item.tags.duration_ms);
     if preserve_album {
@@ -910,6 +904,12 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
             item.tags.disc_no = matched.disc_no.max(1);
         }
     } else {
+        if !matched.title.trim().is_empty() {
+            item.tags.title.clone_from(&matched.title);
+        }
+        if !matched.artist.trim().is_empty() {
+            item.tags.artists = vec![matched.artist.clone()];
+        }
         if album_matches || source_album.is_none() {
             if let Some(album) = matched
                 .album
