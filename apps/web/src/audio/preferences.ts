@@ -4,12 +4,14 @@ export interface AudioPreferences {
   replayGain: ReplayGainMode;
   crossfadeSeconds: number;
   eternalThreshold: number | null;
+  autoplay: boolean;
 }
 
 const KEYS = {
   replayGain: "mukke-replaygain",
   crossfade: "mukke-crossfade",
   eternalThreshold: "mukke-eternal-threshold",
+  autoplay: "mukke-autoplay",
 } as const;
 
 const REPLAY_GAIN_MODES: readonly ReplayGainMode[] = ["track", "album", "auto", "off"];
@@ -18,6 +20,7 @@ export const DEFAULT_AUDIO_PREFERENCES: AudioPreferences = {
   replayGain: "auto",
   crossfadeSeconds: 0,
   eternalThreshold: null,
+  autoplay: true,
 };
 
 export const MAX_CROSSFADE_SECONDS = 12;
@@ -56,10 +59,12 @@ export function readAudioPreferences(): AudioPreferences {
   let replayGain: string | null = null;
   let crossfade: string | null = null;
   let threshold: string | null = null;
+  let autoplay: string | null = null;
   try {
     replayGain = store.getItem(KEYS.replayGain);
     crossfade = store.getItem(KEYS.crossfade);
     threshold = store.getItem(KEYS.eternalThreshold);
+    autoplay = store.getItem(KEYS.autoplay);
   } catch {
     return { ...DEFAULT_AUDIO_PREFERENCES };
   }
@@ -67,6 +72,7 @@ export function readAudioPreferences(): AudioPreferences {
     replayGain: parseReplayGain(replayGain),
     crossfadeSeconds: parseCrossfade(crossfade),
     eternalThreshold: parseThreshold(threshold),
+    autoplay: autoplay !== "off",
   };
 }
 
@@ -77,6 +83,7 @@ export function updateAudioPreferences(patch: Partial<AudioPreferences>): AudioP
     crossfadeSeconds: parseCrossfade(String(merged.crossfadeSeconds)),
     eternalThreshold:
       merged.eternalThreshold === null ? null : parseThreshold(String(merged.eternalThreshold)),
+    autoplay: merged.autoplay,
   };
   const store = storage();
   if (store !== null) {
@@ -85,6 +92,7 @@ export function updateAudioPreferences(patch: Partial<AudioPreferences>): AudioP
       store.setItem(KEYS.crossfade, String(next.crossfadeSeconds));
       if (next.eternalThreshold === null) store.removeItem(KEYS.eternalThreshold);
       else store.setItem(KEYS.eternalThreshold, String(next.eternalThreshold));
+      store.setItem(KEYS.autoplay, next.autoplay ? "on" : "off");
     } catch {
       return next;
     }

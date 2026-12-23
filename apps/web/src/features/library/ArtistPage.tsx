@@ -22,6 +22,7 @@ import { AlbumShelf } from "./AlbumCard";
 import { CollectionHeader, Dot, HEADER_COVER_SIZES } from "./CollectionHeader";
 import { useArtistArtwork } from "./hooks";
 import { groupArtistAlbums } from "./logic";
+import { RadioButton } from "./RadioButton";
 import { SectionTitle } from "./Shelf";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
@@ -148,6 +149,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
               {!guest && (
                 <LikeButton kind="artist" itemId={artistId} label={artist.name} className="text-foreground" />
               )}
+              <RadioButton trackIds={trackIds} title={artist.name} />
             </>
           }
         />

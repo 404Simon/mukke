@@ -36,7 +36,7 @@ const CommandPalette = lazy(() => import("./command-palette"));
 
 function RightPanel() {
   const open = useShellUi((state) => state.rightPanelOpen);
-  const panels = useRegistry((state) => state.rightPanels);
+  const panels = useRegistry((state) => state.rightPanels).filter(({ useVisible }) => useVisible?.() ?? true);
   const activeName = useShellUi((state) => state.activeRightTab);
   const openRightPanel = useShellUi((state) => state.openRightPanel);
   const closeRightPanel = useShellUi((state) => state.closeRightPanel);
