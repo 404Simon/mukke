@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT preview AS \"preview!: String\" FROM suggestions WHERE status = 'new'",
+  "describe": {
+    "columns": [
+      {
+        "name": "preview!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ce8f91cee265206a59f28d46a724d53ed8a30ce3373b7a72563aaf19a9d9a3a1"
+}

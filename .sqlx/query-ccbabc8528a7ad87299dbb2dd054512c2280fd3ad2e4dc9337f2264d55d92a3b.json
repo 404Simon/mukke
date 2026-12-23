@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT title AS \"title!: String\", artists AS \"artists!: String\" FROM suggestions\n               WHERE user_id = ? AND status != 'new'",
+  "describe": {
+    "columns": [
+      {
+        "name": "title!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "artists!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ccbabc8528a7ad87299dbb2dd054512c2280fd3ad2e4dc9337f2264d55d92a3b"
+}

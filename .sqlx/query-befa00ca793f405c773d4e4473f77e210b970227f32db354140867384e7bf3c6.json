@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id AS \"id!: Id\" FROM users u\n           LEFT JOIN suggestion_runs r ON r.user_id = u.id\n           WHERE COALESCE(r.finished_at, 0) < ?\n             AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id AND d.last_seen_at > ?)\n             AND EXISTS (SELECT 1 FROM track_embeddings)",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "befa00ca793f405c773d4e4473f77e210b970227f32db354140867384e7bf3c6"
+}

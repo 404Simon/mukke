@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT p.vector AS \"vector!: Vec<u8>\" FROM suggestions s\n               JOIN previews p ON p.key = s.preview\n               WHERE s.user_id = ? AND s.status = 'dismissed'",
+  "describe": {
+    "columns": [
+      {
+        "name": "vector!: Vec<u8>",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "bd5b182178ba1e1fb609862a35f8930965650b0860d053e358ba510207c18424"
+}

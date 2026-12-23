@@ -8,6 +8,8 @@ from ytmusicapi import YTMusic
 
 MAX_DURATION_SECONDS = 10 * 60
 HIGH_RES_THUMBNAIL = "w1440-h1440-l90-rj"
+RADIO_LENGTH = 50
+SONG_TYPE = "MUSIC_VIDEO_TYPE_ATV"
 
 
 def parse_number(value: Any) -> float | None:
@@ -175,10 +177,42 @@ def song_details(video_id: str) -> dict[str, Any]:
     }
 
 
+def radio(video_id: str) -> list[dict[str, Any]]:
+    tracks = YTMusic().get_watch_playlist(video_id, limit=RADIO_LENGTH, radio=True).get("tracks", [])
+    results: list[dict[str, Any]] = []
+    for track in tracks:
+        title, source_id, artists = track.get("title"), track.get("videoId"), artist_names(track)
+        if source_id == video_id or track.get("videoType") != SONG_TYPE or not title or not artists:
+            continue
+        results.append(
+            {
+                "kind": "song",
+                "sourceId": str(source_id),
+                "title": str(title),
+                "artists": artists,
+                "album": album_title(track),
+                "year": parse_int(track.get("year")),
+                "durationMs": parse_length(track.get("length")),
+                "trackCount": None,
+                "thumbnailUrl": thumbnail_url(track),
+            }
+        )
+    return results
+
+
+def parse_length(value: Any) -> int | None:
+    if not isinstance(value, str) or not re.fullmatch(r"\d+(?::\d+)*", value):
+        return None
+    seconds = 0
+    for part in value.split(":"):
+        seconds = seconds * 60 + int(part)
+    return seconds * 1000
+
+
 def main() -> None:
     args = sys.argv[1:]
     if len(args) < 2:
-        raise SystemExit("usage: ytm-search songs|albums <query> | album <browseId> | song <videoId>")
+        raise SystemExit("usage: ytm-search songs|albums <query> | album <browseId> | song|radio <videoId>")
     command, value = args[0], args[1]
     if command == "songs":
         print(json.dumps(search_songs(value)))
@@ -186,6 +220,8 @@ def main() -> None:
         print(json.dumps(search_albums(value)))
     elif command == "album":
         print(json.dumps(album_details(value)))
+    elif command == "radio":
+        print(json.dumps(radio(value)))
     elif command == "song":
         print(json.dumps(song_details(value)))
     else:

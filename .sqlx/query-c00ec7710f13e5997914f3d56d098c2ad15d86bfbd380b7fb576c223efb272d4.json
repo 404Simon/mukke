@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT vector AS \"vector!: Vec<u8>\" FROM previews WHERE key = ? AND model = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "vector!: Vec<u8>",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c00ec7710f13e5997914f3d56d098c2ad15d86bfbd380b7fb576c223efb272d4"
+}

@@ -5,8 +5,8 @@ pub fn normalize_name(name: &str) -> String {
     normalized.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-const EDITION_WORDS: [&str; 8] = [
-    "remaster", "feat", "ft.", "official", "audio", "video", "lyric", "visuali",
+const EDITION_WORDS: [&str; 9] = [
+    "remaster", "feat", "ft.", "official", "audio", "video", "lyric", "visuali", "from \"",
 ];
 
 pub fn song_key(title: &str) -> String {
@@ -24,6 +24,25 @@ pub fn song_key(title: &str) -> String {
         rest.truncate(song.len());
     }
     normalize_name(&rest)
+}
+
+pub fn readings(title: &str, artists: &[String]) -> Vec<(String, Vec<String>)> {
+    let artists: Vec<String> = artists.iter().map(|name| normalize_name(name)).collect();
+    let mut readings = vec![(song_key(title), artists.clone())];
+    if let Some((artist, song)) = title.split_once(" - ") {
+        let credited = artists.into_iter().chain([normalize_name(artist)]);
+        readings.push((song_key(song), credited.collect()));
+    }
+    readings
+}
+
+pub fn is_same_song(title: &str, artists: &[String], other: &str, others: &[String]) -> bool {
+    let others = readings(other, others);
+    readings(title, artists).iter().any(|(song, artists)| {
+        others.iter().any(|(other, others)| {
+            song == other && artists.iter().any(|artist| others.contains(artist))
+        })
+    })
 }
 
 fn is_edition(note: &str) -> bool {
@@ -74,6 +93,36 @@ mod tests {
         );
         assert_eq!(song_key("Hurt (Live)"), "hurt (live)");
         assert_eq!(song_key("Open (bracket"), "open (bracket");
+    }
+
+    #[test]
+    fn uploads_named_after_their_artist_are_recognised() {
+        let names = |artist: &str| vec![artist.to_owned()];
+        let upload = "10cc - I'm Not In Love (Official Video)";
+        assert!(is_same_song(
+            upload,
+            &names("10ccVEVO"),
+            "I'm Not in Love",
+            &names("10cc")
+        ));
+        assert!(is_same_song(
+            "Stay Alive",
+            &names("José González"),
+            "Stay Alive (From \"Mitty\")",
+            &names("José González")
+        ));
+        assert!(!is_same_song(
+            "Hurt",
+            &names("Johnny Cash"),
+            "Hurt",
+            &names("Nine Inch Nails")
+        ));
+        assert!(!is_same_song(
+            "Hurt - Live",
+            &names("Johnny Cash"),
+            "Hurt",
+            &names("Johnny Cash")
+        ));
     }
 
     #[test]

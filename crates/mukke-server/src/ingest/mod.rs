@@ -29,6 +29,7 @@ use crate::error::ApiError;
 use crate::id::Id;
 use crate::library::matching;
 
+pub(crate) use clients::Clients;
 pub use clients::{ClientConfig, configure_clients_for_test};
 
 pub const UPLOAD_LIMIT: usize = 2 * 1024 * 1024 * 1024;
@@ -61,7 +62,11 @@ pub fn router() -> OpenApiRouter<AppState> {
         .merge(soundcloud::router())
 }
 
-fn user_id(auth: &UserAuth) -> Result<Id, ApiError> {
+pub(crate) fn clients(state: &AppState) -> Clients {
+    runner::runtime(state).clients.clone()
+}
+
+pub(crate) fn user_id(auth: &UserAuth) -> Result<Id, ApiError> {
     auth.0.user_id.ok_or(ApiError::Unauthorized)
 }
 
@@ -268,11 +273,19 @@ async fn create_job(
     if let Some(playlist_id) = body.playlist_id {
         require_playlist_owner(&state, playlist_id, owner).await?;
     }
+    Ok(Json(enqueue(&state, owner, &body).await?))
+}
+
+pub(crate) async fn enqueue(
+    state: &AppState,
+    owner: Id,
+    body: &CreateIngestJob,
+) -> Result<IngestJob, ApiError> {
     let force = body.force.unwrap_or(false);
     let title = initial_title(&body.source);
     let job_id = Id::new();
     store::insert_job(
-        &state,
+        state,
         job_id,
         owner,
         &body.source,
@@ -282,13 +295,13 @@ async fn create_job(
         &[],
     )
     .await?;
-    let runtime = runner::runtime(&state);
-    let job = store::load_job(&state, job_id)
+    let runtime = runner::runtime(state);
+    let job = store::load_job(state, job_id)
         .await?
         .ok_or_else(|| ApiError::internal("missing job"))?;
-    runner::publish_job(&state, &runtime, owner, job_id, true).await;
+    runner::publish_job(state, &runtime, owner, job_id, true).await;
     runner::wake(&runtime);
-    Ok(Json(job))
+    Ok(job)
 }
 
 fn parse_bool_field(raw: &str) -> Option<bool> {

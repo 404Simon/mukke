@@ -20,6 +20,7 @@ pub struct Config {
     pub log: String,
     pub login_limit: usize,
     pub analyser_url: Option<String>,
+    pub lastfm_api_key: Option<String>,
 }
 
 impl Default for Config {
@@ -39,6 +40,7 @@ impl Default for Config {
             log: "info".to_owned(),
             login_limit: 5,
             analyser_url: None,
+            lastfm_api_key: None,
         }
     }
 }
@@ -84,6 +86,7 @@ impl Config {
             log: env("MUKKE_LOG").unwrap_or(default.log),
             login_limit: parse_num("MUKKE_LOGIN_LIMIT", default.login_limit)?,
             analyser_url: env("MUKKE_ANALYSER_URL"),
+            lastfm_api_key: env("MUKKE_LASTFM_API_KEY"),
         };
         if config.ingest_workers == 0 {
             bail!("MUKKE_INGEST_WORKERS must be at least 1");

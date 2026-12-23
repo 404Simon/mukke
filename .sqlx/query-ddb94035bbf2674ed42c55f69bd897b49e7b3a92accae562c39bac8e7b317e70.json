@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\", title AS \"title!: String\", artists AS \"artists!: String\",\n                  album AS \"album: String\", year AS \"year: i64\", duration_ms AS \"duration_ms: i64\",\n                  thumbnail_url AS \"thumbnail_url: String\", because AS \"because!: Id\"\n           FROM suggestions WHERE user_id = ? AND status = 'new' ORDER BY position",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "artists!: String",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "album: String",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "year: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "duration_ms: i64",
+        "ordinal": 5,
+        "type_info": "Integer"
+      },
+      {
+        "name": "thumbnail_url: String",
+        "ordinal": 6,
+        "type_info": "Text"
+      },
+      {
+        "name": "because!: Id",
+        "ordinal": 7,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "ddb94035bbf2674ed42c55f69bd897b49e7b3a92accae562c39bac8e7b317e70"
+}

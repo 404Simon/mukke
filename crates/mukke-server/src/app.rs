@@ -18,7 +18,9 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::bus::Bus;
 use crate::config::Config;
 use crate::db::Db;
-use crate::{auth, catalog, ingest, library, media, ops, playlists, realtime, similar, sync};
+use crate::{
+    auth, catalog, discover, ingest, library, media, ops, playlists, realtime, similar, sync,
+};
 
 pub const BODY_LIMIT: usize = 1024 * 1024;
 
@@ -60,6 +62,10 @@ impl Paths {
         self.data.join("cache/eternal")
     }
 
+    pub fn previews(&self) -> PathBuf {
+        self.data.join("cache/previews")
+    }
+
     pub fn ingest(&self) -> PathBuf {
         self.data.join("ingest")
     }
@@ -88,6 +94,7 @@ pub fn api() -> OpenApiRouter<AppState> {
         .merge(playlists::router())
         .merge(realtime::router())
         .merge(ingest::router())
+        .merge(discover::router())
         .merge(ops::router());
     let mut router = OpenApiRouter::new().nest("/api/v1", modules);
     let doc = router.get_openapi_mut();
@@ -130,6 +137,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     playlists::start(state).await?;
     realtime::start(state).await?;
     ingest::start(state).await?;
+    discover::start(state).await?;
     ops::start(state).await
 }
 

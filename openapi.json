@@ -1505,6 +1505,125 @@
         }
       }
     },
+    "/api/v1/suggestions": {
+      "get": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "suggestions",
+        "responses": {
+          "200": {
+            "description": "New music that fits the user's taste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/suggestions/refresh": {
+      "post": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "refresh_suggestions",
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/suggestions/{id}": {
+      "delete": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "dismiss_suggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/suggestions/{id}/add": {
+      "post": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "add_suggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestJob"
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
+    "/api/v1/suggestions/{id}/preview": {
+      "get": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "preview_suggestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "30 seconds of the song",
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "404": {}
+        }
+      }
+    },
     "/api/v1/sync": {
       "get": {
         "tags": [
@@ -3971,6 +4090,83 @@
           "365d",
           "all"
         ]
+      },
+      "Suggestion": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "artists",
+          "because"
+        ],
+        "properties": {
+          "album": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "artists": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "because": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "durationMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "thumbnailUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "Suggestions": {
+        "type": "object",
+        "required": [
+          "items",
+          "working"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            }
+          },
+          "refreshedAt": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "working": {
+            "type": "boolean"
+          }
+        }
       },
       "SyncResponse": {
         "type": "object",

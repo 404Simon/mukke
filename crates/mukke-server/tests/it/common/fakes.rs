@@ -130,6 +130,10 @@ impl Fakes {
         self.bin.path()
     }
 
+    pub fn write_script(&self, name: &str, body: &str) {
+        write_script(self.bin.path(), name, body);
+    }
+
     pub fn command(&self, name: &str) -> Command {
         Command::new(self.bin.path().join(name))
     }
