@@ -1,5 +1,3 @@
-mod queue;
-
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -10,6 +8,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use mukke_api::Id;
 use mukke_api::entities::{DeviceClient, UserRole};
+use mukke_api::queue::{apply_op, current_item_id, disable_shuffle, enable_shuffle};
 use mukke_api::realtime::{
     ClientMessage, EternalMode, OnlineDevice, Queue, RepeatMode, ServerMessage, Session,
     TransportCommand,
@@ -24,7 +23,6 @@ use crate::bus::Event;
 use crate::db::Db;
 use crate::error::ApiError;
 use crate::time::now_ms;
-use queue::{apply_op, current_item_id, disable_shuffle, enable_shuffle};
 
 const HEARTBEAT: Duration = Duration::from_secs(45);
 const PING_INTERVAL: Duration = Duration::from_secs(15);

@@ -5,21 +5,10 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-    sqlx::Type,
-    ToSchema,
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, ToSchema,
 )]
 #[serde(transparent)]
-#[sqlx(transparent)]
+#[cfg_attr(feature = "sqlx", derive(sqlx::Type), sqlx(transparent))]
 #[schema(value_type = String, example = "0192f0f1-8a0c-7d3e-9b1a-2c3d4e5f6a7b")]
 pub struct Id(pub Uuid);
 

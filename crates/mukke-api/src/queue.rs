@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
-use mukke_api::Id;
-use mukke_api::realtime::{EnqueueMode, Queue, QueueItem, QueueOp};
+use crate::Id;
+use crate::realtime::{EnqueueMode, Queue, QueueItem, QueueOp};
 
 pub const MAX_QUEUE: usize = 10_000;
 
