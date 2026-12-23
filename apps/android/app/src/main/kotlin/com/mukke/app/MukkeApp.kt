@@ -14,6 +14,7 @@ import com.mukke.app.data.Account
 import com.mukke.app.data.Api
 import com.mukke.app.data.ApiException
 import com.mukke.app.data.ClientMessage
+import com.mukke.app.data.Discover
 import com.mukke.app.data.Downloads
 import com.mukke.app.data.Ingest
 import com.mukke.app.data.LibraryRepository
@@ -85,6 +86,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     }
     val ingest by lazy { Ingest(api, contentResolver) }
     val similar by lazy { Similar(api, repository.library, account, scope) }
+    val discover by lazy { Discover(api) }
     val visible = MutableStateFlow(false)
     val playback: Playback by lazy {
         val local = LocalPlayer(

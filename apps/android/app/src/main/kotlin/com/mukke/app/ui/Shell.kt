@@ -72,6 +72,7 @@ import androidx.navigation.toRoute
 import com.composables.icons.lucide.CircleArrowDown
 import com.composables.icons.lucide.CirclePlus
 import com.composables.icons.lucide.CloudOff
+import com.composables.icons.lucide.Compass
 import com.composables.icons.lucide.Disc3
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
@@ -93,6 +94,7 @@ import com.mukke.app.ui.screens.AlbumScreen
 import com.mukke.app.ui.screens.AlbumsScreen
 import com.mukke.app.ui.screens.ArtistScreen
 import com.mukke.app.ui.screens.ArtistsScreen
+import com.mukke.app.ui.screens.DiscoverScreen
 import com.mukke.app.ui.screens.DownloadsScreen
 import com.mukke.app.ui.screens.HistoryScreen
 import com.mukke.app.ui.screens.HomeScreen
@@ -223,6 +225,7 @@ private fun Pages(nav: NavHostController, tabs: List<Tab>) = SharedTransitionLay
             page<TracksRoute> { TracksScreen() }
             page<PlaylistsRoute> { PlaylistsScreen() }
             page<LikedRoute> { LikedScreen() }
+            page<DiscoverRoute> { DiscoverScreen() }
             page<HistoryRoute> { HistoryScreen() }
             page<AddMusicRoute> { AddMusicScreen() }
             page<SettingsRoute> { SettingsScreen() }
@@ -276,6 +279,7 @@ private val RAIL = listOf(
     SEARCH,
     DOWNLOADS,
     Tab("Add", Lucide.CirclePlus, AddMusicRoute, personal = true),
+    Tab("Discover", Lucide.Compass, DiscoverRoute, personal = true),
     Tab("Albums", Lucide.Disc3, AlbumsRoute),
     Tab("Artists", Lucide.MicVocal, ArtistsRoute),
     Tab("Tracks", Lucide.Music2, TracksRoute),
@@ -310,11 +314,12 @@ private fun TabBar(ui: Ui) {
 private fun NavRail(ui: Ui) {
     val selected = currentTab(ui, RAIL)
     val guest = LocalGuest.current
+    val similarity = LocalSimilarity.current
     Column(
         Modifier.width(80.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
         Arrangement.spacedBy(8.dp),
     ) {
-        RAIL.filterNot { guest && it.personal }.forEach {
+        RAIL.filterNot { guest && it.personal || !similarity && it.route == DiscoverRoute }.forEach {
             TabItem(it, it == selected, Modifier.fillMaxWidth()) { ui.switchTo(it) }
         }
     }

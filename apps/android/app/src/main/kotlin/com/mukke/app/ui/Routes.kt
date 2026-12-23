@@ -30,6 +30,9 @@ data object PlaylistsRoute
 data object LikedRoute
 
 @Serializable
+data object DiscoverRoute
+
+@Serializable
 data object HistoryRoute
 
 @Serializable

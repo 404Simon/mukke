@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.CirclePlus
+import com.composables.icons.lucide.Compass
 import com.composables.icons.lucide.Disc3
 import com.composables.icons.lucide.Heart
 import com.composables.icons.lucide.History
@@ -57,6 +58,7 @@ import com.mukke.app.ui.AlbumsRoute
 import com.mukke.app.ui.ArtistCard
 import com.mukke.app.ui.ArtistsRoute
 import com.mukke.app.ui.ButtonStyle
+import com.mukke.app.ui.DiscoverRoute
 import com.mukke.app.ui.DownloadButton
 import com.mukke.app.ui.EmptyState
 import com.mukke.app.ui.HistoryRoute
@@ -65,6 +67,7 @@ import com.mukke.app.ui.LikedRoute
 import com.mukke.app.ui.LocalGuest
 import com.mukke.app.ui.LocalLibrary
 import com.mukke.app.ui.LocalPalette
+import com.mukke.app.ui.LocalSimilarity
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.Page
 import com.mukke.app.ui.PageHeader
@@ -89,12 +92,14 @@ fun LibraryScreen() {
     val ui = LocalUi.current
     val library = LocalLibrary.current
     val guest = LocalGuest.current
+    val similarity = LocalSimilarity.current
     Page("Library", root = true) {
         wide { PageHeader("Library", root = true) }
         wide { LibraryLink(Lucide.Disc3, "Albums", library.albums.size, AlbumsRoute) }
         wide { LibraryLink(Lucide.MicVocal, "Artists", library.artists.size, ArtistsRoute) }
         wide { LibraryLink(Lucide.Music2, "Tracks", library.tracks.size, TracksRoute) }
         if (guest) return@Page
+        if (similarity) wide { LibraryLink(Lucide.Compass, "Discover", null, DiscoverRoute) }
         wide { LibraryLink(Lucide.ListMusic, "Playlists", library.playlists.size, PlaylistsRoute) }
         wide { LibraryLink(Lucide.Heart, "Liked", library.likedTracks().size, LikedRoute) }
         wide { LibraryLink(Lucide.History, "History", null, HistoryRoute) }
