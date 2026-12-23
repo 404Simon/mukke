@@ -1,4 +1,4 @@
-use std::io::{IsTerminal, Read, Write};
+use std::io::{IsTerminal, Read, Write, stdout};
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 
@@ -50,31 +50,26 @@ pub enum Command {
     },
     /// Resume playback, or play the best match
     Play(Selection),
+    /// Pause playback
     Pause,
     /// Play or pause
     Toggle,
+    /// Skip to the next song
     Next,
+    /// Go back to the start of the song or to the previous one
     Previous,
     /// Jump to 1:23 or 83, or move by +10 or -10 seconds
     #[command(allow_hyphen_values = true)]
-    Seek {
-        position: String,
-    },
+    Seek { position: String },
     /// Show or change the volume: 50, +5 or -5
     #[command(allow_hyphen_values = true)]
-    Volume {
-        percent: Option<String>,
-    },
-    Shuffle {
-        mode: Option<Switch>,
-    },
-    Repeat {
-        mode: Option<Repeat>,
-    },
+    Volume { percent: Option<String> },
+    /// Turn shuffle on or off
+    Shuffle { mode: Option<Switch> },
+    /// Turn repeat on or off
+    Repeat { mode: Option<Repeat> },
     /// Loop the song endlessly
-    Eternal {
-        mode: Option<Switch>,
-    },
+    Eternal { mode: Option<Switch> },
     /// Like or unlike the current song
     Like,
     /// Show the queue, or add the best match to it
@@ -88,15 +83,11 @@ pub enum Command {
     /// Play songs that sound like the current one or the best match
     Radio(Selection),
     /// Search the library
-    Search {
-        query: Vec<String>,
-    },
+    Search { query: Vec<String> },
     /// List the devices
     Devices,
     /// Move playback to a device, by default to this one
-    Transfer {
-        device: Option<String>,
-    },
+    Transfer { device: Option<String> },
     /// Keep the best match for offline playback
     Download {
         #[command(flatten)]
@@ -108,9 +99,7 @@ pub enum Command {
     /// Show what is stored for offline playback
     Downloads,
     /// Upload audio files to the server
-    Upload {
-        files: Vec<PathBuf>,
-    },
+    Upload { files: Vec<PathBuf> },
 }
 
 #[derive(Args)]
@@ -252,7 +241,7 @@ impl Session {
             Command::Play(selection) if selection.is_empty() => self.control(Control::Play),
             Command::Play(selection) => {
                 let found = selection.find(&self.library()?)?;
-                println!("{}", found.label);
+                writeln!(stdout(), "{}", found.label)?;
                 self.play(found.tracks, found.label)
             }
             Command::Pause => self.control(Control::Pause),
@@ -261,7 +250,7 @@ impl Session {
             Command::Previous => self.control(Control::Previous),
             Command::Seek { position } => self.control(parse_seek(&position)?),
             Command::Volume { percent: None } => {
-                println!("{:.0}", self.status()?.playback.volume * 100.0);
+                writeln!(stdout(), "{:.0}", self.status()?.playback.volume * 100.0)?;
                 Ok(())
             }
             Command::Volume {
@@ -300,7 +289,7 @@ impl Session {
             Command::Queue { selection, .. } if selection.is_empty() => self.print_queue(),
             Command::Queue { selection, next } => {
                 let found = selection.find(&self.library()?)?;
-                println!("{}", found.label);
+                writeln!(stdout(), "{}", found.label)?;
                 self.control(Control::Queue(QueueOp::Enqueue {
                     track_ids: found.tracks,
                     mode: if next {
@@ -319,7 +308,7 @@ impl Session {
                 let pin = found
                     .pin
                     .context("pick a song, an album or a playlist to download")?;
-                println!("{}", found.label);
+                writeln!(stdout(), "{}", found.label)?;
                 self.send(Request::SetPinned {
                     pin,
                     pinned: !remove,
@@ -335,7 +324,7 @@ impl Session {
                         path,
                         playlist_id: None,
                     })?;
-                    println!("{}", file.display());
+                    writeln!(stdout(), "{}", file.display())?;
                 }
                 Ok(())
             }
@@ -429,15 +418,20 @@ impl Session {
         let data = library.data();
         for hit in hits {
             match hit {
-                Hit::Artist(index) => println!("artist  {}", data.artists[index].name),
+                Hit::Artist(index) => writeln!(stdout(), "artist  {}", data.artists[index].name)?,
                 Hit::Album(index) => {
                     let album = &data.albums[index];
                     let artist = library.artist_name(album.artist_id);
-                    println!("album   {} - {artist}", album.title);
+                    writeln!(stdout(), "album   {} - {artist}", album.title)?;
                 }
                 Hit::Track(index) => {
                     let track = &data.tracks[index];
-                    println!("song    {} - {}", track.title, library.artist_names(track));
+                    writeln!(
+                        stdout(),
+                        "song    {} - {}",
+                        track.title,
+                        library.artist_names(track)
+                    )?;
                 }
             }
         }
@@ -454,7 +448,7 @@ impl Session {
             };
             if let Some(track) = library.track(item.track_id) {
                 let artists = library.artist_names(track);
-                println!("{marker} {} - {artists}", track.title);
+                writeln!(stdout(), "{marker} {} - {artists}", track.title)?;
             }
         }
         Ok(())
@@ -470,7 +464,7 @@ impl Session {
             } else {
                 ""
             };
-            println!("{marker} {}{own}", device.name);
+            writeln!(stdout(), "{marker} {}{own}", device.name)?;
         }
         Ok(())
     }
@@ -508,16 +502,17 @@ impl Session {
                 Pin::Playlist(id) => library.playlist(*id).map(|playlist| playlist.name.as_str()),
                 Pin::Liked => Some("Liked songs"),
             };
-            println!("{}", name.unwrap_or("Removed from the library"));
+            writeln!(stdout(), "{}", name.unwrap_or("Removed from the library"))?;
         }
-        println!(
+        writeln!(
+            stdout(),
             "{} of {} songs, {} MB",
             downloads.ready.len(),
             downloads.wanted,
             downloads.bytes / 1_000_000
-        );
+        )?;
         if let Some(problem) = downloads.problem {
-            println!("{problem}");
+            writeln!(stdout(), "{problem}")?;
         }
         Ok(())
     }
@@ -543,22 +538,22 @@ fn follow_status(json: bool) -> Result<()> {
     while receiver.recv().is_ok() {
         while receiver.try_recv().is_ok() {}
         print_status(&session.status()?, json)?;
-        std::io::stdout().flush()?;
+        stdout().flush()?;
     }
     bail!("the daemon stopped")
 }
 
 fn print_status(status: &Status, json: bool) -> Result<()> {
     if json {
-        println!("{}", serde_json::to_string(status)?);
+        writeln!(stdout(), "{}", serde_json::to_string(status)?)?;
         return Ok(());
     }
     if status.account.is_none() {
-        println!("Not logged in");
+        writeln!(stdout(), "Not logged in")?;
         return Ok(());
     }
     let (Some(title), Some(artist)) = (&status.title, &status.artist) else {
-        println!("Nothing is playing");
+        writeln!(stdout(), "Nothing is playing")?;
         return Ok(());
     };
     let playback = &status.playback;
@@ -570,11 +565,12 @@ fn print_status(status: &Status, json: bool) -> Result<()> {
     let device = playback
         .remote_device()
         .map_or_else(String::new, |device| format!(" on {}", device.name));
-    println!(
+    writeln!(
+        stdout(),
         "{state}{device}: {title} - {artist} ({} / {})",
         clock(playback.position_ms),
         clock(playback.duration_ms)
-    );
+    )?;
     Ok(())
 }
 
@@ -627,7 +623,7 @@ fn ask(question: &str, secret: bool) -> Result<String> {
         return Ok(rpassword::prompt_password(question)?);
     }
     print!("{question}");
-    std::io::stdout().flush()?;
+    stdout().flush()?;
     let mut answer = String::new();
     std::io::stdin().read_line(&mut answer)?;
     Ok(answer.trim().to_owned())
