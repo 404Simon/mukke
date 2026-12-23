@@ -20,6 +20,7 @@ use crate::widgets::{
 };
 
 const TWO_COLUMNS: f32 = 896.0;
+const SETTING_GAP: f32 = 24.0;
 const CACHE_SIZES: [u64; 5] = [512, 1024, 2048, 5120, 10240];
 
 #[derive(Default)]
@@ -194,7 +195,6 @@ fn section(p: &Palette, wide: bool, title: &str, description: &str, content: El)
 fn setting(p: &Palette, label: &str, description: &str, control: El) -> El {
     row()
         .w_full()
-        .py(12.0)
         .gap(24.0)
         .items_center()
         .justify_between()
@@ -309,6 +309,7 @@ fn playback(s: &State, p: &Palette) -> El {
             ),
         );
     let mut element = col()
+        .gap(SETTING_GAP)
         .child(setting(
             p,
             "ReplayGain",
@@ -395,6 +396,7 @@ fn storage(s: &State, p: &Palette) -> El {
         .map(|megabytes| (*megabytes, bytes(megabytes * 1024 * 1024)))
         .collect();
     col()
+        .gap(SETTING_GAP)
         .child(setting(p, "Downloads", &description, remove))
         .child(setting(
             p,

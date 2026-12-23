@@ -108,11 +108,19 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
             .gap(TILE_GAP)
             .children(chunk.iter().map(|id| tile(s, p, *id, tile_width)))
     });
-    let mut head = col()
-        .w_full()
-        .child(page_header(p, "Home", None, vec![shuffle]));
+    let mut head =
+        col()
+            .key("home-head")
+            .w_full()
+            .child(page_header(p, "Home", None, vec![shuffle]));
     if !tiles.is_empty() {
-        head = head.child(col().px(GUTTER).gap(TILE_GAP).children(tile_rows));
+        head = head.child(
+            col()
+                .key("home-tiles")
+                .px(GUTTER)
+                .gap(TILE_GAP)
+                .children(tile_rows),
+        );
     }
     let added = s.library.sorted_albums(AlbumSort::Added);
     let albums = |ids: Vec<Id>| ids.into_iter().map(Item::Album).collect();
@@ -252,6 +260,7 @@ fn recent_tracks(s: &State, p: &Palette, ids: &[Id], width: f32) -> El {
         .step_by(columns)
         .map(|start| row().gap(8.0).children(cells(start)));
     col()
+        .key("home-recent")
         .w_full()
         .gap(8.0)
         .child(section_title(p, "Recently played", Vec::new()))

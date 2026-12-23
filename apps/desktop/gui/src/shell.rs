@@ -139,7 +139,8 @@ fn signed_in(s: &State, p: &Palette, width: f32, height: f32) -> El {
         body = body.child(el().w(GAP));
     }
     body = body.child(
-        el().size(frame.width, frame.height)
+        el().key("page-frame")
+            .size(frame.width, frame.height)
             .clip_rounded(RADIUS_PAGE)
             .fill(p.background)
             .child(pages::view(s, p, frame))

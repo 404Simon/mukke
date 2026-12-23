@@ -219,6 +219,7 @@ pub fn shelf(
         .into_iter()
         .map(|item| card(s, p, item, key, SHELF_CARD));
     col()
+        .key(format!("{key}-shelf"))
         .w_full()
         .gap(12.0)
         .child(section_title(p, title, tools))
