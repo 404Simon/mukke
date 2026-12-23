@@ -204,6 +204,7 @@ private fun Controls(track: Track, panels: Boolean = false, titleLines: Int = 2)
         if (panels) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 PanelToggle(Panel.LYRICS)
+                PanelToggle(Panel.SIMILAR)
                 PanelToggle(Panel.BEATS)
                 EternalToggle()
                 DevicesButton()

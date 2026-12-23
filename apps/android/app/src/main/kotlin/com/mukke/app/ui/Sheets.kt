@@ -48,6 +48,7 @@ import com.composables.icons.lucide.ListStart
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Play
 import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Radio
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.UserRound
 import com.mukke.app.data.PinKind
@@ -104,6 +105,7 @@ private fun TrackActions(menu: TrackMenu, choosePlaylist: () -> Unit) {
     Action(Lucide.Play, "Play", onClick = menu.play)
     Action(Lucide.ListStart, "Play next") { playback.enqueue(menu.tracks, next = true) }
     Action(Lucide.ListEnd, "Add to queue") { playback.enqueue(menu.tracks, next = false) }
+    if (LocalSimilarity.current) Action(Lucide.Radio, "Start radio") { ui.startRadio(menu.tracks, menu.title) }
     if (!guest) {
         Action(Lucide.ListPlus, "Add to playlist", closes = false, onClick = choosePlaylist)
         menu.like?.let { (kind, id) ->

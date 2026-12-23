@@ -33,6 +33,8 @@ class Playback(
         edit { it.enqueue(tracks, next) }
     }
 
+    fun extend(tracks: List<Track>) = edit { it.enqueue(tracks, next = false) }
+
     override fun remove(index: Int) = edit { it.remove(index) }
 
     override fun move(from: Int, to: Int) = edit { it.move(from, to) }

@@ -1,19 +1,24 @@
 package com.mukke.app
 
+import com.mukke.app.data.Eternal
 import com.mukke.app.data.EternalAnalysis
 import com.mukke.app.data.EternalBeat
 import com.mukke.app.data.EternalGraph
 import com.mukke.app.data.EternalTrack
 import com.mukke.app.data.LyricLine
+import com.mukke.app.data.Repeat
 import com.mukke.app.data.ReplayGain
 import com.mukke.app.data.ReplayGainMode
 import com.mukke.app.player.Beat
 import com.mukke.app.player.PlayTimer
+import com.mukke.app.player.PlaybackState
+import com.mukke.app.player.QueueItem
 import com.mukke.app.player.WalkHistory
 import com.mukke.app.player.beatAt
 import com.mukke.app.player.crossfadeMs
 import com.mukke.app.player.fadeIn
 import com.mukke.app.player.fadeOut
+import com.mukke.app.player.lastTrack
 import com.mukke.app.player.volume
 import com.mukke.app.ui.Tone
 import com.mukke.app.ui.activeLine
@@ -91,6 +96,18 @@ class PlayerTest {
         assertEquals(29f, red.hue, 1f)
         assertEquals(1f, red.strength)
         assertEquals(97f, Tone.of("a").hue)
+    }
+
+    @Test
+    fun `autoplay waits for the last song`() {
+        val queue = listOf(QueueItem("a", 0), QueueItem("b", 1))
+        val last = PlaybackState(queue, index = 1, playing = true)
+        assertEquals("b", last.lastTrack)
+        assertNull(last.copy(index = 0).lastTrack)
+        assertNull(last.copy(playing = false).lastTrack)
+        assertNull(last.copy(repeat = Repeat.ALL).lastTrack)
+        assertNull(last.copy(eternal = Eternal(true)).lastTrack)
+        assertNull(PlaybackState(playing = true).lastTrack)
     }
 
     @Test

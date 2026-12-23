@@ -25,6 +25,7 @@ import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.LevelSlider
 import com.mukke.app.ui.LocalGuest
 import com.mukke.app.ui.LocalPalette
+import com.mukke.app.ui.LocalSimilarity
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.Page
 import com.mukke.app.ui.PageHeader
@@ -41,7 +42,6 @@ private const val MAX_CROSSFADE_SECONDS = 12
 @Composable
 fun SettingsScreen() {
     val ui = LocalUi.current
-    val palette = LocalPalette.current
     val guest = LocalGuest.current
     val settings by ui.app.settings.flow.collectAsStateWithLifecycle()
     val account by ui.app.account.flow.collectAsStateWithLifecycle()
@@ -65,6 +65,11 @@ fun SettingsScreen() {
                         ui.app.settings.update { it.copy(replayGain = mode) }
                     }
                 }
+                if (LocalSimilarity.current) {
+                    Setting("Autoplay", "Keep playing similar songs when the queue ends.") {
+                        Toggle(settings.autoplay) { on -> ui.app.settings.update { it.copy(autoplay = on) } }
+                    }
+                }
                 val seconds = settings.crossfadeSeconds
                 Setting("Crossfade", if (seconds == 0) "Off. Albums play gapless." else "Overlap tracks by $seconds s.") {
                     LevelSlider(
@@ -81,14 +86,9 @@ fun SettingsScreen() {
             Column {
                 SectionTitle("Downloads")
                 Setting("Wi-Fi only", "Wait for Wi-Fi before downloading music.") {
-                    Switch(
-                        settings.downloadOnWifiOnly,
-                        { on -> ui.app.settings.update { it.copy(downloadOnWifiOnly = on) } },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = palette.primaryForeground,
-                            uncheckedTrackColor = palette.foreground.copy(alpha = 0.1f),
-                        ),
-                    )
+                    Toggle(settings.downloadOnWifiOnly) { on ->
+                        ui.app.settings.update { it.copy(downloadOnWifiOnly = on) }
+                    }
                 }
             }
         }
@@ -108,6 +108,19 @@ fun SettingsScreen() {
             }
         }
     }
+}
+
+@Composable
+private fun Toggle(on: Boolean, change: (Boolean) -> Unit) {
+    val palette = LocalPalette.current
+    Switch(
+        on,
+        change,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = palette.primaryForeground,
+            uncheckedTrackColor = palette.foreground.copy(alpha = 0.1f),
+        ),
+    )
 }
 
 @Composable

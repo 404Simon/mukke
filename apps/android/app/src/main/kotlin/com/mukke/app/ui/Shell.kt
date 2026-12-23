@@ -142,6 +142,7 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
     val downloads by app.downloads.state.collectAsStateWithLifecycle()
     val playback by app.playback.state.collectAsStateWithLifecycle()
     val online by app.api.online.collectAsStateWithLifecycle()
+    val similarity by app.similar.available.collectAsStateWithLifecycle()
     val connect by app.playback.connect.devices.collectAsStateWithLifecycle()
     val snackbars = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
@@ -157,6 +158,7 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
         LocalPlayback provides playback,
         LocalConnect provides connect,
         LocalOnline provides online,
+        LocalSimilarity provides (similarity && online),
         LocalGuest provides account.isGuest,
     ) {
         val track = playback.current?.let { library.tracks[it.trackId] }
