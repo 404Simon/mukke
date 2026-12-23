@@ -14,11 +14,10 @@ use axum::extract::{Multipart, Path as AxumPath, Query, State};
 use axum::http::StatusCode;
 use mukke_api::entities::UserRole;
 use mukke_api::ingest::{
-    CreateIngestJob, InLibrary, IngestJob, IngestJobsPage, IngestKind, IngestSearchResult,
-    IngestSource, IngestStatus, RetryIngestJob,
+    CreateIngestJob, InLibrary, IngestAlbumTrack, IngestJob, IngestJobsPage, IngestKind,
+    IngestSearchResult, IngestSource, IngestStatus, RetryIngestJob,
 };
-use serde::{Deserialize, Serialize};
-use utoipa::ToSchema;
+use serde::Deserialize;
 use utoipa_axum::router::{OpenApiRouter, UtoipaMethodRouterExt};
 use utoipa_axum::routes;
 
@@ -36,16 +35,6 @@ pub const UPLOAD_LIMIT: usize = 2 * 1024 * 1024 * 1024;
 const ALLOWED_UPLOAD_EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 500;
-
-#[derive(Clone, Debug, Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct IngestAlbumTrack {
-    pub source_id: String,
-    pub title: String,
-    pub artists: Vec<String>,
-    pub duration_ms: Option<i64>,
-    pub track_number: Option<i64>,
-}
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()

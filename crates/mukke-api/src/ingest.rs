@@ -34,6 +34,16 @@ pub struct IngestSearchResult {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct IngestAlbumTrack {
+    pub source_id: String,
+    pub title: String,
+    pub artists: Vec<String>,
+    pub duration_ms: Option<i64>,
+    pub track_number: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum IngestSource {
     #[serde(rename_all = "camelCase")]
