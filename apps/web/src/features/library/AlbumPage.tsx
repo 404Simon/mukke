@@ -21,6 +21,7 @@ import { LikeButton } from "../playlists/LikeButton";
 import { playTrackIds, queueIds, shuffleTrackIds, toggleLikeIds } from "./actions";
 import { CollectionHeader, Dot, HEADER_COVER_SIZES } from "./CollectionHeader";
 import { showContextMenuAt } from "./context-menu";
+import { RadioButton } from "./RadioButton";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
 
@@ -163,6 +164,7 @@ export function AlbumPage({ albumId }: { albumId: string }) {
                 {!guest && (
                   <LikeButton kind="album" itemId={albumId} label={album.title} className="text-foreground" />
                 )}
+                <RadioButton trackIds={trackIds} title={album.title} />
                 <span ref={moreRef} className="inline-flex">
                   <Button
                     variant="ghost"

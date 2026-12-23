@@ -17,6 +17,8 @@ import com.mukke.app.player.ConnectState
 import com.mukke.app.player.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 
+private const val RADIO_LENGTH = 40
+
 data class TrackMenu(
     val title: String,
     val subtitle: String,
@@ -56,6 +58,12 @@ class Ui(val app: MukkeApp, val nav: NavHostController, scope: CoroutineScope) {
     fun setLiked(kind: LikeKind, id: String, liked: Boolean) =
         app.attempt { app.repository.setLiked(kind, id, liked) }
 
+    fun startRadio(seeds: List<Track>, title: String) = app.attempt {
+        val found = app.similar.radio(seeds, emptyList(), RADIO_LENGTH)
+        if (found.isEmpty()) app.messages.tryEmit("Nothing in your library is close enough")
+        else app.playback.play(if (seeds.size == 1) seeds + found else found, "$title radio")
+    }
+
     fun newPlaylist(tracks: List<Track> = emptyList()) {
         prompt = Prompt.Name("New playlist") { name ->
             app.attempt {
@@ -78,4 +86,5 @@ val LocalPlayback = compositionLocalOf { PlaybackState() }
 val LocalConnect = compositionLocalOf { ConnectState(selfId = "") }
 val LocalOnline = compositionLocalOf { true }
 val LocalWide = compositionLocalOf { false }
+val LocalSimilarity = compositionLocalOf { false }
 val LocalGuest = staticCompositionLocalOf { false }

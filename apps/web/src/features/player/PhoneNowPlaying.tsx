@@ -1,4 +1,4 @@
-import { ChevronDown, ListMusic, MicVocal, Waypoints } from "lucide-react";
+import { AudioLines, ChevronDown, ListMusic, MicVocal, Waypoints } from "lucide-react";
 import { useState, type RefObject } from "react";
 import { Button } from "../../ui/button";
 import { useSwipeDismiss } from "../../ui/swipe-dismiss";
@@ -6,13 +6,16 @@ import DevicePicker from "../connect/DevicePicker";
 import { Cover } from "../playlists/Cover";
 import { EternalButton, RepeatButton, ShuffleButton, ToggleButton } from "./ModeButtons";
 import { NowPlayingTitle } from "./NowPlayingTitle";
-import { EternalTab, LyricsTab, QueueTab } from "./panels";
+import { useSimilarityAvailable } from "../library/similar";
+import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 import { usePlayerSelector } from "./player-hooks";
 import { SeekBar } from "./SeekBar";
 import { useCurrentTrack } from "./TrackInfo";
 import { Transport } from "./Transport";
 
-type View = "cover" | "lyrics" | "eternal" | "queue";
+type View = "cover" | "lyrics" | "similar" | "eternal" | "queue";
+
+const STAGES = { lyrics: LyricsTab, similar: SimilarTab, eternal: EternalTab };
 
 export function PhoneNowPlaying({
   sheetRef,
@@ -25,6 +28,7 @@ export function PhoneNowPlaying({
   const contextLabel = usePlayerSelector((state) => state.queue.contextLabel);
   const [view, setView] = useState<View>("cover");
   const swipe = useSwipeDismiss({ axis: "y", direction: 1, targetRef: sheetRef, onClose });
+  const similarity = useSimilarityAvailable();
   const toggle = (next: View) => setView((current) => (current === next ? "cover" : next));
 
   if (view === "queue") {
@@ -38,6 +42,7 @@ export function PhoneNowPlaying({
     );
   }
 
+  const Stage = view === "cover" ? null : STAGES[view];
   return (
     <div className="relative flex h-full flex-col gap-3 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <header {...swipe} className="flex shrink-0 touch-none items-center gap-2">
@@ -64,7 +69,7 @@ export function PhoneNowPlaying({
         className="@container-[size] -mx-1 grid min-h-0 flex-1 place-items-center data-[view=cover]:touch-none"
         data-view={view}
       >
-        {view === "cover" ? (
+        {Stage === null ? (
           <Cover
             key={artworkId}
             artworkId={artworkId}
@@ -75,7 +80,7 @@ export function PhoneNowPlaying({
           />
         ) : (
           <div key={view} className="appear size-full overflow-hidden">
-            {view === "lyrics" ? <LyricsTab /> : <EternalTab />}
+            <Stage />
           </div>
         )}
       </div>
@@ -95,6 +100,15 @@ export function PhoneNowPlaying({
             icon={MicVocal}
             onClick={() => toggle("lyrics")}
           />
+          {similarity && (
+            <ToggleButton
+              data-testid="now-playing-similar"
+              label="Similar songs"
+              pressed={view === "similar"}
+              icon={AudioLines}
+              onClick={() => toggle("similar")}
+            />
+          )}
           <EternalButton />
           <ToggleButton
             data-testid="now-playing-eternal"

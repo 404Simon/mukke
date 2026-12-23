@@ -18,7 +18,7 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::bus::Bus;
 use crate::config::Config;
 use crate::db::Db;
-use crate::{auth, catalog, ingest, library, media, ops, playlists, realtime, sync};
+use crate::{auth, catalog, ingest, library, media, ops, playlists, realtime, similar, sync};
 
 pub const BODY_LIMIT: usize = 1024 * 1024;
 
@@ -83,6 +83,7 @@ pub fn api() -> OpenApiRouter<AppState> {
         .merge(library::router())
         .merge(catalog::router())
         .merge(media::router())
+        .merge(similar::router())
         .merge(sync::router())
         .merge(playlists::router())
         .merge(realtime::router())
@@ -124,6 +125,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     library::start(state).await?;
     catalog::start(state).await?;
     media::start(state).await?;
+    similar::start(state).await?;
     sync::start(state).await?;
     playlists::start(state).await?;
     realtime::start(state).await?;

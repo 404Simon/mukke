@@ -108,6 +108,11 @@ vi.mock("../playlists", () => ({
 
 vi.mock("../connect/DevicePicker", () => ({ default: () => null }));
 
+vi.mock("../library/similar", () => ({
+  useSimilarityStatus: () => undefined,
+  useSimilarityAvailable: () => false,
+}));
+
 vi.mock("./waveform", () => ({ useWaveform: () => null, waveformMask: () => "none" }));
 
 vi.mock("../../shell/registry", () => ({

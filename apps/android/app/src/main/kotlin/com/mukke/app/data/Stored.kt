@@ -36,4 +36,5 @@ data class Settings(
     val replayGain: ReplayGainMode = ReplayGainMode.AUTO,
     val downloadOnWifiOnly: Boolean = true,
     val crossfadeSeconds: Int = 0,
+    val autoplay: Boolean = true,
 )

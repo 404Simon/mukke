@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: Id\", t.path AS \"path!: String\",\n                  t.content_hash AS \"content_hash!: Vec<u8>\"\n           FROM tracks t\n           LEFT JOIN track_embeddings e\n             ON e.track_id = t.id AND e.content_hash = t.content_hash AND e.model = ?\n           WHERE e.track_id IS NULL ORDER BY t.added_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "path!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 2,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "a6e55a7c3e266044c4844b0f86563aafed8f8b14fcab02ab413c08338ac5ee22"
+}

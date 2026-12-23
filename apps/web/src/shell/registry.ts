@@ -39,6 +39,7 @@ export interface RightPanelTab {
   name: string;
   title?: string;
   component: ComponentType;
+  useVisible?: () => boolean;
 }
 
 export interface Extension {

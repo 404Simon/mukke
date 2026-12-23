@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { ChevronDown, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
+import { AudioLines, ChevronDown, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ComponentType, type RefObject } from "react";
 import { useLayoutMode, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
@@ -12,19 +12,21 @@ import { Cover } from "../playlists/Cover";
 import { EternalButton, RepeatButton, ShuffleButton } from "./ModeButtons";
 import { NowPlayingTitle } from "./NowPlayingTitle";
 import { PhoneNowPlaying } from "./PhoneNowPlaying";
-import { EternalTab, LyricsTab, QueueTab } from "./panels";
+import { useSimilarityAvailable } from "../library/similar";
+import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 import { SeekBar } from "./SeekBar";
 import { useCurrentTrack } from "./TrackInfo";
 import { Transport } from "./Transport";
 import { VolumeControl } from "./VolumeControl";
 
-type NowPlayingTab = "lyrics" | "queue" | "eternal";
+type NowPlayingTab = "lyrics" | "queue" | "similar" | "eternal";
 
 const TAB_KEY = "mukke-now-playing-tab";
 
 const TABS: Record<NowPlayingTab, { title: string; icon: LucideIcon; component: ComponentType }> = {
   lyrics: { title: "Lyrics", icon: MicVocal, component: LyricsTab },
   queue: { title: "Queue", icon: ListMusic, component: QueueTab },
+  similar: { title: "Similar", icon: AudioLines, component: SimilarTab },
   eternal: { title: "Beat map", icon: Waypoints, component: EternalTab },
 };
 
@@ -97,7 +99,9 @@ function WideNowPlaying({ onClose }: { onClose: () => void }) {
   const { track, artworkId, album } = useCurrentTrack();
   const showVolume = useMediaQuery("(hover: hover) and (pointer: fine)");
   const [tab, setTab] = useState(storedTab);
-  const ActivePanel = TABS[tab].component;
+  const similarity = useSimilarityAvailable();
+  const names = TAB_NAMES.filter((name) => name !== "similar" || similarity);
+  const ActivePanel = TABS[names.includes(tab) ? tab : "lyrics"].component;
 
   const selectTab = (next: NowPlayingTab) => {
     setTab(next);
@@ -122,7 +126,7 @@ function WideNowPlaying({ onClose }: { onClose: () => void }) {
           <ChevronDown />
         </Button>
         <div className={pillGroupClass}>
-          {TAB_NAMES.map((name) => {
+          {names.map((name) => {
             const { title, icon: Icon } = TABS[name];
             return (
               <button

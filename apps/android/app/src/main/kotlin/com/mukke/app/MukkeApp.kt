@@ -22,8 +22,10 @@ import com.mukke.app.data.MukkeDatabase
 import com.mukke.app.data.ServerMessage
 import com.mukke.app.data.Session
 import com.mukke.app.data.Settings
+import com.mukke.app.data.Similar
 import com.mukke.app.data.Socket
 import com.mukke.app.data.Stored
+import com.mukke.app.player.Autoplay
 import com.mukke.app.player.Connect
 import com.mukke.app.player.LocalPlayer
 import com.mukke.app.player.Playback
@@ -82,6 +84,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         Downloads(this, database, files, repository.library, account, settings, api.online, scope)
     }
     val ingest by lazy { Ingest(api, contentResolver) }
+    val similar by lazy { Similar(api, repository.library, account, scope) }
     val visible = MutableStateFlow(false)
     val playback: Playback by lazy {
         val local = LocalPlayer(
@@ -111,6 +114,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         downloads
+        Autoplay(playback, similar, ::tracksOf, settings.flow, scope)
         followServer()
         getSystemService<ConnectivityManager>()?.registerDefaultNetworkCallback(
             object : ConnectivityManager.NetworkCallback() {
@@ -174,6 +178,8 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
             }
         }
     }
+
+    private fun tracksOf(ids: List<String>) = repository.library.value?.tracks.orEmpty().let { ids.mapNotNull(it::get) }
 
     private fun reportBlocked(deviceId: String) {
         val device = playback.connect.devices.value.devices.find { it.id == deviceId }

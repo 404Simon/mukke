@@ -19,6 +19,7 @@ pub struct Config {
     pub ytdlp_auto_update: bool,
     pub log: String,
     pub login_limit: usize,
+    pub analyser_url: Option<String>,
 }
 
 impl Default for Config {
@@ -37,6 +38,7 @@ impl Default for Config {
             ytdlp_auto_update: true,
             log: "info".to_owned(),
             login_limit: 5,
+            analyser_url: None,
         }
     }
 }
@@ -81,6 +83,7 @@ impl Config {
             ytdlp_auto_update: parse_bool("MUKKE_YTDLP_AUTO_UPDATE", default.ytdlp_auto_update)?,
             log: env("MUKKE_LOG").unwrap_or(default.log),
             login_limit: parse_num("MUKKE_LOGIN_LIMIT", default.login_limit)?,
+            analyser_url: env("MUKKE_ANALYSER_URL"),
         };
         if config.ingest_workers == 0 {
             bail!("MUKKE_INGEST_WORKERS must be at least 1");

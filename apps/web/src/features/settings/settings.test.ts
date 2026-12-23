@@ -22,13 +22,14 @@ describe("audio preferences", () => {
       crossfadeSeconds: 20,
       eternalThreshold: 0.35,
     });
-    expect(next).toEqual({ replayGain: "album", crossfadeSeconds: 12, eternalThreshold: 0.35 });
+    expect(next).toEqual({ replayGain: "album", crossfadeSeconds: 12, eternalThreshold: 0.35, autoplay: true });
     expect(localStorage.getItem("mukke-replaygain")).toBe("album");
     expect(localStorage.getItem("mukke-crossfade")).toBe("12");
     expect(localStorage.getItem("mukke-eternal-threshold")).toBe("0.35");
     expect(readAudioPreferences()).toEqual(next);
 
-    updateAudioPreferences({ eternalThreshold: null });
+    updateAudioPreferences({ eternalThreshold: null, autoplay: false });
+    expect(readAudioPreferences().autoplay).toBe(false);
     expect(localStorage.getItem("mukke-eternal-threshold")).toBeNull();
     expect(readAudioPreferences().eternalThreshold).toBeNull();
   });
@@ -37,7 +38,7 @@ describe("audio preferences", () => {
     localStorage.setItem("mukke-replaygain", "loud");
     localStorage.setItem("mukke-crossfade", "nope");
     localStorage.setItem("mukke-eternal-threshold", "NaN");
-    expect(readAudioPreferences()).toEqual({ replayGain: "auto", crossfadeSeconds: 0, eternalThreshold: null });
+    expect(readAudioPreferences()).toEqual({ replayGain: "auto", crossfadeSeconds: 0, eternalThreshold: null, autoplay: true });
   });
 
   test("applies stored settings to the active controller", () => {

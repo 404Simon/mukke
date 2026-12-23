@@ -1,10 +1,11 @@
 import { useRouter } from "@tanstack/react-router";
-import { Disc3, Heart, ListEnd, ListStart, Play, UserRound } from "lucide-react";
+import { Disc3, Heart, ListEnd, ListStart, Play, Radio, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSession } from "../../data/session";
 import { store, useEntityVersion } from "../../data/store";
 import { ContextMenuItem, ContextMenuSeparator } from "../../ui/context-menu";
 import { AddToPlaylistMenuItems } from "../playlists/AddToPlaylistMenuItems";
+import { startRadio, useSimilarityAvailable } from "./similar";
 import { playNextIds, queueIds, toggleLikeIds } from "./actions";
 
 export function TrackMenuItems({
@@ -18,6 +19,7 @@ export function TrackMenuItems({
 }) {
   const router = useRouter();
   const guest = useSession((state) => state.user?.role === "guest");
+  const similarity = useSimilarityAvailable();
   useEntityVersion("likes");
   const track = store.getTrack(trackIds[0] ?? "");
   const artistId = track?.artistIds[0];
@@ -36,6 +38,12 @@ export function TrackMenuItems({
         <ListEnd className="size-(--icon)" />
         Add to queue
       </ContextMenuItem>
+      {similarity && (
+        <ContextMenuItem onClick={() => void startRadio(trackIds, track?.title ?? "Selection")}>
+          <Radio className="size-(--icon)" />
+          Start radio
+        </ContextMenuItem>
+      )}
       <ContextMenuSeparator />
       {!guest && (
         <>

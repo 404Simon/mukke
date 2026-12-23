@@ -28,7 +28,9 @@ import {
 import { Page, PageHeader } from "../../ui/page";
 import { Slider } from "../../ui/slider";
 import { Spinner } from "../../ui/spinner";
+import { Switch } from "../../ui/switch";
 import { toast } from "../../ui/toast";
+import { useSimilarityAvailable } from "../library/similar";
 import { PasswordInput } from "./PasswordInput";
 import { Section } from "./Section";
 import { SoundcloudSection } from "./SoundcloudSection";
@@ -281,6 +283,7 @@ function DevicesSection() {
 }
 
 function PlaybackSection() {
+  const similarity = useSimilarityAvailable();
   const [preferences, setPreferences] = useState<AudioPreferences>(() => readAudioPreferences());
   const [thresholdText, setThresholdText] = useState(() => {
     const value = preferences.eternalThreshold;
@@ -356,6 +359,15 @@ function PlaybackSection() {
           </span>
         </div>
       </SettingRow>
+      {similarity && (
+        <SettingRow label="Autoplay" description="Keep playing similar songs when the queue ends.">
+          <Switch
+            aria-label="Autoplay"
+            checked={preferences.autoplay}
+            onCheckedChange={(autoplay) => save({ autoplay })}
+          />
+        </SettingRow>
+      )}
       <SettingRow
         label="Eternal threshold"
         htmlFor="settings-eternal-threshold"
