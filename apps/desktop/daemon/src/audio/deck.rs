@@ -19,6 +19,7 @@ use symphonia::core::units::{Time, TimeBase};
 use symphonia_adapter_libopus::OpusDecoder;
 
 use super::file::MediaFile;
+use super::mp4;
 
 pub const CHANNELS: usize = 2;
 const QUEUED_BLOCKS: usize = 24;
@@ -366,36 +367,40 @@ fn play_file(
         }
         opened => opened?,
     };
+    let edit = mp4::edit(file.open(cancelled)?);
+    let lead_ms = edit.as_ref().map_or(0.0, |edit| edit.start_ms);
+    let end_ms = edit.map_or(f64::INFINITY, |edit| edit.end_ms);
+    let from_ms = lead_ms + position_ms;
     if position_ms > 0.0 {
-        decoder.seek(position_ms)?;
+        decoder.seek(from_ms)?;
     }
     let mut head_ms = None;
     while let Some(mut decoded) = decoder.next()? {
-        let rate = f64::from(decoded.rate);
+        let per_ms = f64::from(decoded.rate) / 1000.0;
         let start = head_ms.unwrap_or_else(|| {
             if position_ms > 0.0 {
-                decoded.start_ms.unwrap_or(position_ms)
+                decoded.start_ms.unwrap_or(from_ms)
             } else {
                 0.0
             }
         });
         let frames = decoded.samples.len() / CHANNELS;
-        head_ms = Some(start + frames as f64 * 1000.0 / rate);
-        let early = ((position_ms - start).max(0.0) * rate / 1000.0).round() as usize;
-        if early >= frames && early > 0 {
-            continue;
-        }
+        head_ms = Some(start + frames as f64 / per_ms);
+        let kept = ((end_ms - start).max(0.0) * per_ms).round() as usize;
+        decoded.samples.truncate(kept.saturating_mul(CHANNELS));
+        let early = ((from_ms - start).max(0.0) * per_ms).round() as usize;
+        let early = early.min(decoded.samples.len() / CHANNELS);
         decoded.samples.drain(..early * CHANNELS);
-        let from_ms = start + early as f64 * 1000.0 / rate;
+        let source_ms = start + early as f64 / per_ms - lead_ms;
         if sink
-            .push(decoded.samples, decoded.rate, from_ms, None)
+            .push(decoded.samples, decoded.rate, source_ms, None)
             .is_err()
         {
             return Ok(());
         }
     }
     let end = head_ms.ok_or_else(|| anyhow!("the file has no audio"))?;
-    let _ = sink.finish(end);
+    let _ = sink.finish(end.min(end_ms) - lead_ms);
     Ok(())
 }
 
