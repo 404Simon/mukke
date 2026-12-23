@@ -215,6 +215,8 @@ private fun Pages(nav: NavHostController, tabs: List<Tab>) = SharedTransitionLay
             exitTransition = { pageExit(targetState.isTab(), back = false) },
             popEnterTransition = { pageEnter(initialState.isTab(), back = true) },
             popExitTransition = { pageExit(initialState.isTab(), back = true) },
+            predictivePopEnterTransition = { pageEnter(initialState.isTab(), back = true) },
+            predictivePopExitTransition = { pageExit(initialState.isTab(), back = true) },
         ) {
             page<HomeRoute> { HomeScreen() }
             page<SearchRoute> { SearchScreen() }
