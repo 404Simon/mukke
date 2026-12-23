@@ -432,6 +432,7 @@ impl State {
         let shown = self.toasts.len();
         self.toasts.retain(|toast| toast.until > now);
         let mut changed = self.toasts.len() != shown;
+        changed |= self.artwork.as_ref().is_some_and(Artwork::has_arrivals);
         if self.ingest.search_due().is_some_and(|due| due <= now) {
             ingest::search(self);
             changed = true;

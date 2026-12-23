@@ -33,6 +33,7 @@ pub struct Artwork {
     images: ImageCache,
     link: Link,
     entries: RefCell<HashMap<Key, Entry>>,
+    decoding: RefCell<Vec<Image>>,
     tones: RefCell<HashMap<Id, Tone>>,
     clock: RefCell<u64>,
 }
@@ -49,6 +50,7 @@ impl Artwork {
             images: ImageCache::new(waker),
             link,
             entries: RefCell::default(),
+            decoding: RefCell::default(),
             tones: RefCell::default(),
             clock: RefCell::default(),
         }
@@ -126,13 +128,22 @@ impl Artwork {
                 };
                 #[allow(clippy::cast_precision_loss)]
                 let points = side as f32;
-                Slot::Loaded(self.images.file_scaled(path, points, 1.0))
+                let image = self.images.file_scaled(path, points, 1.0);
+                self.decoding.borrow_mut().push(image.clone());
+                Slot::Loaded(image)
             }
             _ => Slot::Failed,
         };
         if let Some(entry) = self.entries.borrow_mut().get_mut(key) {
             entry.slot = slot;
         }
+    }
+
+    pub fn has_arrivals(&self) -> bool {
+        let mut decoding = self.decoding.borrow_mut();
+        let waiting = decoding.len();
+        decoding.retain(|image| !image.is_ready() && image.error().is_none());
+        decoding.len() != waiting
     }
 
     pub fn forget_failures(&self) {
