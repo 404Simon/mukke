@@ -1690,6 +1690,26 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "delete_track",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
       }
     },
     "/api/v1/tracks/{id}/lyrics": {

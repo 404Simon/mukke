@@ -455,3 +455,27 @@ async fn artists_and_albums_split_by_musicbrainz_ids_are_merged() {
     assert_eq!(count(&app, "SELECT COUNT(*) FROM artists").await, artists);
     assert_eq!(count(&app, "SELECT COUNT(*) FROM albums").await, albums);
 }
+
+#[tokio::test]
+async fn admins_can_delete_a_track_with_its_file() {
+    let app = TestApp::spawn().await;
+    let (client, _) = admin(&app).await;
+    wait_scan(&client, &app).await;
+    copy_tree(&fixture(""), &app.state.config.music_dir);
+    start_scan(&client, &app, true).await;
+    let (id, path): (Id, String) =
+        sqlx::query_as("SELECT id, path FROM tracks WHERE title = 'Morning'")
+            .fetch_one(&app.state.db.reader)
+            .await
+            .expect("morning");
+    let url = app.url(&format!("/api/v1/tracks/{id}"));
+    let (_, token) = app.create_user(UserRole::User).await;
+    let denied = app.client(&token).delete(&url).send().await.expect("user");
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    let deleted = client.delete(&url).send().await.expect("admin");
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert!(!app.state.config.music_dir.join(path).exists());
+    assert_eq!(count(&app, "SELECT COUNT(*) FROM tracks").await, 5);
+    let again = client.delete(&url).send().await.expect("again");
+    assert_eq!(again.status(), StatusCode::NOT_FOUND);
+}

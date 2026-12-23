@@ -1242,6 +1242,28 @@ async fn write_file(
     })
 }
 
+pub async fn remove_track(state: &AppState, track_id: Id) -> anyhow::Result<bool> {
+    let path = sqlx::query_scalar!("SELECT path FROM tracks WHERE id = ?", track_id)
+        .fetch_optional(&state.db.reader)
+        .await?;
+    let Some(path) = path else {
+        return Ok(false);
+    };
+    let file = state.config.music_dir.join(path);
+    for path in [layout::lyrics_sidecar_path(&file), file] {
+        match tokio::fs::remove_file(&path).await {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(error).with_context(|| format!("remove {}", path.display()));
+            }
+            _ => {}
+        }
+    }
+    if let Some(seq) = delete_track(state, track_id).await?.seq {
+        state.bus.changed(seq, None);
+    }
+    Ok(true)
+}
+
 async fn delete_track(state: &AppState, track_id: Id) -> anyhow::Result<WriteOutcome> {
     let mut writer = state.db.writer.lock().await;
     let mut tx = writer.begin().await?;
