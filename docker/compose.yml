@@ -10,11 +10,31 @@ services:
       MUKKE_PUBLIC_URL: ${MUKKE_PUBLIC_URL:?}
       MUKKE_ADMIN_USERNAME: ${MUKKE_ADMIN_USERNAME:?}
       MUKKE_ADMIN_PASSWORD: ${MUKKE_ADMIN_PASSWORD:?}
+      MUKKE_ANALYSER_URL: ${MUKKE_ANALYSER_URL:-}
     volumes:
       - ./data:/data
       - ./music:/music
     networks:
+      - default
       - pangolin
+
+  analyser:
+    image: ghcr.io/404simon/mukke-analyser:latest
+    container_name: mukke-analyser
+    profiles: [similar]
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./models:/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
 networks:
   pangolin:

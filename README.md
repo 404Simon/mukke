@@ -7,6 +7,7 @@ Self-hosted music server with a web app and an Android app.
 - Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
 - Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.
 - Moves playback between your devices with Connect.
+- Plays radios of songs that sound alike, judged by the audio itself.
 - Keeps tracks, albums and playlists on your phone for offline play in the [Android app](apps/android).
 
 ## Run
@@ -52,6 +53,21 @@ The server reads the admin login only while the database has no users. Changing 
 To update, run `docker compose pull && docker compose up -d`.
 
 Back up `/music` and `/data/backup/mukke.db`. The server writes that database copy every night at 03:30.
+
+## Similar songs
+
+Radios, autoplay and the similar songs list need the analyser, a second container that listens to every track once. It uses an NVIDIA GPU with at least 4 GB through the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Without a GPU, remove `deploy` from the service: it then takes about 15 seconds per track.
+
+```sh
+mkdir models && sudo chown 1000:1000 models
+cat >> .env <<END
+COMPOSE_PROFILES=similar
+MUKKE_ANALYSER_URL=http://analyser:8000
+END
+docker compose up -d
+```
+
+The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/MuQ-MuLan-large) model. Its license allows non-commercial use only.
 
 ## Develop
 
