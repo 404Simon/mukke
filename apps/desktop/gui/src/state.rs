@@ -7,15 +7,17 @@ use mukke_api::entities::{LikeKind, Track};
 use mukke_api::realtime::{Queue, RepeatMode};
 use mukke_desktop_core::library::{Library, SearchIndex};
 use mukke_desktop_core::protocol::{
-    Account, Beat, Connection, Control, Downloads, EternalStatus, Event, Pin, Playback, Request,
-    Settings, Theme,
+    Account, Beat, Connection, Control, Downloads, EternalStatus, Event, KeySettings, Pin,
+    Playback, Request, Settings, Theme,
 };
 use rune::{ColorScheme, Tx};
 
 use crate::artwork::Artwork;
+use crate::commands::Command;
 use crate::dialogs::Dialog;
 use crate::format::now_ms;
 use crate::ingest::{self, Ingest};
+use crate::keys::Keymap;
 use crate::link::Link;
 use crate::login::Login;
 use crate::menu::Menu;
@@ -101,6 +103,8 @@ pub struct State {
     next_refresh: f64,
     pub audible_volume: f64,
     pub seek_preview: Option<f32>,
+    pub keymap: Keymap,
+    pub recording: Option<&'static Command>,
 }
 
 impl State {
@@ -142,6 +146,8 @@ impl State {
             next_refresh: 0.0,
             audible_volume: 1.0,
             seek_preview: None,
+            keymap: Keymap::new(&KeySettings::default()),
+            recording: None,
         }
     }
 
@@ -169,6 +175,7 @@ impl State {
             }
             Event::Settings(settings) => {
                 self.settings = settings;
+                self.keymap = Keymap::new(&self.settings.keys);
                 tx.set_color_scheme(match self.settings.theme {
                     Theme::System => ColorScheme::System,
                     Theme::Light => ColorScheme::Light,
@@ -274,6 +281,22 @@ impl State {
         self.show(route, tx);
     }
 
+    pub fn open_current(&mut self, tx: &mut Tx) {
+        if let Some(album) = self.track().map(|track| track.album_id) {
+            self.open(Route::Album(album), tx);
+        }
+    }
+
+    pub fn takes_keys(&self) -> bool {
+        let covered = self.dialog.is_some() || self.menu.is_some() || self.palette.is_some();
+        self.account.is_some() && !covered
+    }
+
+    pub fn change_keys(&mut self, change: impl FnOnce(&mut KeySettings)) {
+        self.save_settings(|settings| change(&mut settings.keys));
+        self.keymap = Keymap::new(&self.settings.keys);
+    }
+
     pub fn can_go_back(&self) -> bool {
         !self.back.is_empty()
     }
@@ -289,6 +312,7 @@ impl State {
     fn show(&mut self, route: Route, tx: &mut Tx) {
         self.route = route;
         self.pages.clear_selection();
+        tx.blur();
         tx.instant();
         self.load_page(tx);
         if route == Route::Search {
@@ -381,6 +405,12 @@ impl State {
     pub fn toggle_like(&self, kind: LikeKind, ids: Vec<Id>) {
         let liked = !ids.iter().all(|id| self.library.is_liked(kind, *id));
         self.link().tell(Request::SetLiked { kind, ids, liked });
+    }
+
+    pub fn like_current(&self) {
+        if let Some(id) = self.track().map(|track| track.id) {
+            self.toggle_like(LikeKind::Track, vec![id]);
+        }
     }
 
     pub fn is_pinned(&self, pin: Pin) -> bool {

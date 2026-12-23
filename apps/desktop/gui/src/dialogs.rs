@@ -1,17 +1,21 @@
 use mukke_api::Id;
 use mukke_api::entities::Playlist;
-use mukke_desktop_core::protocol::{Method, Request};
-use rune::{Align, El, TextEdit, Transition, Tx, col, el, row, text};
+use mukke_desktop_core::protocol::{KeyProfile, Method, Request};
+use rune::{Align, El, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text};
 use serde_json::json;
 
+use crate::commands::{COMMANDS, Command};
 use crate::format::count;
 use crate::icons::Icon;
 use crate::ingest;
+use crate::keys::{chords, set_chords};
+use crate::menu::{Anchor, Entry, Menu};
 use crate::pages::playlist;
-use crate::palette::shortcuts;
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS_PAGE, poster};
-use crate::widgets::{Button, Variant, field, icon_button, keycap, shadow};
+use crate::widgets::{
+    Button, Size, Variant, field, icon_button, keycap, pressable, select, shadow,
+};
 
 const WIDTH: f32 = 448.0;
 const WIDE: f32 = 576.0;
@@ -36,12 +40,12 @@ impl Dialog {
         }
     }
 
-    pub fn view(&self, s: &State, p: &Palette) -> El {
+    pub fn view(&self, s: &State, p: &Palette, height: f32) -> El {
         let (width, content) = match self {
             Self::NewPlaylist { name, .. } => (WIDTH, new_playlist(p, name)),
             Self::DeletePlaylist(id) => (WIDTH, delete_playlist(s, p, *id)),
             Self::IngestAlbum => (WIDE, ingest::album_dialog(s, p)),
-            Self::Shortcuts => (WIDTH, shortcut_list(p)),
+            Self::Shortcuts => (WIDE, shortcut_list(s, p, height)),
             Self::Logout => (WIDTH, logout(p)),
         };
         overlay().key("dialog").center().child(
@@ -51,7 +55,10 @@ impl Dialog {
                 .max_w_frac(0.94)
                 .padding(20.0)
                 .transition(Transition::offset(0.0, 16.0).combined(Transition::opacity()))
-                .modal(true, |s: &mut State| s.dialog = None)
+                .modal(true, |s: &mut State| {
+                    s.dialog = None;
+                    s.recording = None;
+                })
                 .child(content),
         )
     }
@@ -190,15 +197,80 @@ fn logout(p: &Palette) -> El {
         ))
 }
 
-fn shortcut_list(p: &Palette) -> El {
-    let rows = shortcuts().into_iter().map(|(keys, label)| {
-        row()
-            .h(36.0)
-            .items_center()
-            .justify_between()
-            .child(text(label).font(theme::SMALL).color(p.foreground))
-            .child(keycap(p, keys))
-    });
+pub fn profile_name(profile: KeyProfile) -> &'static str {
+    match profile {
+        KeyProfile::Standard => "Standard",
+        KeyProfile::Vim => "Vim",
+    }
+}
+
+pub fn profile_select(s: &State, p: &Palette) -> El {
+    const KEY: &str = "key-profile";
+    let now = s.settings.keys.profile;
+    select(p, KEY, "Key profile", profile_name(now)).on_press(move |s: &mut State| {
+        let entries = [KeyProfile::Standard, KeyProfile::Vim]
+            .into_iter()
+            .map(|profile| {
+                Entry::choice(profile_name(profile), profile == now, move |s, _| {
+                    s.change_keys(|keys| keys.profile = profile);
+                })
+            })
+            .collect();
+        s.menu = Some(Menu::new(Anchor::Below(KEY.to_owned()), entries));
+    })
+}
+
+fn shortcut_list(s: &State, p: &Palette, height: f32) -> El {
+    let keys = &s.settings.keys;
+    let mut list = col().w_full().gap(2.0);
+    let mut section = "";
+    for command in COMMANDS {
+        if command.section != section {
+            section = command.section;
+            list = list.child(
+                text(section)
+                    .font(theme::SMALL_STRONG)
+                    .color(p.muted_foreground)
+                    .pt(12.0)
+                    .pb(4.0),
+            );
+        }
+        list = list.child(shortcut_row(s, p, command));
+    }
+    let customized = keys
+        .changes
+        .get(&keys.profile)
+        .is_some_and(|changes| !changes.is_empty());
+    let hint = if s.recording.is_some() {
+        "Press the new keys, or Esc to cancel."
+    } else {
+        "Click a key to remove it, or + to add one."
+    };
+    let tools = row()
+        .w_full()
+        .mt(12.0)
+        .gap(8.0)
+        .items_center()
+        .child(row().w(160.0).child(profile_select(s, p).grow(1.0)))
+        .child(
+            text(hint)
+                .font(theme::SMALL)
+                .color(p.muted_foreground)
+                .wrap()
+                .grow(1.0),
+        )
+        .child(
+            Button::new("Reset all")
+                .variant(Variant::Ghost)
+                .size(Size::Small)
+                .enabled(customized)
+                .build(p, "reset-keys")
+                .on_press(|s: &mut State| {
+                    s.change_keys(|keys| {
+                        keys.changes.remove(&keys.profile);
+                    });
+                }),
+        );
     col()
         .w_full()
         .child(
@@ -217,5 +289,77 @@ fn shortcut_list(p: &Palette) -> El {
                     .on_press(|s: &mut State| s.dialog = None),
                 ),
         )
-        .child(col().w_full().mt(8.0).children(rows))
+        .child(tools)
+        .child(
+            col()
+                .key("shortcut-list")
+                .w_full()
+                .h((height - 220.0).clamp(160.0, 560.0))
+                .scroll(ScrollSpec::default())
+                .child(list),
+        )
+}
+
+fn shortcut_row(s: &State, p: &Palette, command: &'static Command) -> El {
+    let keys = &s.settings.keys;
+    let title = command.title;
+    let recording = s.recording.is_some_and(|recorded| recorded.title == title);
+    let is_changed = keys
+        .changes
+        .get(&keys.profile)
+        .is_some_and(|changes| changes.contains_key(title));
+    let caps = chords(keys, command).into_iter().map(|chord| {
+        let label = chord.label();
+        pressable(
+            el().key(format!("key-{title}-{chord}"))
+                .role("button")
+                .label(format!("Remove {label} from {title}"))
+                .hover_brightness(1.3),
+            true,
+        )
+        .child(keycap(p, &label))
+        .on_press(move |s: &mut State| {
+            s.change_keys(|keys| {
+                let mut left = chords(keys, command);
+                left.retain(|known| *known != chord);
+                set_chords(keys, command, &left);
+            });
+        })
+    });
+    let small = |key: &str, icon: Icon, label: &str| {
+        icon_button(
+            p,
+            format!("{key}-{title}"),
+            icon.draw(14.0).color(p.muted_foreground),
+            label,
+            Variant::Ghost,
+        )
+        .size(28.0, 28.0)
+    };
+    let mut line = row().w_full().min_h(36.0).gap(6.0).items_center().child(
+        text(title)
+            .font(theme::SMALL)
+            .color(p.foreground)
+            .truncate()
+            .grow(1.0),
+    );
+    if recording {
+        line = line.child(text("Press a key").font(theme::SMALL).color(p.tint));
+    }
+    line = line.children(caps);
+    if is_changed {
+        line = line.child(
+            small("reset", Icon::Retry, "Reset").on_press(move |s: &mut State| {
+                s.change_keys(|keys| {
+                    if let Some(changes) = keys.changes.get_mut(&keys.profile) {
+                        changes.remove(title);
+                    }
+                });
+            }),
+        );
+    }
+    line.child(
+        small("add", Icon::Plus, "Add a key")
+            .on_press(move |s: &mut State| s.recording = Some(command)),
+    )
 }

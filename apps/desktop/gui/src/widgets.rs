@@ -31,6 +31,15 @@ struct Paint {
 }
 
 impl Variant {
+    fn ring(self, element: El, p: &Palette) -> El {
+        match self {
+            Self::Primary | Self::Secondary | Self::Danger => {
+                element.focus_ring(2.0, 2.0, p.foreground)
+            }
+            Self::Outline | Self::Ghost => element,
+        }
+    }
+
     fn paint(self, p: &Palette) -> Paint {
         let solid = |fill: Color, ink| Paint {
             fill,
@@ -142,6 +151,7 @@ impl Button {
             .fill(paint.fill)
             .hover_fill(paint.hover)
             .press_scale(0.97);
+        content = self.variant.ring(content, p);
         content = pressable(content, self.enabled && !self.busy);
         if self.busy {
             content = content.child(spinner(ICON, ink));
@@ -193,7 +203,7 @@ pub fn icon_button(
         .hover_fill(paint.hover)
         .press_scale(0.97)
         .child(glyph);
-    pressable(element, true)
+    pressable(variant.ring(element, p), true)
 }
 
 pub fn toggle_button(

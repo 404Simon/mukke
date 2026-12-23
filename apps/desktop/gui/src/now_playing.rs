@@ -175,6 +175,14 @@ impl State {
         }
     }
 
+    pub fn toggle_now_playing(&mut self) {
+        if self.now_playing_open {
+            self.now_playing_open = false;
+        } else {
+            self.open_now_playing();
+        }
+    }
+
     pub fn load_now_playing(&mut self) {
         let Some(track) = self.track() else {
             return;

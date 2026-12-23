@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::Page;
 use crate::icons::Icon;
 use crate::link::Link;
+use crate::menu::{Entry, with_menu};
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS, RADIUS_LARGE};
@@ -196,7 +197,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
                 .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx)),
         ));
     }
-    row()
+    let element = row()
         .key(format!("suggestion-{id}"))
         .mx(16.0)
         .px(12.0)
@@ -215,15 +216,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
                 "Add to library",
                 Variant::Primary,
             )
-            .on_press(move |s: &mut State| {
-                answer(
-                    s,
-                    id,
-                    Method::Post,
-                    format!("suggestions/{id}/add"),
-                    Some("Adding to your library"),
-                );
-            }),
+            .on_press(move |s: &mut State| add(s, id)),
         )
         .child(
             icon_button(
@@ -233,8 +226,32 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
                 "Not interested",
                 Variant::Ghost,
             )
-            .on_press(move |s: &mut State| {
-                answer(s, id, Method::Delete, format!("suggestions/{id}"), None);
-            }),
-        )
+            .on_press(move |s: &mut State| dismiss(s, id)),
+        );
+    with_menu(element, move |s| suggestion_entries(s, id))
+}
+
+fn add(s: &mut State, id: Id) {
+    let path = format!("suggestions/{id}/add");
+    answer(s, id, Method::Post, path, Some("Adding to your library"));
+}
+
+fn dismiss(s: &mut State, id: Id) {
+    answer(s, id, Method::Delete, format!("suggestions/{id}"), None);
+}
+
+fn suggestion_entries(s: &State, id: Id) -> Vec<Entry> {
+    let playing = s.playback.as_ref().and_then(|playback| playback.preview) == Some(id);
+    let (icon, label) = if playing {
+        (Icon::Pause, "Stop preview")
+    } else {
+        (Icon::Play, "Preview")
+    };
+    vec![
+        Entry::new(icon, label, move |s, _| {
+            s.control(Control::Preview((!playing).then_some(id)));
+        }),
+        Entry::new(Icon::Plus, "Add to library", move |s, _| add(s, id)),
+        Entry::new(Icon::Close, "Not interested", move |s, _| dismiss(s, id)),
+    ]
 }

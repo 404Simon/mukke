@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -121,6 +122,21 @@ pub enum ReplayGainMode {
     Off,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyProfile {
+    #[default]
+    Standard,
+    Vim,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct KeySettings {
+    pub profile: KeyProfile,
+    pub changes: BTreeMap<KeyProfile, BTreeMap<String, Vec<String>>>,
+}
+
 pub const MAX_CROSSFADE_SECONDS: f32 = 12.0;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -135,6 +151,7 @@ pub struct Settings {
     pub cache_megabytes: u64,
     pub sidebar_width: f32,
     pub sidebar_collapsed: bool,
+    pub keys: KeySettings,
 }
 
 impl Default for Settings {
@@ -149,6 +166,7 @@ impl Default for Settings {
             cache_megabytes: 2048,
             sidebar_width: 264.0,
             sidebar_collapsed: false,
+            keys: KeySettings::default(),
         }
     }
 }

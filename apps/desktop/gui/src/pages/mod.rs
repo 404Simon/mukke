@@ -175,6 +175,27 @@ fn opacity_at(offset: f32) -> f32 {
     ((offset - FADE_FROM) / FADE_OVER).clamp(0.0, 1.0)
 }
 
+pub fn is_list(route: Route) -> bool {
+    matches!(
+        route,
+        Route::Album(_) | Route::Tracks | Route::Playlist(_) | Route::History
+    )
+}
+
+pub fn content_key(route: Route) -> String {
+    let list = match route {
+        Route::Albums => "albums-grid",
+        Route::Album(_) => "album-tracks",
+        Route::Artists => "artists-grid",
+        Route::Tracks => "tracks-list",
+        Route::Playlists => "playlists-grid",
+        Route::Playlist(_) => "playlist-tracks",
+        Route::History => "history-list",
+        _ => return page_key(route),
+    };
+    list.to_owned()
+}
+
 fn page_key(route: Route) -> String {
     format!("page-{route:?}")
 }

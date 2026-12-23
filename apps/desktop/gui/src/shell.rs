@@ -1,7 +1,10 @@
 use mukke_desktop_core::protocol::Theme;
-use rune::{Cursor, Cx, Drag, El, PayloadHover, Phase, ScrollSpec, Tx, col, el, row, text};
+use rune::{
+    Cursor, Cx, Drag, El, PayloadHover, Phase, PointerButton, ScrollSpec, Tx, col, el, row, text,
+};
 
 use crate::cards::{Item, playlist_artwork};
+use crate::commands::{COMMANDS, SEARCH};
 use crate::dialogs::Dialog;
 use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu, with_menu};
@@ -67,8 +70,19 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Theme::Dark => true,
     };
     let p = Palette::base(dark);
+    cx.focus_ring(2.0, -2.0, p.tint);
     let (width, height) = cx.window_size();
-    let root = el().size(width, height).fill(p.sidebar);
+    let root = el()
+        .size(width, height)
+        .fill(p.sidebar)
+        .directional_focus()
+        .on_button(|s: &mut State, button: PointerButton, tx: &mut Tx| {
+            let goes_back = button == PointerButton::Back;
+            if goes_back {
+                s.go_back(tx);
+            }
+            goes_back
+        });
     let content = match (&s.daemon, &s.account) {
         (Daemon::Lost(message), _) => lost(&p, message),
         (Daemon::Connecting, _) => el()
@@ -83,7 +97,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         root = root.child(palette.view(s, &p, width, height));
     }
     if let Some(dialog) = &s.dialog {
-        root = root.child(dialog.view(s, &p));
+        root = root.child(dialog.view(s, &p, height));
     }
     if let Some(menu) = &s.menu {
         root = root.child(menu.view(&p));
@@ -505,6 +519,10 @@ fn topbar(s: &State, p: &Palette, width: f32, rail: bool) -> El {
             .on_press(|s: &mut State, tx: &mut Tx| s.go_back(tx)),
         );
     }
+    let hint = COMMANDS
+        .iter()
+        .find(|command| command.title == SEARCH)
+        .and_then(|command| s.keymap.label(command));
     let search = row()
         .key("search-trigger")
         .role("button")
@@ -526,7 +544,7 @@ fn topbar(s: &State, p: &Palette, width: f32, rail: bool) -> El {
                     .color(p.muted_foreground)
                     .grow(1.0),
             )
-            .child(keycap(p, "Ctrl K"))
+            .children(hint.map(|hint| keycap(p, &hint)))
             .on_press(|s: &mut State, tx: &mut Tx| s.open_palette(tx)),
     )
 }

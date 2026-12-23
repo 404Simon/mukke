@@ -209,6 +209,8 @@ fn plays(s: &State, p: &Palette, frame: Frame) -> El {
     let total = lines.len();
     col()
         .key("history-list")
+        .role("list")
+        .focus_group()
         .w_full()
         .growth(GrowthSpec::default())
         .virtual_rows(

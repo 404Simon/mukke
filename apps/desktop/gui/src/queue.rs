@@ -88,6 +88,8 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
     let palette = *p;
     let list = col()
         .key("queue-list")
+        .role("list")
+        .focus_group()
         .w_full()
         .growth(GrowthSpec::default())
         .virtual_rows(
@@ -166,7 +168,7 @@ fn playing(s: &State, p: &Palette, index: usize) -> Option<El> {
             ),
         move |s| {
             let mut entries = current_entries(s);
-            entries.extend(remove_entry(id));
+            entries.push(remove_entry(id));
             entries
         },
     ))
@@ -228,6 +230,7 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
         .radius(RADIUS)
         .fill(p.wash(if target { 0.16 } else { 0.0 }))
         .hover_fill(p.wash(0.07))
+        .focus_ring(2.0, -2.0, p.tint)
         .child(cover(
             s,
             p,
@@ -264,16 +267,29 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
         });
     with_menu(line, move |s| {
         let mut entries = track_entries(s, vec![track_id], move |s, _| jump(s));
-        entries.extend(remove_entry(id));
+        entries.push(Entry::Separator);
+        entries.push(Entry::new(Icon::ArrowUp, "Move up", move |s, _| {
+            shift(s, id, index.saturating_sub(1));
+        }));
+        entries.push(Entry::new(Icon::ArrowDown, "Move down", move |s, _| {
+            shift(s, id, index + 1);
+        }));
+        entries.push(remove_entry(id));
         entries
     })
 }
 
-fn remove_entry(item: Id) -> [Entry; 2] {
-    [
-        Entry::Separator,
-        Entry::new(Icon::Close, "Remove from queue", move |s, _| {
-            remove(s, item);
-        }),
-    ]
+fn shift(s: &State, item: Id, index: usize) {
+    if index < s.queue.items.len() {
+        s.control(Control::Queue(QueueOp::MoveQueueItem {
+            item_id: item,
+            to_index: i64::try_from(index).unwrap_or(0),
+        }));
+    }
+}
+
+fn remove_entry(item: Id) -> Entry {
+    Entry::new(Icon::Close, "Remove from queue", move |s, _| {
+        remove(s, item);
+    })
 }

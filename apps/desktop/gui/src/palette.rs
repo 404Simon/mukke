@@ -1,26 +1,26 @@
 use std::rc::Rc;
 
 use mukke_api::Id;
-use mukke_api::realtime::QueueOp;
 use mukke_desktop_core::library::Hit;
-use mukke_desktop_core::protocol::Control;
 use mukke_desktop_core::text::{fold, tokenize};
 use rune::{
     Align, Cursor, El, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input,
 };
 
-use crate::cards::playlist_artwork;
-use crate::dialogs::{Dialog, overlay, panel};
+use crate::cards::{Item, playlist_artwork};
+use crate::commands::COMMANDS;
+use crate::dialogs::{overlay, panel};
 use crate::icons::Icon;
-use crate::state::{Panel, Route, State};
+use crate::ingest;
+use crate::menu::{Entries, with_menu};
+use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS, RADIUS_SMALL, ROW};
+use crate::tracks::single_entries;
 use crate::widgets::{cover, keycap};
-use crate::{ingest, queue};
 
 const LIBRARY_HITS: usize = 12;
 const PLAYLIST_HITS: usize = 12;
 const WIDTH: f32 = 672.0;
-const SEEK_MS: i64 = 5000;
 
 type Run = Rc<dyn Fn(&mut State, &mut Tx)>;
 
@@ -30,367 +30,18 @@ pub struct CommandPalette {
     active: usize,
 }
 
-struct Command {
-    title: &'static str,
-    section: &'static str,
-    keywords: &'static str,
-    icon: Icon,
-    shortcut: Option<&'static str>,
-    for_guests: bool,
-    run: fn(&mut State, &mut Tx),
-}
-
 struct Choice {
     title: String,
     subtitle: String,
     icon: El,
-    shortcut: Option<&'static str>,
+    shortcut: Option<String>,
     run: Run,
+    menu: Option<Entries>,
 }
 
 enum Line {
     Header(&'static str),
     Choice(Box<Choice>),
-}
-
-const fn command(
-    section: &'static str,
-    title: &'static str,
-    keywords: &'static str,
-    icon: Icon,
-    shortcut: Option<&'static str>,
-    run: fn(&mut State, &mut Tx),
-) -> Command {
-    Command {
-        title,
-        section,
-        keywords,
-        icon,
-        shortcut,
-        for_guests: true,
-        run,
-    }
-}
-
-const fn members(mut command: Command) -> Command {
-    command.for_guests = false;
-    command
-}
-
-const COMMANDS: &[Command] = &[
-    command(
-        "Player",
-        "Play or pause",
-        "resume",
-        Icon::Play,
-        Some("P"),
-        |s, _| {
-            s.control(Control::Toggle);
-        },
-    ),
-    command(
-        "Player",
-        "Next track",
-        "skip",
-        Icon::SkipForward,
-        Some(">"),
-        |s, _| {
-            s.control(Control::Next);
-        },
-    ),
-    command(
-        "Player",
-        "Previous track",
-        "back",
-        Icon::SkipBack,
-        Some("<"),
-        |s, _| {
-            s.control(Control::Previous);
-        },
-    ),
-    command(
-        "Player",
-        "Seek forward 5 seconds",
-        "skip jump",
-        Icon::SkipForward,
-        Some("F"),
-        |s, _| s.control(Control::SeekBy(SEEK_MS)),
-    ),
-    command(
-        "Player",
-        "Seek back 5 seconds",
-        "rewind jump",
-        Icon::SkipBack,
-        Some("B"),
-        |s, _| s.control(Control::SeekBy(-SEEK_MS)),
-    ),
-    command(
-        "Player",
-        "Toggle shuffle",
-        "random mix",
-        Icon::Shuffle,
-        Some("X"),
-        |s, _| {
-            s.toggle_shuffle();
-        },
-    ),
-    command(
-        "Player",
-        "Cycle repeat mode",
-        "loop",
-        Icon::Repeat,
-        Some("Z"),
-        |s, _| {
-            s.cycle_repeat();
-        },
-    ),
-    command(
-        "Player",
-        "Toggle eternal mode",
-        "endless infinite loop",
-        Icon::Infinity,
-        Some("E"),
-        |s, _| s.toggle_eternal(),
-    ),
-    command(
-        "Player",
-        "Mute or unmute",
-        "volume",
-        Icon::VolumeOff,
-        Some("M"),
-        |s, _| {
-            s.toggle_mute();
-        },
-    ),
-    command(
-        "Player",
-        "Open full player",
-        "now playing cover",
-        Icon::Maximize,
-        None,
-        |s, _| s.open_now_playing(),
-    ),
-    command(
-        "Player",
-        "Open queue",
-        "up next panel",
-        Icon::ListMusic,
-        None,
-        |s, _| {
-            s.show_panel(Panel::Queue);
-        },
-    ),
-    command(
-        "Player",
-        "Open lyrics",
-        "words text",
-        Icon::Mic,
-        None,
-        |s, _| {
-            s.show_panel(Panel::Lyrics);
-        },
-    ),
-    command(
-        "Player",
-        "Open beat map",
-        "eternal",
-        Icon::BeatMap,
-        None,
-        |s, _| {
-            s.show_panel(Panel::BeatMap);
-        },
-    ),
-    command(
-        "Player",
-        "Remove current track from queue",
-        "delete",
-        Icon::Close,
-        None,
-        |s, _| {
-            remove_current(s);
-        },
-    ),
-    command(
-        "Player",
-        "Clear queue",
-        "empty",
-        Icon::Close,
-        None,
-        |s, _| {
-            queue::clear(s);
-        },
-    ),
-    command(
-        "Navigation",
-        "Go to home",
-        "start",
-        Icon::Home,
-        None,
-        |s, tx| {
-            s.open(Route::Home, tx);
-        },
-    ),
-    command(
-        "Navigation",
-        "Go to albums",
-        "",
-        Icon::Albums,
-        None,
-        |s, tx| {
-            s.open(Route::Albums, tx);
-        },
-    ),
-    command(
-        "Navigation",
-        "Go to artists",
-        "",
-        Icon::Mic,
-        None,
-        |s, tx| {
-            s.open(Route::Artists, tx);
-        },
-    ),
-    command(
-        "Navigation",
-        "Go to tracks",
-        "songs",
-        Icon::Music,
-        None,
-        |s, tx| {
-            s.open(Route::Tracks, tx);
-        },
-    ),
-    members(command(
-        "Navigation",
-        "Go to playlists",
-        "",
-        Icon::ListMusic,
-        None,
-        |s, tx| {
-            s.open(Route::Playlists, tx);
-        },
-    )),
-    members(command(
-        "Navigation",
-        "Go to liked",
-        "favorites",
-        Icon::Heart,
-        None,
-        |s, tx| {
-            s.open(Route::Liked, tx);
-        },
-    )),
-    members(command(
-        "Navigation",
-        "Go to history",
-        "plays stats",
-        Icon::History,
-        None,
-        |s, tx| {
-            s.open(Route::History, tx);
-        },
-    )),
-    members(command(
-        "Navigation",
-        "Add music",
-        "download upload import",
-        Icon::CirclePlus,
-        None,
-        |s, tx| s.open(Route::AddMusic, tx),
-    )),
-    command(
-        "Navigation",
-        "Open settings",
-        "preferences theme password devices audio",
-        Icon::Settings,
-        None,
-        |s, tx| s.open(Route::Settings, tx),
-    ),
-    members(command(
-        "Library",
-        "New playlist",
-        "create",
-        Icon::Plus,
-        None,
-        |s, tx| {
-            s.dialog = Some(Dialog::new_playlist(Vec::new(), tx));
-        },
-    )),
-    command(
-        "Library",
-        "Shuffle everything",
-        "random",
-        Icon::Shuffle,
-        None,
-        |s, _| {
-            s.shuffle(s.library.all_tracks(), "All tracks");
-        },
-    ),
-    command(
-        "View",
-        "Toggle sidebar",
-        "collapse navigation",
-        Icon::PanelLeft,
-        None,
-        |s, _| {
-            s.save_settings(|settings| settings.sidebar_collapsed = !settings.sidebar_collapsed);
-        },
-    ),
-    command(
-        "Help",
-        "Show keyboard shortcuts",
-        "keys help",
-        Icon::Command,
-        Some("?"),
-        |s, _| {
-            s.dialog = Some(Dialog::Shortcuts);
-        },
-    ),
-    command(
-        "Account",
-        "Log out",
-        "sign out",
-        Icon::LogOut,
-        None,
-        |s, _| {
-            s.dialog = Some(Dialog::Logout);
-        },
-    ),
-];
-
-pub fn shortcuts() -> Vec<(&'static str, &'static str)> {
-    let mut list = vec![
-        ("Ctrl K", "Open search and commands"),
-        ("Alt ←", "Back"),
-        ("Esc", "Close"),
-        ("Space", "Play or pause"),
-    ];
-    list.extend(
-        COMMANDS
-            .iter()
-            .filter_map(|command| Some((command.shortcut?, command.title))),
-    );
-    list
-}
-
-pub fn run_shortcut(s: &mut State, typed: &str, tx: &mut Tx) -> bool {
-    let typed = typed.to_uppercase();
-    let found = COMMANDS
-        .iter()
-        .find(|command| command.shortcut == Some(typed.as_str()));
-    if let Some(command) = found {
-        (command.run)(s, tx);
-    }
-    found.is_some()
-}
-
-fn remove_current(s: &State) {
-    let index = usize::try_from(s.queue.index).unwrap_or(0);
-    if let Some(item) = s.queue.items.get(index) {
-        s.control(Control::Queue(QueueOp::RemoveFromQueue {
-            item_ids: vec![item.id],
-        }));
-    }
 }
 
 impl State {
@@ -401,6 +52,12 @@ impl State {
         self.menu = None;
         self.palette = Some(CommandPalette::default());
         tx.focus_when_shown("palette-input", false);
+    }
+
+    pub fn toggle_palette(&mut self, tx: &mut Tx) {
+        if self.palette.take().is_none() {
+            self.open_palette(tx);
+        }
     }
 }
 
@@ -416,6 +73,19 @@ fn badge(p: &Palette, icon: Icon) -> El {
         .child(icon.draw(ICON).color(p.foreground))
 }
 
+pub fn hit_entries(s: &State, hit: Hit) -> Entries {
+    let data = s.library.data();
+    let item = match hit {
+        Hit::Track(index) => {
+            let id = data.tracks[index].id;
+            return Box::new(move |s| single_entries(s, id));
+        }
+        Hit::Album(index) => Item::Album(data.albums[index].id),
+        Hit::Artist(index) => Item::Artist(data.artists[index].id),
+    };
+    Box::new(move |s| item.entries(s))
+}
+
 fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
     let data = s.library.data();
     let image = |artwork: Option<Id>, title: &str| cover(s, p, artwork, title, 40.0);
@@ -429,6 +99,7 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
                 icon: image(s.library.track_artwork(track), &track.title),
                 shortcut: None,
                 run: open(Route::Album(track.album_id)),
+                menu: Some(hit_entries(s, hit)),
             }
         }
         Hit::Album(index) => {
@@ -440,6 +111,7 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
                 icon: image(album.artwork_id, &album.title),
                 shortcut: None,
                 run: open(Route::Album(album.id)),
+                menu: Some(hit_entries(s, hit)),
             }
         }
         Hit::Artist(index) => {
@@ -450,6 +122,7 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
                 icon: image(s.library.artist_artwork(artist), &artist.name).radius(20.0),
                 shortcut: None,
                 run: open(Route::Artist(artist.id)),
+                menu: Some(hit_entries(s, hit)),
             }
         }
     }
@@ -485,6 +158,7 @@ impl CommandPalette {
                     s.pages.search = TextEdit::new(wanted.clone());
                     s.open(Route::Search, tx);
                 }),
+                menu: None,
             })));
         }
         let playlists: Vec<Line> = s
@@ -504,6 +178,10 @@ impl CommandPalette {
                     icon: cover(s, p, playlist_artwork(s, playlist.id), &playlist.name, 40.0),
                     shortcut: None,
                     run: open(Route::Playlist(playlist.id)),
+                    menu: Some(Box::new({
+                        let item = Item::Playlist(playlist.id);
+                        move |s| item.entries(s)
+                    })),
                 }))
             })
             .collect();
@@ -520,15 +198,16 @@ impl CommandPalette {
                     command.title, command.section, command.keywords
                 ))
             })
-            .map(|command| {
-                let run = command.run;
-                Line::Choice(Box::new(Choice {
+            .filter_map(|command| {
+                let run = command.run.app()?;
+                Some(Line::Choice(Box::new(Choice {
                     title: command.title.to_owned(),
                     subtitle: command.section.to_owned(),
                     icon: badge(p, command.icon),
-                    shortcut: command.shortcut,
+                    shortcut: s.keymap.label(command),
                     run: Rc::new(run),
-                }))
+                    menu: None,
+                })))
             })
             .collect();
         if !commands.is_empty() {
@@ -544,6 +223,7 @@ impl CommandPalette {
                 icon: badge(p, Icon::Download),
                 shortcut: None,
                 run: Rc::new(move |s, tx| ingest::find(s, &wanted, tx)),
+                menu: None,
             })));
         }
         lines
@@ -686,12 +366,16 @@ fn choice_row(p: &Palette, choice: Choice, index: usize, active: bool) -> El {
         .child(choice.icon)
         .child(names);
     if let Some(shortcut) = choice.shortcut {
-        element = element.child(keycap(p, shortcut));
+        element = element.child(keycap(p, &shortcut));
     }
-    element.on_press(move |s: &mut State, tx: &mut Tx| {
+    let element = element.on_press(move |s: &mut State, tx: &mut Tx| {
         s.palette = None;
         run(s, tx);
-    })
+    });
+    match choice.menu {
+        Some(entries) => with_menu(element, entries),
+        None => element,
+    }
 }
 
 impl State {
