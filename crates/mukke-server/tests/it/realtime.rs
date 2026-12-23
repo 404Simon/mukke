@@ -872,7 +872,7 @@ async fn bus_events_are_forwarded_by_audience() {
     };
     app.state.bus.publish(Event::Job {
         user_id: user.id,
-        job: job.clone(),
+        job: Box::new(job.clone()),
     });
     let user_job = user_client
         .next_matching(|frame| match frame {

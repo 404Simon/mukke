@@ -229,6 +229,7 @@ fn choose(s: &mut State, result: IngestSearchResult) {
         let source = IngestSource::Ytmusic {
             kind: result.kind,
             source_id: result.source_id,
+            tracks: None,
         };
         start(s, source, key);
         return;
@@ -260,6 +261,7 @@ pub fn download_album(s: &mut State) {
         let source = IngestSource::Ytmusic {
             kind: IngestKind::Album,
             source_id: album.result.source_id,
+            tracks: None,
         };
         start(s, source, key);
     }

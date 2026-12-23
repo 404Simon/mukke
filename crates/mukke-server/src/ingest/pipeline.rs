@@ -16,7 +16,7 @@ use crate::library::probe::{self, Probed};
 use crate::playlists;
 
 use super::cancel::Cancel;
-use super::clients::{LyricsQuery, LyricsResult};
+use super::clients::{LyricsQuery, LyricsResult, YtMusicAlbumTrack};
 use super::musicbrainz::{self, LookupMeta};
 use super::runner::{IngestRuntime, publish_job};
 use super::store::{self, ClaimedJob, ItemRecord};
@@ -408,7 +408,11 @@ async fn resolve(
     progress.stage(IngestStage::Resolve, 0.0).await;
     check_cancel(cancel)?;
     match &job.source {
-        IngestSource::Ytmusic { kind, source_id } => match kind {
+        IngestSource::Ytmusic {
+            kind,
+            source_id,
+            tracks: wanted,
+        } => match kind {
             mukke_api::ingest::IngestKind::Song => {
                 let url = format!("https://music.youtube.com/watch?v={source_id}");
                 let dump = map_result(runtime.clients.ytdlp.dump(&url, cancel).await, cancel)?;
@@ -459,13 +463,23 @@ async fn resolve(
                     runtime.clients.ytmusic.album(source_id, cancel).await,
                     cancel,
                 )?;
-                if album.tracks.is_empty() {
-                    return Err(JobError::Failed("album has no tracks".to_owned()));
-                }
-                let titles: Vec<String> = album
+                let is_wanted = |track: &YtMusicAlbumTrack| {
+                    wanted
+                        .as_ref()
+                        .is_none_or(|wanted| wanted.contains(&track.source_id))
+                };
+                let tracks: Vec<_> = album
                     .tracks
                     .iter()
-                    .map(|track| track.title.clone())
+                    .enumerate()
+                    .filter(|(_, track)| is_wanted(track))
+                    .collect();
+                if tracks.is_empty() {
+                    return Err(JobError::Failed("album has no tracks".to_owned()));
+                }
+                let titles: Vec<String> = tracks
+                    .iter()
+                    .map(|(_, track)| track.title.clone())
                     .collect();
                 let records = store::replace_job_items(state, job.id, &titles)
                     .await
@@ -473,9 +487,8 @@ async fn resolve(
                 let album_artist = album.artists.first().cloned();
                 let items = records
                     .into_iter()
-                    .zip(album.tracks.iter())
-                    .enumerate()
-                    .map(|(index, (record, track))| {
+                    .zip(tracks)
+                    .map(|(record, (index, track))| {
                         let artists = if track.artists.is_empty() {
                             album.artists.clone()
                         } else {
@@ -875,12 +888,6 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
     let source_album = item.tags.album.clone();
     let album_matches = album_matches(source_album.as_deref(), matched.album.as_deref());
     item.tags.recording_mbid = Some(matched.recording_mbid.clone());
-    if !matched.title.trim().is_empty() {
-        item.tags.title.clone_from(&matched.title);
-    }
-    if !matched.artist.trim().is_empty() {
-        item.tags.artists = vec![matched.artist.clone()];
-    }
     item.tags.artist_mbid.clone_from(&matched.artist_mbid);
     item.tags.duration_ms = matched.duration_ms.or(item.tags.duration_ms);
     if preserve_album {
@@ -897,6 +904,12 @@ fn apply_match(item: &mut WorkItem, matched: &musicbrainz::MatchData, preserve_a
             item.tags.disc_no = matched.disc_no.max(1);
         }
     } else {
+        if !matched.title.trim().is_empty() {
+            item.tags.title.clone_from(&matched.title);
+        }
+        if !matched.artist.trim().is_empty() {
+            item.tags.artists = vec![matched.artist.clone()];
+        }
         if album_matches || source_album.is_none() {
             if let Some(album) = matched
                 .album

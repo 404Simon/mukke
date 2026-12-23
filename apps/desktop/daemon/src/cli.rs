@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::{IsTerminal, Read, Write, stdout};
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
@@ -84,6 +85,11 @@ pub enum Command {
     Radio(Selection),
     /// Search the library
     Search { query: Vec<String> },
+    /// List every song in the library
+    Library {
+        #[arg(long)]
+        json: bool,
+    },
     /// List the devices
     Devices,
     /// Move playback to a device, by default to this one
@@ -301,6 +307,7 @@ impl Session {
             }
             Command::Radio(selection) => self.radio(&selection),
             Command::Search { query } => self.search(&query.join(" ")),
+            Command::Library { json } => print_library(&self.library()?, json),
             Command::Devices => self.print_devices(),
             Command::Transfer { device } => self.transfer(device),
             Command::Download { selection, remove } => {
@@ -541,6 +548,43 @@ fn follow_status(json: bool) -> Result<()> {
         stdout().flush()?;
     }
     bail!("the daemon stopped")
+}
+
+fn print_library(library: &Library, json: bool) -> Result<()> {
+    let data = library.data();
+    if !json {
+        for track in &data.tracks {
+            writeln!(
+                stdout(),
+                "{} - {}",
+                track.title,
+                library.artist_names(track)
+            )?;
+        }
+        return Ok(());
+    }
+    let liked: HashSet<Id> = library.liked_tracks().into_iter().collect();
+    let tracks: Vec<_> = data
+        .tracks
+        .iter()
+        .map(|track| {
+            let artists: Vec<_> = track
+                .artist_ids
+                .iter()
+                .map(|id| library.artist_name(*id))
+                .collect();
+            json!({
+                "id": track.id,
+                "title": track.title,
+                "artists": artists,
+                "album": library.album(track.album_id).map(|album| &album.title),
+                "durationMs": track.duration_ms,
+                "liked": liked.contains(&track.id),
+            })
+        })
+        .collect();
+    writeln!(stdout(), "{}", serde_json::to_string_pretty(&tracks)?)?;
+    Ok(())
 }
 
 fn print_status(status: &Status, json: bool) -> Result<()> {

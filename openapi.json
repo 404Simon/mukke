@@ -1690,6 +1690,26 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "delete_track",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
       }
     },
     "/api/v1/tracks/{id}/lyrics": {
@@ -2943,6 +2963,16 @@
               },
               "sourceId": {
                 "type": "string"
+              },
+              "tracks": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "description": "The source ids of the album tracks to import, all when absent"
               },
               "type": {
                 "type": "string",

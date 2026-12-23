@@ -377,6 +377,7 @@ async fn import(
     let source = IngestSource::Ytmusic {
         kind: IngestKind::Song,
         source_id,
+        tracks: None,
     };
     run_job(state, runtime, like, &source).await
 }

@@ -131,8 +131,20 @@ def search_albums(query: str) -> list[dict[str, Any]]:
     return results
 
 
+def audio_ids(album: dict[str, Any]) -> dict[tuple[Any, Any], str]:
+    if all(track.get("videoType") == SONG_TYPE for track in album.get("tracks", [])):
+        return {}
+    playlist = YTMusic().get_playlist(album["audioPlaylistId"], limit=None)
+    return {
+        (track["title"], track.get("duration_seconds")): track["videoId"]
+        for track in playlist["tracks"]
+        if track.get("videoType") == SONG_TYPE
+    }
+
+
 def album_details(browse_id: str) -> dict[str, Any]:
     data = YTMusic().get_album(browse_id)
+    audio = audio_ids(data)
     artists = artist_names(data) or ["Unknown Artist"]
     title = str(data.get("title") or "Unknown Album")
     tracks: list[dict[str, Any]] = []
@@ -140,7 +152,7 @@ def album_details(browse_id: str) -> dict[str, Any]:
         if not isinstance(track, dict):
             continue
         track_title = track.get("title")
-        video_id = track.get("videoId")
+        video_id = audio.get((track_title, track.get("duration_seconds")), track.get("videoId"))
         if not track_title or not video_id:
             continue
         track_artists = artist_names(track) or artists

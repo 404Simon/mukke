@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
 use mukke_api::library::{ScanRequest, ScanStatus};
 use utoipa_axum::router::OpenApiRouter;
@@ -21,7 +21,9 @@ pub mod scan;
 pub mod watcher;
 
 pub fn router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(scan_now, scan_status))
+    OpenApiRouter::new()
+        .routes(routes!(scan_now, scan_status))
+        .routes(routes!(delete_track))
 }
 
 #[utoipa::path(
@@ -51,6 +53,25 @@ async fn scan_status(
     _admin: AdminAuth,
 ) -> Result<Json<ScanStatus>, ApiError> {
     Ok(Json(scan::status(&state).await))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/tracks/{id}",
+    params(("id" = Id, Path)),
+    responses((status = 204), (status = 404)),
+    tag = "library"
+)]
+async fn delete_track(
+    State(state): State<AppState>,
+    _admin: AdminAuth,
+    AxumPath(id): AxumPath<Id>,
+) -> Result<StatusCode, ApiError> {
+    if scan::remove_track(&state, id).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::not_found("Track not found"))
+    }
 }
 
 #[allow(clippy::unused_async)]

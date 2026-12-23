@@ -50,6 +50,9 @@ pub enum IngestSource {
     Ytmusic {
         kind: IngestKind,
         source_id: String,
+        /// The source ids of the album tracks to import, all when absent
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tracks: Option<Vec<String>>,
     },
     Url {
         url: String,
