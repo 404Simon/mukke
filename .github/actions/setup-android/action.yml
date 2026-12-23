@@ -7,6 +7,10 @@ runs:
       with:
         distribution: temurin
         java-version: 21
+    - run: |
+        version=$(sed -n 's/.*ndkVersion = "\(.*\)"/\1/p' apps/android/app/build.gradle.kts)
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$version" > /dev/null
+      shell: bash --noprofile --norc -eu {0}
     - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       shell: bash
     - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
