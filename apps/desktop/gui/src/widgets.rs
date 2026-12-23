@@ -157,6 +157,10 @@ impl Button {
     }
 }
 
+pub fn hoverable(text: El) -> El {
+    row().shrink().hover_group().child(text)
+}
+
 pub fn pressable(element: El, enabled: bool) -> El {
     if enabled {
         element

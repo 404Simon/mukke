@@ -21,7 +21,8 @@ use crate::state::{Panel, Route, State};
 use crate::theme::{self, ICON, Palette, poster};
 use crate::tracks::{TrackLine, like_button, track_entries, track_line};
 use crate::widgets::{
-    Button, Size, Variant, centered_spinner, cover, empty_state, icon_button, pill, shadow,
+    Button, Size, Variant, centered_spinner, cover, empty_state, hoverable, icon_button, pill,
+    shadow,
 };
 
 pub const LYRICS_VIEW: &str = "lyrics-view";
@@ -389,19 +390,19 @@ fn controls(s: &State, p: &Palette, track: &Track, height: f32) -> El {
                 .mt(4.0)
                 .child(artist_links(s, p, "stage", theme::LARGE, 0.8))
                 .child(text(" · ").font(theme::LARGE).color(p.wash(0.8)))
-                .child(
+                .child(hoverable(
                     text(s.library.album_title(track).to_owned())
                         .key("stage-album")
                         .role("link")
                         .font(theme::LARGE)
                         .color(p.wash(0.8))
-                        .hover(p.foreground)
+                        .group_color(p.foreground)
                         .cursor(Cursor::Pointer)
                         .truncate()
                         .on_press(move |s: &mut State, tx: &mut Tx| {
                             s.open(Route::Album(album), tx);
                         }),
-                ),
+                )),
         );
     let mut heading = row().w_full().gap(16.0).items_end().child(title);
     if !s.is_guest() {
@@ -492,16 +493,19 @@ fn lyrics(s: &State, p: &Palette, width: f32, height: f32) -> El {
             .w_full()
             .py(font.size * if synced { 0.45 } else { 0.3 });
         match line.time_ms.filter(|_| synced) {
-            Some(time) => element
-                .role("button")
-                .hover(p.wash(if current { 1.0 } else { 0.8 }))
-                .cursor(Cursor::Pointer)
-                .origin(0.0, 0.5)
-                .scale(if current { 1.04 } else { 1.0 })
-                .on_press(move |s: &mut State| {
-                    s.now_playing.scrolled_by_hand = false;
-                    s.control(Control::SeekTo(time));
-                }),
+            Some(time) => hoverable(
+                element
+                    .role("button")
+                    .group_color(p.wash(if current { 1.0 } else { 0.8 }))
+                    .cursor(Cursor::Pointer)
+                    .origin(0.0, 0.5)
+                    .scale(if current { 1.04 } else { 1.0 })
+                    .on_press(move |s: &mut State| {
+                        s.now_playing.scrolled_by_hand = false;
+                        s.control(Control::SeekTo(time));
+                    }),
+            )
+            .w_full(),
             None => element,
         }
     });

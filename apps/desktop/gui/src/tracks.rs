@@ -19,7 +19,7 @@ use crate::menu::{Anchor, Entry, Menu};
 use crate::pages::playlist;
 use crate::state::{Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_SMALL, ROW, poster, tabular};
-use crate::widgets::{Variant, cover, icon_button, playing_bars};
+use crate::widgets::{Variant, cover, hoverable, icon_button, playing_bars};
 
 pub const DISC_HEADER: f32 = 52.0;
 const COVER: f32 = ROW - 14.0;
@@ -392,17 +392,16 @@ pub fn like_button(p: &Palette, key: &str, kind: LikeKind, id: Id, liked: bool) 
 
 fn album_link(s: &State, p: &Palette, track: &Track, key: &str) -> El {
     let album = track.album_id;
-    el().grow(2.0).shrink().child(
-        text(s.library.album_title(track).to_owned())
-            .key(format!("{key}-album"))
-            .role("link")
-            .font(theme::SMALL)
-            .color(p.muted_foreground)
-            .hover(p.foreground)
-            .cursor(Cursor::Pointer)
-            .truncate()
-            .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx)),
-    )
+    let link = text(s.library.album_title(track).to_owned())
+        .key(format!("{key}-album"))
+        .role("link")
+        .font(theme::SMALL)
+        .color(p.muted_foreground)
+        .group_color(p.foreground)
+        .cursor(Cursor::Pointer)
+        .truncate()
+        .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx));
+    row().grow(2.0).shrink().child(hoverable(link))
 }
 
 fn select_box(p: &Palette, item: Id, selected: bool, visible: bool) -> El {
@@ -452,6 +451,7 @@ pub fn sort_header(list: &TrackList, sort: TrackSort, descending: bool) -> El {
         };
         let mut element = row()
             .key(format!("sort-{label}"))
+            .hover_group()
             .role("button")
             .label(format!("Sort by {label}"))
             .focusable(true)
@@ -464,7 +464,7 @@ pub fn sort_header(list: &TrackList, sort: TrackSort, descending: bool) -> El {
                 text(label)
                     .font(theme::SMALL_MEDIUM)
                     .color(ink)
-                    .hover(p.foreground),
+                    .group_color(p.foreground),
             );
         if active {
             let arrow = if descending {

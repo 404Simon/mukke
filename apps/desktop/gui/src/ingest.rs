@@ -21,8 +21,8 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, empty_state, field, icon_button, letter_cover,
-    picture, pill, search_field, select, spinner,
+    Button, Size, Variant, alert, centered_spinner, empty_state, field, hoverable, icon_button,
+    letter_cover, picture, pill, search_field, select, spinner,
 };
 
 const EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
@@ -905,10 +905,12 @@ fn duplicate_line(s: &State, p: &Palette, item: &IngestJobItem) -> El {
     .wrap()
     .mt(4.0);
     if let Some(album) = existing.map(|track| track.album_id) {
-        element = element
-            .cursor(Cursor::Pointer)
-            .hover(p.tint)
-            .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx));
+        element = hoverable(
+            element
+                .cursor(Cursor::Pointer)
+                .group_color(p.tint)
+                .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx)),
+        );
     }
     element
 }

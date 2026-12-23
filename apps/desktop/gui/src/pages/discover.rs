@@ -11,7 +11,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS, RADIUS_LARGE};
 use crate::widgets::{
-    Button, Variant, centered_spinner, empty_state, icon_button, letter_cover, picture,
+    Button, Variant, centered_spinner, empty_state, hoverable, icon_button, letter_cover, picture,
 };
 
 #[derive(Default)]
@@ -185,16 +185,16 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
         );
     if let Some(reason) = s.library.track(suggestion.because) {
         let album = reason.album_id;
-        lines = lines.child(
+        lines = lines.child(hoverable(
             text(format!("Because you like {}", reason.title))
                 .key(format!("because-{id}"))
                 .font(theme::SMALL)
                 .color(p.muted_foreground)
-                .hover(p.foreground)
+                .group_color(p.foreground)
                 .cursor(Cursor::Pointer)
                 .truncate()
                 .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx)),
-        );
+        ));
     }
     row()
         .key(format!("suggestion-{id}"))

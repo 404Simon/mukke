@@ -9,7 +9,9 @@ use crate::menu::{Anchor, Entry, Menu};
 use crate::state::{Panel, Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_PAGE, tabular};
 use crate::tracks::like_button;
-use crate::widgets::{Variant, cover, icon_button, pressable, slider, spinner, toggle_button};
+use crate::widgets::{
+    Variant, cover, hoverable, icon_button, pressable, slider, spinner, toggle_button,
+};
 
 pub const HEIGHT: f32 = 84.0;
 const MIN_LEVEL: f32 = 0.08;
@@ -138,15 +140,17 @@ pub fn artist_links(
         .children(ids.iter().enumerate().map(|(index, id)| {
             let id = *id;
             let separator = if index < last { ", " } else { "" };
-            text(format!("{}{separator}", s.library.artist_name(id)))
-                .key(format!("{scope}-artist-{index}"))
-                .role("link")
-                .font(font)
-                .color(p.wash(strength))
-                .hover(p.foreground)
-                .cursor(Cursor::Pointer)
-                .truncate()
-                .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Artist(id), tx))
+            hoverable(
+                text(format!("{}{separator}", s.library.artist_name(id)))
+                    .key(format!("{scope}-artist-{index}"))
+                    .role("link")
+                    .font(font)
+                    .color(p.wash(strength))
+                    .group_color(p.foreground)
+                    .cursor(Cursor::Pointer)
+                    .truncate()
+                    .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Artist(id), tx)),
+            )
         }))
 }
 
