@@ -1467,10 +1467,31 @@ async fn run_scan(state: &AppState, runtime: &LibraryRuntime, job: &ScanJob) -> 
             }
         }
     }
+    if let Some(seq) = prune_unused_artists(state).await? {
+        pending_change = Some(seq);
+    }
     if let Some(seq) = pending_change.take() {
         state.bus.changed(seq, None);
     }
     Ok(())
+}
+
+async fn prune_unused_artists(state: &AppState) -> anyhow::Result<Option<i64>> {
+    let mut writer = state.db.writer.lock().await;
+    let mut tx = writer.begin().await?;
+    let unused = sqlx::query_scalar!(
+        r#"SELECT id AS "id!: Id" FROM artists
+           WHERE id NOT IN (SELECT artist_id FROM track_artists)
+             AND id NOT IN (SELECT artist_id FROM albums)"#
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    let mut seqs = Vec::new();
+    for id in unused {
+        seqs.extend(prune_artist(&mut tx, id).await?);
+    }
+    tx.commit().await?;
+    Ok(max_seq(&seqs))
 }
 
 pub async fn import_file(state: &AppState, path: &Path) -> anyhow::Result<Id> {

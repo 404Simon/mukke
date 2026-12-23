@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id!: Id\" FROM artists\n           WHERE id NOT IN (SELECT artist_id FROM track_artists)\n             AND id NOT IN (SELECT artist_id FROM albums)",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "7e033f59b37a0daed3be55a9d54ae25604374cff5865e0d22375e6b783c59dab"
+}

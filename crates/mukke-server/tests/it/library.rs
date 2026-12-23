@@ -437,8 +437,8 @@ async fn artists_and_albums_split_by_musicbrainz_ids_are_merged() {
              WHERE id = (SELECT id FROM albums ORDER BY title LIMIT 1)",
             "INSERT INTO artists (id, name, sort_name, match_key, mbid, created_at, updated_at)
              SELECT randomblob(16), name, name, 'artist-1', 'artist-1', 0, 0 FROM artists LIMIT 1",
-            "UPDATE track_artists SET artist_id = (SELECT id FROM artists WHERE match_key = 'artist-1')
-             WHERE track_id = (SELECT id FROM tracks ORDER BY title LIMIT 1)",
+            "UPDATE albums SET artist_id = (SELECT id FROM artists WHERE match_key = 'artist-1')
+             WHERE id = (SELECT id FROM albums ORDER BY title DESC LIMIT 1)",
         ] {
             sqlx::query(statement)
                 .execute(&mut *writer)
