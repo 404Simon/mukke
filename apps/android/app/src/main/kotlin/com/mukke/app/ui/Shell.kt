@@ -1,11 +1,8 @@
 package com.mukke.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,9 +38,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +97,6 @@ import com.mukke.app.ui.screens.SettingsScreen
 import com.mukke.app.ui.screens.TracksScreen
 import kotlinx.coroutines.launch
 
-private const val PLAYER_ANIMATION_MS = 280
 private const val PAGE_ANIMATION_MS = 160
 private val WideWidth = 600.dp
 private val FrameShape = RoundedCornerShape(12.dp)
@@ -132,7 +130,8 @@ private fun FirstSync(app: MukkeApp) {
 @Composable
 private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
     val nav = rememberNavController()
-    val ui = remember { Ui(app, nav) }
+    val scope = rememberCoroutineScope()
+    val ui = remember { Ui(app, nav, scope) }
     val downloads by app.downloads.state.collectAsStateWithLifecycle()
     val playback by app.playback.state.collectAsStateWithLifecycle()
     val online by app.api.online.collectAsStateWithLifecycle()
@@ -156,7 +155,9 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
         val track = playback.current?.let { library.tracks[it.trackId] }
         var shown by remember { mutableStateOf(track) }
         if (track != null) shown = track
+        LaunchedEffect(track == null) { if (track == null) ui.playerOpen = false }
         val covered = ui.playerOpen && track != null
+        val sheetVisible by remember { derivedStateOf { ui.sheet.hidden < 1f } }
         BoxWithConstraints(Modifier.fillMaxSize().background(LocalPalette.current.sidebar)) {
             val wide = maxWidth >= WideWidth
             val panel = ui.panel.takeIf { wide && track != null }
@@ -180,12 +181,8 @@ private fun LibraryShell(app: MukkeApp, account: Account, library: Library) {
                 if (track != null) MiniPlayer(track, wide) { ui.playerOpen = true }
                 if (wide) Spacer(Modifier.navigationBarsPadding().height(8.dp)) else TabBar(ui)
             }
-            AnimatedVisibility(
-                covered,
-                enter = slideInVertically(tween(PLAYER_ANIMATION_MS)) { it },
-                exit = slideOutVertically(tween(PLAYER_ANIMATION_MS)) { it },
-            ) {
-                shown?.let { NowPlaying(it) { ui.playerOpen = false } }
+            shown?.takeIf { sheetVisible }?.let { track ->
+                PlayerSheetHost(ui.sheet) { NowPlaying(track) { ui.playerOpen = false } }
             }
         }
         MenuHost()
