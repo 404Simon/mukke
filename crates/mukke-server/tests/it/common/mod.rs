@@ -26,21 +26,21 @@ pub struct TestApp {
 
 impl TestApp {
     pub async fn spawn() -> Self {
-        Self::spawn_with(false).await
+        Self::spawn_with(false, |config| config).await
     }
 
     pub async fn spawn_mock() -> Self {
-        Self::spawn_with(true).await
+        Self::spawn_with(true, |config| config).await
     }
 
-    async fn spawn_with(mock: bool) -> Self {
+    pub async fn spawn_with(mock: bool, configure: impl FnOnce(Config) -> Config) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
-        let config = Config {
+        let config = configure(Config {
             data_dir: dir.path().join("data"),
             music_dir: dir.path().join("music"),
             cookie_secure: false,
             ..Config::default()
-        };
+        });
         std::fs::create_dir_all(&config.data_dir).expect("data dir");
         std::fs::create_dir_all(&config.music_dir).expect("music dir");
         let paths = Paths::new(&config);

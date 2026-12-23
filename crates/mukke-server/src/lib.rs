@@ -14,5 +14,6 @@ pub mod mock;
 pub mod ops;
 pub mod playlists;
 pub mod realtime;
+pub mod similar;
 pub mod sync;
 pub mod time;

@@ -10,4 +10,5 @@ mod openapi;
 mod ops;
 mod playlists;
 mod realtime;
+mod similar;
 mod sync;

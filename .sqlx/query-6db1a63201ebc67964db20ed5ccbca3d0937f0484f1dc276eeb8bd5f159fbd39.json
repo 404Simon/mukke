@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (SELECT COUNT(*) FROM track_embeddings) AS \"analysed!: i64\",\n                  (SELECT COUNT(*) FROM tracks) AS \"total!: i64\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "analysed!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "total!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6db1a63201ebc67964db20ed5ccbca3d0937f0484f1dc276eeb8bd5f159fbd39"
+}

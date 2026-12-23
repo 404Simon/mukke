@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id!: Id\", t.title AS \"title!: String\",\n                      t.duration_ms AS \"duration_ms!: i64\", e.vector AS \"vector!: Vec<u8>\"\n               FROM track_embeddings e JOIN tracks t ON t.id = e.track_id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "title!: String",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "duration_ms!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "vector!: Vec<u8>",
+        "ordinal": 3,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "16989375a831f7b64d84da4053471ded3573563903f22b4734238b02124fc3fa"
+}

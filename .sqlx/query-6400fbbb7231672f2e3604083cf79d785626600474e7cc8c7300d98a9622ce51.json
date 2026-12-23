@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO track_embeddings (track_id, content_hash, model, vector)\n         SELECT id, ?, ?, ? FROM tracks WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "6400fbbb7231672f2e3604083cf79d785626600474e7cc8c7300d98a9622ce51"
+}

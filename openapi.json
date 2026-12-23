@@ -1292,6 +1292,36 @@
         }
       }
     },
+    "/api/v1/radio": {
+      "post": {
+        "tags": [
+          "similar"
+        ],
+        "operationId": "start_radio",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadioRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A queue of close tracks, empty when nothing is close",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackIds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search": {
       "get": {
         "tags": [
@@ -1324,6 +1354,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/similarity": {
+      "get": {
+        "tags": [
+          "similar"
+        ],
+        "operationId": "similarity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimilarityStatus"
                 }
               }
             }
@@ -1551,6 +1600,45 @@
             }
           },
           "404": {}
+        }
+      }
+    },
+    "/api/v1/tracks/{id}/similar": {
+      "get": {
+        "tags": [
+          "similar"
+        ],
+        "operationId": "similar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closest tracks first, empty when nothing is close",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackIds"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3264,6 +3352,33 @@
           }
         ]
       },
+      "RadioRequest": {
+        "type": "object",
+        "required": [
+          "seeds"
+        ],
+        "properties": {
+          "exclude": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "seeds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        }
+      },
       "RemovePlaylistItems": {
         "type": "object",
         "required": [
@@ -3769,6 +3884,23 @@
           }
         }
       },
+      "SimilarityStatus": {
+        "type": "object",
+        "required": [
+          "analysed",
+          "total"
+        ],
+        "properties": {
+          "analysed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SoundcloudFailure": {
         "type": "object",
         "required": [
@@ -4016,6 +4148,20 @@
           "updatedAt": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "TrackIds": {
+        "type": "object",
+        "required": [
+          "trackIds"
+        ],
+        "properties": {
+          "trackIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Id"
+            }
           }
         }
       },
