@@ -51,11 +51,19 @@ def open_session(path: Path) -> ort.InferenceSession:
     return session
 
 
+def release_gpu_memory(session: ort.InferenceSession) -> ort.RunOptions:
+    options = ort.RunOptions()
+    if "CUDAExecutionProvider" in session.get_providers():
+        options.add_run_config_entry("memory.enable_memory_arena_shrinkage", "gpu:0")
+    return options
+
+
 def embed(session: ort.InferenceSession, pcm: bytes) -> bytes:
     samples = np.frombuffer(pcm, "<i2").astype(np.float32) / 32768
     windows = samples.reshape(-1, WINDOW_SAMPLES)
     batches = [windows[start : start + BATCH] for start in range(0, len(windows), BATCH)]
-    vectors = [session.run(["latent"], {"wav": batch})[0] for batch in batches]
+    options = release_gpu_memory(session)
+    vectors = [session.run(["latent"], {"wav": batch}, options)[0] for batch in batches]
     return np.concatenate(vectors).astype("<f4").tobytes()
 
 

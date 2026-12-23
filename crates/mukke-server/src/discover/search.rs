@@ -217,7 +217,14 @@ impl Search<'_> {
                 return Ok(None);
             }
         };
-        let vector = self.analyser.embed(&path).await?.vector;
+        let vector = match self.analyser.embed(&path).await {
+            Ok(embedding) => embedding.vector,
+            Err(error) => {
+                self.analyser.model().await?;
+                tracing::warn!(%error, title = song.title, "analysing a preview failed");
+                return Ok(None);
+            }
+        };
         let stored = write_floats(&vector);
         let mut writer = self.state.db.writer.lock().await;
         sqlx::query!(
