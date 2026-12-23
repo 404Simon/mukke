@@ -13,6 +13,8 @@ interface LibraryTrack {
   title: string;
 }
 
+const HOLD_MS = 400;
+
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => {
@@ -304,7 +306,7 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
     await expect(queue.getByTestId("queue-current")).toContainText("Morning");
 
     const duskRow = queue.getByTestId("queue-item").filter({ hasText: "Dusk" });
-    await duskRow.getByTestId("queue-drag-handle").click({ button: "right" });
+    await duskRow.click({ button: "right" });
     await expect(page.getByRole("menuitem", { name: "Play", exact: true })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -335,8 +337,9 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
         { x: dawnBox.x + dawnBox.width / 2, y: dawnBox.y + dawnBox.height / 2, id: 9 },
       ],
     });
-    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
+    await page.waitForTimeout(HOLD_MS);
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menuitem", { name: "Remove from queue" })).toHaveCount(0);
 
@@ -366,7 +369,7 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
 
     const morningRow = queue.getByTestId("queue-item").filter({ hasText: "Morning" });
     const noonRow = queue.getByTestId("queue-item").filter({ hasText: "Noon" });
-    const gripBox = await morningRow.getByTestId("queue-drag-handle").boundingBox();
+    const gripBox = await morningRow.boundingBox();
     const targetBox = await noonRow.boundingBox();
     expect(gripBox).not.toBeNull();
     expect(targetBox).not.toBeNull();
@@ -378,6 +381,7 @@ test("phone full player: art, bottom controls, toggles, seek, full-screen queue 
       type: "touchStart",
       touchPoints: [{ x: gripX, y: gripY, id: 2 }],
     });
+    await page.waitForTimeout(HOLD_MS);
     for (let step = 1; step <= 10; step += 1) {
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
@@ -481,7 +485,7 @@ test("phone full player slides over the page and follows a pull down", async ({ 
   }
 });
 
-test("touch drag reorders the queue by the grip", async ({ browser }) => {
+test("holding a song and dragging it reorders the queue", async ({ browser }) => {
   test.setTimeout(180_000);
   const context = await browser.newContext({
     baseURL: origin(),
@@ -508,7 +512,7 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
     await expect.poll(titles).toEqual(["Morning", "Evening", "Noon", "Dawn", "Dusk"]);
 
     const items = queue.getByTestId("queue-item");
-    const gripBox = await items.first().getByTestId("queue-drag-handle").boundingBox();
+    const gripBox = await items.first().boundingBox();
     const targetBox = await items.nth(1).boundingBox();
     expect(gripBox).not.toBeNull();
     expect(targetBox).not.toBeNull();
@@ -523,6 +527,7 @@ test("touch drag reorders the queue by the grip", async ({ browser }) => {
       type: "touchStart",
       touchPoints: [{ x: startX, y: startY, id: 1 }],
     });
+    await page.waitForTimeout(HOLD_MS);
     for (let step = 1; step <= 10; step += 1) {
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",

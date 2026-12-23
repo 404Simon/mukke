@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowUp,
   CircleCheck,
-  GripVertical,
   ListMusic,
   Play,
   Shuffle,
@@ -41,13 +40,12 @@ import { VirtualList } from "../../ui/virtual-list";
 import { CollectionHeader, Dot, titleSize } from "../library/CollectionHeader";
 import { SelectionBar } from "../library/SelectionBar";
 import { SelectBox } from "../library/TrackList";
+import { showContextMenuAt } from "../library/context-menu";
 import { isRowControl, TrackLine } from "../library/TrackLine";
 import { TrackMenuItems } from "../library/TrackMenuItems";
 import {
   hasTrackDrag,
   readTrackDrag,
-  readPlaylistItemDrag,
-  writePlaylistItemDrag,
 } from "./dnd";
 import { formatCount, formatLongDuration } from "./format";
 import { InlineField } from "./InlineField";
@@ -65,6 +63,10 @@ import { PlaylistCover } from "./PlaylistCover";
 const COARSE_POINTER =
   typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
+function openRowMenu(row: HTMLElement): void {
+  showContextMenuAt(row.querySelector<HTMLElement>("[data-item-id]") ?? row);
+}
+
 interface RowProps {
   item: PlaylistItem;
   index: number;
@@ -72,15 +74,9 @@ interface RowProps {
   trackIds: string[];
   selected: boolean;
   selecting: boolean;
-  dropEdge: "before" | "after" | null;
-  dragging: boolean;
+  lifted: boolean;
   onSelect: (event: MouseEvent, itemId: string) => void;
   onToggle: (itemId: string) => void;
-  onDragStart: (event: DragEvent<HTMLElement>, item: PlaylistItem) => void;
-  onDragEnd: () => void;
-  onDragOverRow: (event: DragEvent<HTMLDivElement>, item: PlaylistItem) => void;
-  onDragLeaveRow: () => void;
-  onDropRow: (event: DragEvent<HTMLDivElement>, item: PlaylistItem) => void;
 }
 
 const PlaylistItemRow = memo(function PlaylistItemRow({
@@ -90,15 +86,9 @@ const PlaylistItemRow = memo(function PlaylistItemRow({
   trackIds,
   selected,
   selecting,
-  dropEdge,
-  dragging,
+  lifted,
   onSelect,
   onToggle,
-  onDragStart,
-  onDragEnd,
-  onDragOverRow,
-  onDragLeaveRow,
-  onDropRow,
 }: RowProps) {
   const title = useTrack(item.trackId)?.title ?? "Unknown track";
 
@@ -110,31 +100,8 @@ const PlaylistItemRow = memo(function PlaylistItemRow({
       data-selected={selected ? "" : undefined}
       onPlay={() => playTracks(trackIds, index, playlistName)}
       onClick={(event) => onSelect(event, item.id)}
-      onDragOver={(event) => onDragOverRow(event, item)}
-      onDragLeave={onDragLeaveRow}
-      onDrop={(event) => onDropRow(event, item)}
-      className={cn(
-        "before:pointer-events-none before:absolute before:inset-x-0 before:h-0.5 before:rounded-full before:bg-primary",
-        dropEdge === "before" && "before:top-0",
-        dropEdge === "after" && "before:bottom-0",
-        dropEdge === null && "before:hidden",
-        dragging && "opacity-50",
-      )}
+      className={cn("transition-[background-color,box-shadow] duration-(--quick)", lifted && "bg-popover shadow-xl")}
       tools={
-        <>
-          <button
-            type="button"
-            draggable
-            aria-label={`Drag ${title}`}
-            title="Drag to reorder"
-            data-testid="playlist-drag-handle"
-            onDragStart={(event) => onDragStart(event, item)}
-            onDragEnd={onDragEnd}
-            onClick={(event) => event.stopPropagation()}
-            className="grid h-8 w-6 shrink-0 cursor-grab place-items-center text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:hidden"
-          >
-            <GripVertical className="size-4" />
-          </button>
           <SelectBox
             testId="playlist-select"
             title={title}
@@ -142,7 +109,6 @@ const PlaylistItemRow = memo(function PlaylistItemRow({
             visible={selecting}
             onClick={() => onToggle(item.id)}
           />
-        </>
       }
     />
   );
@@ -160,10 +126,6 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [dragIds, setDragIds] = useState<string[] | null>(null);
-  const [dropTarget, setDropTarget] = useState<{ itemId: string; edge: "before" | "after" } | null>(
-    null,
-  );
   const selecting = selected.size > 0;
   const anchorRef = useRef<string | null>(null);
 
@@ -235,57 +197,17 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
     [items, trackIds, playlist?.name, toggleSelect, selecting],
   );
 
-  const startItemDrag = useCallback(
-    (event: DragEvent<HTMLElement>, item: PlaylistItem) => {
-      const ids = selected.has(item.id) ? selectedOrdered : [item.id];
-      setDragIds(ids);
-      writePlaylistItemDrag(event.dataTransfer, { playlistId, itemIds: ids });
+  const dropItem = useCallback(
+    (from: number, to: number) => {
+      const item = items[from];
+      if (item === undefined) return;
+      const moving = new Set(selected.has(item.id) ? selectedOrdered : [item.id]);
+      const rest = items.filter((candidate) => candidate !== item);
+      const anchor = rest.slice(0, to).reverse().find((candidate) => !moving.has(candidate.id));
+      void movePlaylistItems(playlistId, [...moving], anchor?.id ?? null);
     },
-    [selected, selectedOrdered, playlistId],
+    [items, selected, selectedOrdered, playlistId],
   );
-
-  const overRow = useCallback(
-    (event: DragEvent<HTMLDivElement>, item: PlaylistItem) => {
-      if (dragIds === null || dragIds.includes(item.id)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = "move";
-      const rect = event.currentTarget.getBoundingClientRect();
-      const edge = event.clientY < rect.top + rect.height / 2 ? "before" : "after";
-      setDropTarget({ itemId: item.id, edge });
-    },
-    [dragIds],
-  );
-
-  const dropRow = useCallback(
-    (event: DragEvent<HTMLDivElement>, item: PlaylistItem) => {
-      event.preventDefault();
-      const payload = readPlaylistItemDrag(event.dataTransfer);
-      const movingIds = dragIds ?? (payload?.playlistId === playlistId ? payload.itemIds : null);
-      setDragIds(null);
-      setDropTarget(null);
-      if (movingIds === null || movingIds.length === 0 || movingIds.includes(item.id)) return;
-      const moving = new Set(movingIds);
-      const remaining = items.filter((candidate) => !moving.has(candidate.id));
-      const targetIndex = remaining.findIndex((candidate) => candidate.id === item.id);
-      if (targetIndex < 0) return;
-      const rect = event.currentTarget.getBoundingClientRect();
-      const before = event.clientY < rect.top + rect.height / 2;
-      const anchor = before
-        ? targetIndex > 0
-          ? remaining[targetIndex - 1]?.id ?? null
-          : null
-        : item.id;
-      void movePlaylistItems(playlistId, movingIds, anchor);
-    },
-    [dragIds, items, playlistId],
-  );
-
-  const endDrag = useCallback(() => {
-    setDragIds(null);
-    setDropTarget(null);
-  }, []);
-
-  const leaveRow = useCallback(() => setDropTarget(null), []);
 
   if (guest) return <GuestEmpty />;
   if (playlist === undefined) {
@@ -443,7 +365,8 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                 items={items}
                 rowHeight={rowHeight}
                 getKey={(item) => item.id}
-                renderItem={(item, index) => (
+                sortable={{ onDrop: dropItem, onHold: openRowMenu }}
+                renderItem={(item, index, lifted) => (
                   <PlaylistItemRow
                     item={item}
                     index={index}
@@ -451,15 +374,9 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
                     trackIds={trackIds}
                     selected={selected.has(item.id)}
                     selecting={selecting}
-                    dropEdge={dropTarget?.itemId === item.id ? dropTarget.edge : null}
-                    dragging={dragIds?.includes(item.id) === true}
+                    lifted={lifted}
                     onSelect={selectRow}
                     onToggle={toggleSelect}
-                    onDragStart={startItemDrag}
-                    onDragEnd={endDrag}
-                    onDragOverRow={overRow}
-                    onDragLeaveRow={leaveRow}
-                    onDropRow={dropRow}
                   />
                 )}
               />

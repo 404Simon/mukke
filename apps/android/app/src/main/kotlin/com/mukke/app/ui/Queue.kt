@@ -1,5 +1,6 @@
 package com.mukke.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,23 +16,37 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.mukke.app.data.Track
+import com.mukke.app.player.QueueItem
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+
+private const val LIFTED_GROWTH = 0.03f
+private val LiftedElevation = 12.dp
+private val RowShape = RoundedCornerShape(10.dp)
 
 @Composable
 fun Queue(leading: @Composable () -> Unit = {}) {
@@ -40,7 +55,18 @@ fun Queue(leading: @Composable () -> Unit = {}) {
     val playback = LocalPlayback.current
     val player = ui.app.playback
     val list = rememberLazyListState(playback.index)
-    val reorder = rememberReorderableLazyListState(list) { from, to -> player.move(from.index, to.index) }
+    val haptics = LocalHapticFeedback.current
+    var items by remember(playback.queue) { mutableStateOf(playback.queue) }
+    val reorder = rememberReorderableLazyListState(list) { from, to ->
+        items = items.toMutableList().apply { add(to.index, removeAt(from.index)) }
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+    }
+    val drop = { item: QueueItem ->
+        haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+        val from = playback.queue.indexOf(item)
+        val to = items.indexOf(item)
+        if (from >= 0 && from != to) player.move(from, to)
+    }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             leading()
@@ -55,45 +81,61 @@ fun Queue(leading: @Composable () -> Unit = {}) {
             }, style = ButtonStyle.OUTLINE)
         }
         LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(8.dp)) {
-            itemsIndexed(playback.queue, { _, item -> item.key }) { index, item ->
+            itemsIndexed(items, { _, item -> item.id }) { index, item ->
                 val track = library.tracks[item.trackId] ?: return@itemsIndexed
-                ReorderableItem(reorder, item.key) {
+                ReorderableItem(reorder, item.id) { lifted ->
                     QueueRow(
                         track,
-                        index == playback.index,
-                        { player.jump(index) },
-                        { player.remove(playback.queue.indexOfFirst { it.key == item.key }) },
-                    ) {
-                        Icon(
-                            Lucide.GripVertical,
-                            "Move ${track.title}",
-                            Modifier.draggableHandle().size(44.dp).padding(13.dp),
-                            LocalPalette.current.mutedForeground,
-                        )
-                    }
+                        current = item.id == playback.current?.id,
+                        lifted,
+                        jump = { player.jump(playback.queue.indexOf(item)) },
+                        remove = { player.remove(playback.queue.indexOf(item)) },
+                        Modifier.longPressDraggableHandle(
+                            onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                            onDragStopped = { drop(item) },
+                        ).semantics {
+                            customActions = listOfNotNull(
+                                moveAction("Move up", index - 1, items) { player.move(index, it) },
+                                moveAction("Move down", index + 1, items) { player.move(index, it) },
+                            )
+                        },
+                    )
                 }
             }
         }
     }
 }
 
+private fun moveAction(label: String, target: Int, items: List<QueueItem>, move: (Int) -> Unit) =
+    CustomAccessibilityAction(label) {
+        move(target)
+        true
+    }.takeIf { target in items.indices }
+
 @Composable
 private fun QueueRow(
     track: Track,
     current: Boolean,
+    lifted: Boolean,
     jump: () -> Unit,
     remove: () -> Unit,
-    handle: @Composable () -> Unit,
+    modifier: Modifier,
 ) {
     val palette = LocalPalette.current
+    val lift by animateFloatAsState(if (lifted) 1f else 0f, lively(), label = "lift")
+    val resting = if (current) palette.foreground.copy(alpha = 0.1f).compositeOver(palette.background) else palette.background
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .background(if (current) palette.foreground.copy(alpha = 0.1f) else Color.Transparent)
-            .clickable(onClick = jump).height(64.dp),
-        Arrangement.spacedBy(10.dp),
+        Modifier.graphicsLayer {
+            scaleX = 1f + LIFTED_GROWTH * lift
+            scaleY = scaleX
+            shadowElevation = LiftedElevation.toPx() * lift
+            shape = RowShape
+        }.fillMaxWidth().clip(RowShape)
+            .background(lerp(resting, palette.popover, lift.coerceIn(0f, 1f)).copy(alpha = if (current) 1f else lift.coerceIn(0f, 1f)))
+            .clickable(onClick = jump).then(modifier).height(64.dp).padding(start = 8.dp),
+        Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
-        handle()
         Cover(track.artworkId, track.title, Modifier.size(44.dp))
         Column(Modifier.weight(1f)) {
             Text(

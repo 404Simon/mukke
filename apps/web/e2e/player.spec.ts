@@ -230,7 +230,7 @@ test("play, pause, seek, lyrics, full player, eternal, next and reorder queue", 
   const eveningRow = queuePanel(page)
     .getByTestId("queue-item")
     .filter({ hasText: "Evening" });
-  await duskRow.getByTestId("queue-drag-handle").dragTo(eveningRow, {
+  await duskRow.dragTo(eveningRow, {
     targetPosition: { x: 80, y: 4 },
   });
   await expect.poll(itemTitles).toEqual(["Dusk", "Evening", "Noon", "Dawn", "Night"]);

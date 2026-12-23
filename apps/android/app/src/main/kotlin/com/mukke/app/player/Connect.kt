@@ -288,7 +288,7 @@ private val PlaybackSession.trackIds get() = queue.items.map { it.trackId }
 private val PlaybackState.trackIds get() = queue.map(QueueItem::trackId)
 
 private fun PlaybackSession.toState() = PlaybackState(
-    queue = queue.items.mapIndexed { order, item -> QueueItem(item.trackId, order) },
+    queue = queue.items.mapIndexed { order, item -> QueueItem(item.trackId, order, item.id) },
     index = queue.index,
     playing = playing,
     label = queue.contextLabel,

@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, GripVertical, ListMusic, Trash2, X } from "lucide-react";
+import { ArrowLeft, ListMusic, Trash2, X } from "lucide-react";
 import {
   memo,
   useCallback,
@@ -24,25 +24,15 @@ import {
   ContextMenuTrigger,
 } from "../../ui/context-menu";
 import { EmptyState } from "../../ui/empty-state";
+import { withPinned } from "../../ui/page";
+import { useSortable } from "../../ui/sortable";
 import { cn } from "../../ui/utils";
 import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
 import { usePlayerSelector } from "./player-hooks";
-import {
-  buildQueueDropLayout,
-  buildQueueRows,
-  findDropTarget,
-  findFullscreenDropTarget,
-  formatTime,
-  moveTargetIndex,
-  type DropEdge,
-  type DropTarget,
-  type QueueRow,
-} from "./player-utils";
+import { buildQueueRows, formatTime, queueIndexAt, type QueueRow } from "./player-utils";
 
 const HEADER_HEIGHT = 44;
-const AUTOSCROLL_EDGE_PX = 56;
-const AUTOSCROLL_STEP_PX = 12;
 const SWIPE_START_PX = 8;
 const SWIPE_DELETE_PX = 88;
 const SWIPE_MAX_PX = 140;
@@ -71,16 +61,6 @@ function menuTargetFromEvent(target: EventTarget | null): QueueMenuTarget | null
 function pointerMenuTarget(target: EventTarget | null): QueueMenuTarget | null {
   if (!(target instanceof Element) || target.closest("button") !== null) return null;
   return menuTargetFromEvent(target);
-}
-
-function releaseGrip(event: PointerEvent<HTMLButtonElement>): void {
-  try {
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  } catch {
-    // Capture may already be released.
-  }
 }
 
 function CurrentItem({
@@ -121,26 +101,16 @@ function CurrentItem({
 
 interface ItemRowProps {
   row: Extract<QueueRow, { type: "item" }>;
-  dragging: boolean;
-  dropEdge: DropEdge | null;
+  lifted: boolean;
   isCurrent: boolean;
-  onGripPointerDown: (event: PointerEvent<HTMLButtonElement>, item: QueueItem, queueIndex: number) => void;
-  onGripPointerMove: (event: PointerEvent<HTMLButtonElement>) => void;
-  onGripPointerUp: (event: PointerEvent<HTMLButtonElement>) => void;
-  onGripPointerCancel: (event: PointerEvent<HTMLButtonElement>) => void;
   onRemove: (item: QueueItem) => void;
   onMove: (item: QueueItem, direction: -1 | 1) => void;
 }
 
 const QueueItemRow = memo(function QueueItemRow({
   row,
-  dragging,
-  dropEdge,
+  lifted,
   isCurrent,
-  onGripPointerDown,
-  onGripPointerMove,
-  onGripPointerUp,
-  onGripPointerCancel,
   onRemove,
   onMove,
 }: ItemRowProps) {
@@ -187,7 +157,7 @@ const QueueItemRow = memo(function QueueItemRow({
 
   const onSwipePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.isPrimary) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.pointerType === "mouse") return;
     if ((event.target as HTMLElement).closest("button") !== null) return;
     swipeRef.current = {
       pointerId: event.pointerId,
@@ -278,8 +248,8 @@ const QueueItemRow = memo(function QueueItemRow({
         player.jump(queueIndex);
       }}
       className={cn(
-        "group relative mx-2 h-(--row-h) touch-pan-y overflow-hidden rounded-md -outline-offset-2",
-        dragging && "opacity-50",
+        "group relative mx-2 h-(--row-h) touch-pan-y overflow-hidden rounded-md -outline-offset-2 transition-[background-color,box-shadow] duration-(--quick) select-none",
+        lifted && "bg-popover shadow-xl",
       )}
     >
       <div
@@ -291,25 +261,10 @@ const QueueItemRow = memo(function QueueItemRow({
       <div
         ref={contentRef}
         className={cn(
-          "relative flex h-full items-center gap-2 rounded-md px-1 transition-transform duration-150 ease-out group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
+          "relative flex h-full items-center gap-3 rounded-md px-2 transition-transform duration-(--quick) ease-(--ease-out) group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
           isCurrent && "bg-foreground/10 text-tint",
         )}
       >
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label={`Drag ${title}`}
-          title="Drag to reorder"
-          data-testid="queue-drag-handle"
-          onPointerDown={(event) => onGripPointerDown(event, item, queueIndex)}
-          onPointerMove={onGripPointerMove}
-          onPointerUp={onGripPointerUp}
-          onPointerCancel={onGripPointerCancel}
-          onClick={(event) => event.stopPropagation()}
-          className="inline-flex size-(--hit) shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-        >
-          <GripVertical className="size-4" />
-        </button>
         <Cover artworkId={track?.artworkId} alt={title} className="size-10" />
         <div data-testid={isCurrent ? "queue-current" : undefined} className="min-w-0 flex-1">
           <p className="truncate font-medium">{title}</p>
@@ -333,15 +288,6 @@ const QueueItemRow = memo(function QueueItemRow({
           <X className="size-4" />
         </Button>
       </div>
-      {dropEdge !== null && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-primary",
-            dropEdge === "before" ? "top-0" : "bottom-0",
-          )}
-        />
-      )}
     </div>
   );
 });
@@ -356,19 +302,9 @@ export default function QueuePanel({
   const queue = usePlayerSelector((state) => state.queue);
   const rowHeight = useRowHeight();
   const parentRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{
-    itemId: string;
-    queueIndex: number;
-    startY: number;
-    pointerId: number;
-    rowEl: HTMLElement | null;
-  } | null>(null);
-  const dropTargetRef = useRef<DropTarget | null>(null);
-  const targetScratchRef = useRef<DropTarget>({ queueIndex: 0, edge: "before" });
+  const listRef = useRef<HTMLDivElement | null>(null);
   const menuTargetRef = useRef<QueueMenuTarget | null>(null);
   const [menu, setMenu] = useState<QueueMenuTarget | null>(null);
-  const [dragItemId, setDragItemId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const fullscreenRows = useMemo<QueueRow[] | null>(
     () =>
       fullscreen
@@ -385,115 +321,34 @@ export default function QueuePanel({
     () => fullscreenRows ?? buildQueueRows(queue.items, queue.index),
     [fullscreenRows, queue.items, queue.index],
   );
-  const dropLayout = useMemo(
-    () => (fullscreen ? null : buildQueueDropLayout(rows, HEADER_HEIGHT, rowHeight)),
-    [fullscreen, rows, rowHeight],
-  );
   const currentItem = queue.items[queue.index];
   const estimateSize = useCallback(
     (index: number) => (rows[index]?.type === "header" ? HEADER_HEIGHT : rowHeight),
     [rows, rowHeight],
   );
   const getScrollElement = useCallback(() => parentRef.current, []);
+  const dragged = useRef<number | null>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement,
     estimateSize,
     overscan: 12,
     useFlushSync: false,
+    rangeExtractor: (range) => withPinned(range, dragged.current),
   });
-
-  const finishDrag = useCallback((commit: boolean) => {
-    const drag = dragRef.current;
-    if (drag === null) return;
-    dragRef.current = null;
-    if (drag.rowEl !== null) drag.rowEl.style.transform = "";
-    setDragItemId(null);
-    const target = dropTargetRef.current;
-    dropTargetRef.current = null;
-    setDropTarget(null);
-    if (!commit || target === null) return;
-    const targetIndex = moveTargetIndex(drag.queueIndex, target.queueIndex, target.edge);
-    if (targetIndex !== drag.queueIndex) player.moveQueueItem(drag.itemId, targetIndex);
-  }, []);
-
-  const onGripPointerDown = useCallback(
-    (event: PointerEvent<HTMLButtonElement>, item: QueueItem, queueIndex: number) => {
-      if (event.pointerType === "mouse" && event.button !== 0) return;
-      event.preventDefault();
-      try {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      } catch {
-        return;
-      }
-      dragRef.current = {
-        itemId: item.id,
-        queueIndex,
-        startY: event.clientY,
-        pointerId: event.pointerId,
-        rowEl: event.currentTarget.closest<HTMLElement>("[data-item-id]"),
-      };
-      setDragItemId(item.id);
-      dropTargetRef.current = null;
-      setDropTarget(null);
+  const { drag, listProps, rowStyle } = useSortable(listRef, {
+    count: rows.length,
+    first: fullscreen ? 0 : 1,
+    slot: (index) => virtualizer.measurementsCache[index] ?? { start: 0, size: rowHeight },
+    onDrop: (from, to) => {
+      const row = rows[from];
+      if (row?.type !== "item") return;
+      const target = queueIndexAt(rows, from, to);
+      if (target !== row.queueIndex) player.moveQueueItem(row.item.id, target);
     },
-    [],
-  );
-
-  const onGripPointerMove = useCallback(
-    (event: PointerEvent<HTMLButtonElement>) => {
-      const drag = dragRef.current;
-      if (drag === null || drag.pointerId !== event.pointerId) return;
-      if (drag.rowEl !== null) {
-        drag.rowEl.style.transform = `translateY(${event.clientY - drag.startY}px)`;
-      }
-      const scroller = parentRef.current;
-      if (scroller === null) return;
-      const rect = scroller.getBoundingClientRect();
-      if (event.clientY < rect.top + AUTOSCROLL_EDGE_PX) {
-        scroller.scrollTop -= AUTOSCROLL_STEP_PX;
-      } else if (event.clientY > rect.bottom - AUTOSCROLL_EDGE_PX) {
-        scroller.scrollTop += AUTOSCROLL_STEP_PX;
-      }
-      const listY = scroller.scrollTop + (event.clientY - rect.top);
-      const found = fullscreen
-        ? findFullscreenDropTarget(rows.length, listY, rowHeight, targetScratchRef.current)
-        : dropLayout === null
-          ? null
-          : findDropTarget(dropLayout, listY, targetScratchRef.current);
-      if (found === null) return;
-      const previous = dropTargetRef.current;
-      if (
-        previous !== null &&
-        previous.queueIndex === found.queueIndex &&
-        previous.edge === found.edge
-      ) {
-        return;
-      }
-      const next = { queueIndex: found.queueIndex, edge: found.edge };
-      dropTargetRef.current = next;
-      setDropTarget(next);
-    },
-    [dropLayout, fullscreen, rows.length, rowHeight],
-  );
-
-  const onGripPointerUp = useCallback(
-    (event: PointerEvent<HTMLButtonElement>) => {
-      if (dragRef.current === null || dragRef.current.pointerId !== event.pointerId) return;
-      releaseGrip(event);
-      finishDrag(true);
-    },
-    [finishDrag],
-  );
-
-  const onGripPointerCancel = useCallback(
-    (event: PointerEvent<HTMLButtonElement>) => {
-      if (dragRef.current === null || dragRef.current.pointerId !== event.pointerId) return;
-      releaseGrip(event);
-      finishDrag(false);
-    },
-    [finishDrag],
-  );
+    onHold: (row) => showContextMenuAt(row.querySelector<HTMLElement>("[data-item-id]") ?? row),
+  });
+  dragged.current = drag?.from ?? null;
 
   const onRemove = useCallback((item: QueueItem) => {
     player.removeFromQueue([item.id]);
@@ -593,7 +448,7 @@ export default function QueuePanel({
                     Nothing up next
                   </p>
                 ) : (
-                  <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+                  <div ref={listRef} {...listProps} style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
                     {virtualizer.getVirtualItems().map((virtualRow) => {
                       const row = rows[virtualRow.index];
                       if (row === undefined) return null;
@@ -601,10 +456,8 @@ export default function QueuePanel({
                         <div
                           key={row.key}
                           className="absolute left-0 top-0 w-full"
-                          style={{
-                            height: virtualRow.size,
-                            transform: `translateY(${virtualRow.start}px)`,
-                          }}
+                          data-sort-index={row.type === "item" ? virtualRow.index : undefined}
+                          style={{ height: virtualRow.size, ...rowStyle(virtualRow.index, virtualRow.start) }}
                         >
                           {row.type === "header" ? (
                             <div className="flex h-full items-end px-4 pb-1.5 text-sm font-semibold text-muted-foreground">
@@ -613,15 +466,8 @@ export default function QueuePanel({
                           ) : (
                             <QueueItemRow
                               row={row}
-                              dragging={dragItemId === row.item.id}
-                              dropEdge={
-                                dropTarget?.queueIndex === row.queueIndex ? dropTarget.edge : null
-                              }
+                              lifted={drag?.from === virtualRow.index && !drag.settling}
                               isCurrent={fullscreen && row.queueIndex === queue.index}
-                              onGripPointerDown={onGripPointerDown}
-                              onGripPointerMove={onGripPointerMove}
-                              onGripPointerUp={onGripPointerUp}
-                              onGripPointerCancel={onGripPointerCancel}
                               onRemove={onRemove}
                               onMove={onMove}
                             />
