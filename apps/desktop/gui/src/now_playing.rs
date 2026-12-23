@@ -307,7 +307,7 @@ pub fn view(s: &State, dark: bool, width: f32, height: f32) -> El {
     let left = inner * 5.0 / 11.0;
     let right = inner - left;
     let body = height - 72.0 - 24.0;
-    let controls_height = 300.0;
+    let controls_height = 318.0;
     let picture = left.min(body - controls_height).max(120.0);
     root.child(backdrop(s, &p, artwork, width, height))
         .child(
