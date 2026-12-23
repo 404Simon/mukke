@@ -289,5 +289,6 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
         .transcode_limit
         .store(limit_bytes(state), std::sync::atomic::Ordering::SeqCst);
     transcode::enforce_limit(&manager, true).await;
+    tokio::spawn(eternal::analyse_library(state.clone(), manager));
     Ok(())
 }

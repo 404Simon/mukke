@@ -14,6 +14,7 @@ import type {
   PlannedBeat,
   PlayerController,
   PlayerState,
+  PreparedTrack,
   QueueItem,
   ReplayGainMode,
   RepeatMode,
@@ -1399,7 +1400,12 @@ export class Engine implements PlayerController {
     }
     const chain = this.current;
     if (chain === undefined || chain.ended || !this.state.playing) return;
-    if (chain.mode !== "eternal") this.updatePrefetch();
+    if (chain.mode === "eternal") return;
+    this.updatePrefetch();
+    const { prepared, beat } = this.state.eternal;
+    if (prepared === undefined) return;
+    const current = this.linearBeat(prepared);
+    if (current !== beat) this.patchEternal({ beat: current });
   }
 
   private updatePrefetch(): void {
@@ -1721,7 +1727,12 @@ export class Engine implements PlayerController {
     try {
       const [buffer, prepared] = await Promise.all([
         this.current?.buffer ?? this.getCachedBuffer(track.id) ?? this.decodeTrack(track),
-        this.api.fetchEternal(track.id, this.eternalOptions.threshold, signal),
+        this.api.fetchEternal(track.id, this.eternalOptions.threshold, signal).then((prepared) => {
+          if (this.isEternalCurrent(token, gen, track) && prepared.analysis.beats.length > 0) {
+            this.patchEternal({ status: "ready", prepared, beat: this.linearBeat(prepared) });
+          }
+          return prepared;
+        }),
       ]);
       if (!this.isEternalCurrent(token, gen, track) || signal.aborted) return;
       this.retainBuffer(track.id, buffer);
@@ -1776,7 +1787,7 @@ export class Engine implements PlayerController {
       current.ended = false;
       scheduler.start();
       if (!this.state.playing) scheduler.stopTimer();
-      this.patchEternal({ status: "ready", prepared, beat: beatIndex, lastJump: undefined });
+      this.patchEternal({ beat: beatIndex });
       this.set({ buffering: false });
       this.setMediaSessionPlayback();
     } catch (error) {
@@ -1784,6 +1795,10 @@ export class Engine implements PlayerController {
       if (error instanceof DOMException && error.name === "AbortError") return;
       this.patchEternal({ status: "unavailable", prepared: undefined });
     }
+  }
+
+  private linearBeat(prepared: PreparedTrack): number {
+    return findBeatIndex(prepared.analysis.beats, this.position().positionMs / 1000);
   }
 
   private detachLinear(chain: TrackChain): void {

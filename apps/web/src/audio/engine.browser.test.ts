@@ -206,6 +206,21 @@ test("engine enters eternal mode, reports beats, leaves it linearly and restarts
   URL.revokeObjectURL(wave.url);
 });
 
+test("eternal mode is ready before the audio is decoded", async () => {
+  const wave = makeWave(4, 44100, true);
+  const base = makeApi(new Map([["slow", { track: makeTrack("slow", 4000), wave }]]));
+  const api: AudioApi = { ...base, fetchAudio: () => new Promise(() => undefined) };
+  const controller = new LocalController({ api, reportPlays: false });
+  controller.playQueue(["slow"], 0);
+  await waitFor(() => controller.position().positionMs > 100);
+  controller.setEternal(true);
+  await waitFor(() => controller.getState().eternal.status === "ready");
+  const beat = controller.getState().eternal.beat ?? 0;
+  await waitFor(() => (controller.getState().eternal.beat ?? 0) > beat);
+  controller.destroy();
+  URL.revokeObjectURL(wave.url);
+});
+
 test("long tracks play through the element and eternal mode is unavailable", async () => {
   const wave = makeWave(1, 44100, false);
   const track = { ...makeTrack("long", 16 * 60 * 1000), format: "wav" };

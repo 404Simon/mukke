@@ -29,12 +29,12 @@ class MediaFiles(private val directory: File, private val api: Api) {
 
     suspend fun eternal(track: Track) = read(fetchEternal(track)).decodeToString()
 
-    suspend fun <T> withAudio(track: Track, use: (File) -> T): T {
+    suspend fun <T> withAudio(track: Track, use: suspend (File) -> T): T = withContext(Dispatchers.IO) {
         val stored = audio(track)
-        if (withContext(Dispatchers.IO) { stored.exists() }) return withContext(Dispatchers.IO) { use(stored) }
+        if (stored.exists()) return@withContext use(stored)
         val temporary = file("playing-${UUID.randomUUID()}")
         try {
-            return fetch(temporary, audioUrl(track)).let { withContext(Dispatchers.IO) { use(it) } }
+            use(fetch(temporary, audioUrl(track)))
         } finally {
             temporary.delete()
         }

@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT path AS \"path!: String\", content_hash AS \"content_hash!: Vec<u8>\"\n           FROM tracks WHERE duration_ms <= ? ORDER BY added_at DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "path!: String",
+        "ordinal": 0,
+        "type_info": "Text"
+      },
+      {
+        "name": "content_hash!: Vec<u8>",
+        "ordinal": 1,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "4278f5eee7e5abeed895ff9925d995e62f88569842adcb9265a03999d05fd3f8"
+}
