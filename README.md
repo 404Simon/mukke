@@ -86,7 +86,7 @@ bindl = , XF86AudioNext, exec, mukke next
 bind = SUPER, M, exec, mukke-desktop
 ```
 
-Every command in the window has its own keys. Press `?` to see and change them, or to switch between the Standard and Vim profiles.
+Every command in the window has its own keys. Press `?` to see and change them, `/` to search them, or switch between the Standard and Vim profiles.
 
 ## Similar songs
 
