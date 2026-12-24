@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::Id;
+
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanRequest {
@@ -23,4 +25,18 @@ pub struct ScanStatus {
     pub files_seen: i64,
     pub files_changed: i64,
     pub errors: Vec<ScanError>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UserStorage {
+    pub user_id: Id,
+    pub bytes: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageUsage {
+    pub bytes: i64,
+    pub users: Vec<UserStorage>,
 }

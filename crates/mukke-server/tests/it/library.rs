@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use common::{TestApp, fixture};
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
-use mukke_api::library::ScanStatus;
+use mukke_api::library::{ScanStatus, StorageUsage};
 use reqwest::StatusCode;
 
 fn copy_tree(source: &Path, destination: &Path) {
@@ -478,4 +478,72 @@ async fn admins_can_delete_a_track_with_its_file() {
     assert_eq!(count(&app, "SELECT COUNT(*) FROM tracks").await, 5);
     let again = client.delete(&url).send().await.expect("again");
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn storage_counts_every_liked_song_once_per_user() {
+    let app = TestApp::spawn().await;
+    let (client, _) = admin(&app).await;
+    copy_tree(&fixture("The Testers"), &app.state.paths.music);
+    start_scan(&client, &app, true).await;
+    let (alice, alice_token) = app.create_user(UserRole::User).await;
+    let (bob, bob_token) = app.create_user(UserRole::User).await;
+    let (idle, _) = app.create_user(UserRole::User).await;
+    let tracks: Vec<(Id, Id, i64)> =
+        sqlx::query_as("SELECT id, album_id, size FROM tracks ORDER BY album_id")
+            .fetch_all(&app.state.db.reader)
+            .await
+            .expect("tracks");
+    let (track, album, _) = tracks[0];
+    let (other_track, other_album, other_size) = tracks[tracks.len() - 1];
+    assert_ne!(album, other_album);
+    for (token, liked) in [
+        (&alice_token, format!("album/{album}")),
+        (&alice_token, format!("track/{track}")),
+        (&bob_token, format!("album/{album}")),
+        (&bob_token, format!("track/{other_track}")),
+    ] {
+        let response = app
+            .client(token)
+            .put(app.url(&format!("/api/v1/likes/{liked}")))
+            .send()
+            .await
+            .expect("like");
+        assert!(response.status().is_success());
+    }
+
+    let usage: StorageUsage = client
+        .get(app.url("/api/v1/admin/storage"))
+        .send()
+        .await
+        .expect("storage")
+        .json()
+        .await
+        .expect("storage json");
+    let used = |user: Id| {
+        let mut users = usage.users.iter();
+        users
+            .find(|entry| entry.user_id == user)
+            .map(|entry| entry.bytes)
+    };
+    let album_size: i64 = tracks
+        .iter()
+        .filter(|(_, in_album, _)| *in_album == album)
+        .map(|(.., size)| size)
+        .sum();
+    assert_eq!(
+        usage.bytes,
+        tracks.iter().map(|(.., size)| size).sum::<i64>()
+    );
+    assert_eq!(used(alice.id), Some(album_size));
+    assert_eq!(used(bob.id), Some(album_size + other_size));
+    assert_eq!(used(idle.id), Some(0));
+
+    let refused = app
+        .client(&alice_token)
+        .get(app.url("/api/v1/admin/storage"))
+        .send()
+        .await
+        .expect("refused");
+    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
 }

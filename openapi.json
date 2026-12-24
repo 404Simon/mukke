@@ -121,6 +121,25 @@
         }
       }
     },
+    "/api/v1/admin/storage": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "storage_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageUsage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users": {
       "get": {
         "tags": [
@@ -4148,6 +4167,25 @@
           "all"
         ]
       },
+      "StorageUsage": {
+        "type": "object",
+        "required": [
+          "bytes",
+          "users"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserStorage"
+            }
+          }
+        }
+      },
       "Suggestion": {
         "type": "object",
         "required": [
@@ -4588,6 +4626,22 @@
           "user",
           "guest"
         ]
+      },
+      "UserStorage": {
+        "type": "object",
+        "required": [
+          "userId",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "userId": {
+            "$ref": "#/components/schemas/Id"
+          }
+        }
       },
       "VersionInfo": {
         "type": "object",
