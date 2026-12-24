@@ -47,10 +47,10 @@ class AdminTest {
     }
 
     @Test
-    fun `a user without liked songs uses no storage`() {
+    fun `a user missing from the usage uses no storage`() {
         val usage = StorageUsage(900, listOf(UserStorage("1", 700)))
-        assertEquals(700, usage.likedBy(dev))
-        assertEquals(0, usage.likedBy(alice))
+        assertEquals(700, usage.usedBy(dev))
+        assertEquals(0, usage.usedBy(alice))
     }
 
     @Test

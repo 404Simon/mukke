@@ -55,7 +55,7 @@ describe("admin helpers", () => {
     expect(isLastAdmin([root, secondAdmin], root)).toBe(false);
   });
 
-  test("a user without liked songs uses no storage", () => {
+  test("a user missing from the usage uses no storage", () => {
     const [root, listener] = [user("1", "dev", "admin"), user("2", "alice", "user")];
     const usage = { bytes: 900, users: [{ userId: "1", bytes: 700 }] };
     expect(storageOf(usage, root)).toBe(700);

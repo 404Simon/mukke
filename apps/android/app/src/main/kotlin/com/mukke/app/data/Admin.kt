@@ -12,7 +12,7 @@ data class UserStorage(val userId: String, val bytes: Long)
 
 @Serializable
 data class StorageUsage(val bytes: Long, val users: List<UserStorage>) {
-    fun likedBy(user: User) = users.find { it.userId == user.id }?.bytes ?: 0
+    fun usedBy(user: User) = users.find { it.userId == user.id }?.bytes ?: 0
 }
 
 enum class PinStatus(val label: String) { ACTIVE("Active"), EXPIRED("Expired"), REVOKED("Revoked") }

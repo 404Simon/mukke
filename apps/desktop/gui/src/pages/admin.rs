@@ -56,7 +56,7 @@ impl Admin {
         });
     }
 
-    fn liked_bytes(&self, user: Id) -> Option<i64> {
+    fn used_bytes(&self, user: Id) -> Option<i64> {
         let mut users = self.storage.as_ref()?.users.iter();
         let usage = users.find(|usage| usage.user_id == user);
         Some(usage.map_or(0, |usage| usage.bytes))
@@ -281,8 +281,8 @@ fn user_line(s: &State, p: &Palette, users: &[User], user: &User) -> El {
         .is_some_and(|account| account.user.id == user.id);
     let is_last = is_last_admin(users, user);
     let role = role_name(user.role);
-    let mut details = vec![match s.pages.admin.liked_bytes(user.id) {
-        Some(liked) => format!("{role} · {} liked", size(liked)),
+    let mut details = vec![match s.pages.admin.used_bytes(user.id) {
+        Some(length) => format!("{role} · {} used", size(length)),
         None => role.to_owned(),
     }];
     if is_last {
