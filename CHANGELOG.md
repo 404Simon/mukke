@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1](https://github.com/404Simon/mukke/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** remove artists nothing refers to ([e26a6ea](https://github.com/404Simon/mukke/commit/e26a6eaad009fa201688c939e4de5bcd261c23f2))
+* **server:** remove artists nothing refers to in run_scan ([1992e40](https://github.com/404Simon/mukke/commit/1992e4044108c0aa7ae8af9dbbc4667c34d9ec0e))
+
 ## [0.2.0](https://github.com/404Simon/mukke/compare/v0.1.2...v0.2.0) (2026-12-23)
 
 
