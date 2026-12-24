@@ -343,6 +343,35 @@ async fn login_rate_limit() {
 }
 
 #[tokio::test]
+async fn forged_forwarded_addresses_share_one_rate_limit() {
+    let app = TestApp::spawn_with(false, |config| Config {
+        trusted_proxies: vec!["127.0.0.0/8".parse().expect("proxy network")],
+        ..config
+    })
+    .await;
+    let mut statuses = Vec::new();
+    for attempt in 0..6 {
+        let response = reqwest::Client::new()
+            .post(app.url("/api/v1/auth/login"))
+            .header(
+                "x-forwarded-for",
+                format!("203.0.113.{attempt}, 198.51.100.7"),
+            )
+            .json(&json!({
+                "username": "nobody",
+                "password": "bad-password",
+                "deviceName": "test",
+                "client": "web"
+            }))
+            .send()
+            .await
+            .expect("login");
+        statuses.push(response.status().as_u16());
+    }
+    assert_eq!(statuses, [401, 401, 401, 401, 401, 429]);
+}
+
+#[tokio::test]
 async fn guest_login_and_pin_revocation() {
     let app = TestApp::spawn().await;
     let admin_id = seed_user(&app, "admin", "admin-password", UserRole::Admin).await;
