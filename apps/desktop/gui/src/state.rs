@@ -211,6 +211,7 @@ impl State {
             }
             Event::Job(job) => self.ingest.update(job),
             Event::JobRemoved(id) => self.ingest.remove(id),
+            Event::Upload { path, progress } => self.ingest.uploading(&path, progress),
             Event::Message(message) => self.toast(message, tx),
         }
     }

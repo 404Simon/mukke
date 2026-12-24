@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mukke_api::Id;
 use mukke_api::ingest::{
@@ -22,7 +22,7 @@ use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
     Button, Size, Variant, alert, centered_spinner, clearable, empty_state, field, hoverable,
-    icon_button, letter_cover, picture, pill, search_field, select, spinner,
+    icon_button, letter_cover, picture, pill, progress_bar, search_field, select, spinner,
 };
 
 const EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
@@ -33,6 +33,7 @@ pub const SEARCH_DELAY: f64 = 0.25;
 struct Upload {
     path: PathBuf,
     name: String,
+    progress: f32,
     error: Option<String>,
 }
 
@@ -94,6 +95,13 @@ impl Ingest {
 
     pub fn remove(&mut self, id: Id) {
         self.jobs.retain(|job| job.id != id);
+    }
+
+    pub fn uploading(&mut self, path: &Path, progress: f32) {
+        let mut uploads = self.uploads.iter_mut();
+        if let Some(upload) = uploads.find(|upload| upload.path == path) {
+            upload.progress = progress;
+        }
     }
 
     pub fn active_jobs(&self) -> usize {
@@ -305,6 +313,7 @@ fn upload(s: &mut State, paths: Vec<PathBuf>) {
         s.ingest.uploads.push(Upload {
             path: path.clone(),
             name,
+            progress: 0.0,
             error: (!supported).then(|| "Unsupported audio format".to_owned()),
         });
         if !supported {
@@ -784,35 +793,29 @@ fn jobs(s: &State, p: &Palette) -> El {
 
 fn upload_card(p: &Palette, upload: &Upload) -> El {
     let path = upload.path.clone();
-    let mut element = row()
-        .padding(14.0)
-        .gap(8.0)
-        .items_center()
-        .radius(RADIUS_LARGE)
-        .fill(p.wash(0.06))
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .child(
-                    text(upload.name.clone())
-                        .font(theme::BODY_STRONG)
-                        .color(p.foreground)
-                        .truncate(),
-                )
-                .child(
-                    text(upload.error.clone().unwrap_or_else(|| "Uploading".into()))
-                        .font(theme::SMALL_MEDIUM)
-                        .color(if upload.error.is_some() {
-                            p.danger
-                        } else {
-                            p.tint
-                        })
-                        .wrap(),
-                ),
-        );
-    element = if upload.error.is_some() {
-        element.child(
+    let mut head = row().gap(8.0).items_center().child(
+        col()
+            .grow(1.0)
+            .shrink()
+            .child(
+                text(upload.name.clone())
+                    .font(theme::BODY_STRONG)
+                    .color(p.foreground)
+                    .truncate(),
+            )
+            .child(
+                text(upload.error.clone().unwrap_or_else(|| "Uploading".into()))
+                    .font(theme::SMALL_MEDIUM)
+                    .color(if upload.error.is_some() {
+                        p.danger
+                    } else {
+                        p.tint
+                    })
+                    .wrap(),
+            ),
+    );
+    head = if upload.error.is_some() {
+        head.child(
             icon_button(
                 p,
                 format!("dismiss-{}", upload.name),
@@ -825,9 +828,24 @@ fn upload_card(p: &Palette, upload: &Upload) -> El {
             }),
         )
     } else {
-        element.child(spinner(ICON, p.muted_foreground))
+        head.child(percentage(p, upload.progress))
     };
-    element
+    let card = col()
+        .padding(14.0)
+        .radius(RADIUS_LARGE)
+        .fill(p.wash(0.06))
+        .child(head);
+    if upload.error.is_some() {
+        card
+    } else {
+        card.child(progress_bar(p, upload.progress).mt(10.0))
+    }
+}
+
+fn percentage(p: &Palette, progress: f32) -> El {
+    text(format!("{:.0}%", progress * 100.0))
+        .font(tabular(theme::SMALL))
+        .color(p.muted_foreground)
 }
 
 fn stage_label(stage: Option<IngestStage>) -> &'static str {
@@ -877,11 +895,7 @@ fn job_card(s: &State, p: &Palette, job: &IngestJob) -> El {
             .child(text(status_label(job)).font(theme::SMALL_MEDIUM).color(ink)),
     );
     head = if is_active(job) {
-        head.child(
-            text(format!("{:.0}%", progress * 100.0))
-                .font(tabular(theme::SMALL))
-                .color(p.muted_foreground),
-        )
+        head.child(percentage(p, progress))
     } else {
         head.child(
             icon_button(
@@ -904,14 +918,7 @@ fn job_card(s: &State, p: &Palette, job: &IngestJob) -> El {
         .fill(p.wash(0.06))
         .child(head);
     if is_active(job) {
-        card = card.child(
-            el().mt(10.0)
-                .w_full()
-                .h(6.0)
-                .radius(3.0)
-                .fill(p.wash(0.15))
-                .child(el().h(6.0).radius(3.0).w_frac(progress).fill(p.tint)),
-        );
+        card = card.child(progress_bar(p, progress).mt(10.0));
     }
     let item_error = job.items.iter().find_map(|item| item.error.as_ref());
     if let Some(error) = job.error.as_ref().or(item_error) {

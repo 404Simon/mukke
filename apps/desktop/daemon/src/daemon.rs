@@ -73,6 +73,10 @@ pub enum Input {
     },
     LoggedOut,
     Forget(Reply),
+    Uploading {
+        path: PathBuf,
+        progress: f32,
+    },
     SyncNow,
     Synced(api::Result<Option<LibraryData>>, Vec<PlayReport>, usize),
     Similar(bool),
@@ -283,6 +287,9 @@ impl Daemon {
                 self.logged_out();
                 self.wipe();
                 reply(Ok(Response::Done));
+            }
+            Input::Uploading { path, progress } => {
+                self.publish(&Event::Upload { path, progress });
             }
             Input::SyncNow => self.sync(),
             Input::Synced(result, unsent, attempted) => self.synced(result, unsent, attempted),
@@ -979,8 +986,17 @@ impl Daemon {
             }
             Request::Upload { path, playlist_id } => {
                 let api = Arc::clone(&self.api);
+                let uploading = forward(&self.inputs, |(path, progress)| Input::Uploading {
+                    path,
+                    progress,
+                });
                 self.spawn(reply, async move {
-                    Ok(Response::Value(api.upload(&path, playlist_id).await?))
+                    let shown = path.clone();
+                    let on_progress = move |progress| {
+                        let _ = uploading.send((shown.clone(), progress));
+                    };
+                    let job = api.upload(&path, playlist_id, on_progress).await?;
+                    Ok(Response::Value(job))
                 });
             }
             Request::Artwork { id, size } => {

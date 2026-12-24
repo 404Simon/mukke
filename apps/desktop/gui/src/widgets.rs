@@ -312,6 +312,14 @@ pub fn clearable(
     search.children(button)
 }
 
+pub fn progress_bar(p: &Palette, progress: f32) -> El {
+    el().w_full()
+        .h(6.0)
+        .radius(3.0)
+        .fill(p.wash(0.15))
+        .child(el().h(6.0).radius(3.0).w_frac(progress).fill(p.tint))
+}
+
 pub fn select(p: &Palette, key: &str, label: &str, value: &str) -> El {
     let element = row()
         .key(key)

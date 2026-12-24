@@ -1,21 +1,26 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
+use futures_util::StreamExt;
 use mukke_api::Id;
 use mukke_api::auth::{GuestLoginRequest, LoginRequest, LoginResponse};
 use mukke_api::entities::{DeviceClient, ErrorBody};
 use mukke_api::ops::VersionInfo;
 use mukke_desktop_core::protocol::{Account, Credentials, Method};
 use reqwest::multipart::{Form, Part};
-use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
+use reqwest::{Body, Client, RequestBuilder, Response, StatusCode, Url};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::fs::File;
+use tokio_util::io::ReaderStream;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 const PATIENCE: Duration = Duration::from_mins(15);
+const UPLOAD_CHUNK: usize = 256 * 1024;
 const DEFAULT_PORT: u16 = 4747;
 const LOCAL_SUFFIXES: [&str; 5] = [".local", ".lan", ".home", ".internal", ".home.arpa"];
 
@@ -198,8 +203,24 @@ impl Api {
         Ok(response.json().await?)
     }
 
-    pub async fn upload(&self, path: &Path, playlist_id: Option<Id>) -> Result<Value> {
-        let part = Part::file(path).await?;
+    #[allow(clippy::cast_precision_loss)]
+    pub async fn upload(
+        &self,
+        path: &Path,
+        playlist_id: Option<Id>,
+        on_progress: impl Fn(f32) + Send + Sync + 'static,
+    ) -> Result<Value> {
+        let file = File::open(path).await?;
+        let size = file.metadata().await?.len();
+        let sent = AtomicU64::new(0);
+        let chunks = ReaderStream::with_capacity(file, UPLOAD_CHUNK).inspect(move |chunk| {
+            let length = chunk.as_ref().map_or(0, |chunk| chunk.len() as u64);
+            let sent = sent.fetch_add(length, Ordering::Relaxed) + length;
+            on_progress(sent as f32 / size.max(1) as f32);
+        });
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        let part =
+            Part::stream_with_length(Body::wrap_stream(chunks), size).file_name(name.into_owned());
         let mut form = Form::new();
         if let Some(playlist_id) = playlist_id {
             form = form.text("playlistId", playlist_id.to_string());

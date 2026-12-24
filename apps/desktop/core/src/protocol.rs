@@ -278,6 +278,7 @@ pub enum Event {
     Downloads(Downloads),
     Job(IngestJob),
     JobRemoved(Id),
+    Upload { path: PathBuf, progress: f32 },
     Message(String),
 }
 
