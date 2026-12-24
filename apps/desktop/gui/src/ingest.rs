@@ -46,6 +46,7 @@ pub struct Ingest {
     error: Option<String>,
     queued: Vec<String>,
     jobs: Vec<IngestJob>,
+    more_jobs: Option<String>,
     loaded: bool,
     uploads: Vec<Upload>,
     pub album: Option<AlbumPreview>,
@@ -64,6 +65,7 @@ impl Default for Ingest {
             error: None,
             queued: Vec::new(),
             jobs: Vec::new(),
+            more_jobs: None,
             loaded: false,
             uploads: Vec::new(),
             album: None,
@@ -99,14 +101,23 @@ impl Ingest {
     }
 }
 
-pub fn load(s: &mut State) {
+pub fn load(s: &State) {
+    load_jobs(s, None);
+}
+
+fn load_jobs(s: &State, cursor: Option<&str>) {
+    let mut path = format!("ingest/jobs?limit={JOBS_PAGE}");
+    if let Some(cursor) = cursor {
+        path = format!("{path}&cursor={}", encode(cursor));
+    }
     s.link().call(
         Method::Get,
-        format!("ingest/jobs?limit={JOBS_PAGE}"),
+        path,
         None,
         |s: &mut State, page: Result<IngestJobsPage, String>, tx| match page {
             Ok(page) => {
                 s.ingest.loaded = true;
+                s.ingest.more_jobs = page.next_cursor;
                 for job in page.items {
                     s.ingest.update(job);
                 }
@@ -754,7 +765,17 @@ fn jobs(s: &State, p: &Palette) -> El {
             .child(heading("Finished", Some(clear)))
             .children(finished.into_iter().map(|job| job_card(s, p, job)));
     }
-    element
+    let more = ingest.more_jobs.is_some().then(|| {
+        Button::new("Show more")
+            .variant(Variant::Outline)
+            .build(p, "more-jobs")
+            .on_press(|s: &mut State| {
+                if let Some(cursor) = s.ingest.more_jobs.take() {
+                    load_jobs(s, Some(&cursor));
+                }
+            })
+    });
+    element.children(more)
 }
 
 fn upload_card(p: &Palette, upload: &Upload) -> El {
