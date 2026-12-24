@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.2](https://github.com/404Simon/mukke/compare/v0.2.1...v0.2.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **server:** bound what one client can make the server do ([7f297b1](https://github.com/404Simon/mukke/commit/7f297b1a56c18baeb6a8b07e165047ebda5e3172))
+* **server:** end sessions that should no longer work ([b971480](https://github.com/404Simon/mukke/commit/b971480b7cd31d7bb3e1db9f97d94f09a74419a7))
+* **server:** keep imports out of hidden folders ([ea0a1d2](https://github.com/404Simon/mukke/commit/ea0a1d21d5b6af3826baae43b068f278368342b8))
+* **server:** keep media out of shared caches ([e5e0779](https://github.com/404Simon/mukke/commit/e5e0779516a0c298ed78de6b1adfbbc0790cf440))
+* **server:** keep media out of shared caches ([77eacc5](https://github.com/404Simon/mukke/commit/77eacc526f3d9d3462829bde83d28624fc2c2ef5))
+* **server:** keep metrics off the public proxy ([c67db1e](https://github.com/404Simon/mukke/commit/c67db1e24c5afface54ef0c7c1780ffdf8461633))
+* **server:** limit the size of socket messages ([390d9bd](https://github.com/404Simon/mukke/commit/390d9bdb7aabff864376cf16c56ee175f5af38fa))
+* **server:** only embed thumbnails that are images ([77662f8](https://github.com/404Simon/mukke/commit/77662f8f249919de9397799134ec632e3052250c))
+* **server:** only embed thumbnails that are images ([c7342a9](https://github.com/404Simon/mukke/commit/c7342a9961c7c045c9c3b46e2ce71cbbba181ba7))
+* **server:** pass yt-dlp URLs after `--` ([f491ff5](https://github.com/404Simon/mukke/commit/f491ff5cabba8bf5561d4389b5cf1e2060414680))
+* **server:** rate limit the address the proxy saw ([b7a0594](https://github.com/404Simon/mukke/commit/b7a0594bd73fa310ca1f1a464d9480b35746100e))
+* **server:** round the eternal threshold ([a73c905](https://github.com/404Simon/mukke/commit/a73c905049a33463a026d50cc5dd99e9968e4a4e))
+* **server:** strip leading dots in sanitize_segment ([e1b13da](https://github.com/404Simon/mukke/commit/e1b13dac9bedcd1f46af19892cab14bd293eb877))
+
 ## [0.2.1](https://github.com/404Simon/mukke/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 
