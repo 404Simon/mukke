@@ -11,8 +11,8 @@ use mukke_api::entities::{DeviceClient, User, UserRole};
 use mukke_api::ingest::{IngestJob, IngestSource, IngestStatus};
 use mukke_api::library::ScanStatus;
 use mukke_api::realtime::{
-    ClientMessage, EnqueueMode, EternalMode, QueueOp, RepeatMode, ServerMessage, Session,
-    TransportCommand,
+    ClientMessage, EnqueueMode, EternalJump, EternalMode, QueueOp, RepeatMode, ServerMessage,
+    Session, TransportCommand,
 };
 use mukke_server::app::{self, AppState, Paths};
 use mukke_server::auth::extract::{issue_token, token_hash};
@@ -374,7 +374,7 @@ async fn queue_ops_conflicts_modes_and_active_device_rules() {
     b.send(ClientMessage::SetMode {
         shuffle: Some(true),
         repeat: Some(RepeatMode::All),
-        eternal: Some(EternalMode { enabled: true }),
+        eternal: Some(EternalMode::new(true)),
     })
     .await;
     let session = next_session(&mut a).await;
@@ -401,16 +401,21 @@ async fn queue_ops_conflicts_modes_and_active_device_rules() {
     );
     next_session(&mut b).await;
 
+    let jump = EternalJump { from: 7, to: 3 };
     a.send(ClientMessage::State {
         position_ms: 500,
         playing: true,
         volume: 0.5,
         track_id: None,
-        eternal: EternalMode { enabled: true },
+        eternal: EternalMode {
+            enabled: true,
+            jump: Some(jump),
+        },
     })
     .await;
     let session = next_session(&mut b).await;
     assert_eq!(session.position_ms, 500);
+    assert_eq!(session.eternal.jump, Some(jump));
     assert!(session.playing);
     assert!((session.volume - 0.5).abs() < f64::EPSILON);
     a.drain().await;

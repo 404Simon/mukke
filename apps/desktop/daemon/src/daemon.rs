@@ -1193,9 +1193,7 @@ impl Daemon {
                 playing: false,
                 shuffle: state.shuffle,
                 repeat: state.repeat,
-                eternal: EternalMode {
-                    enabled: state.eternal != EternalStatus::Off,
-                },
+                eternal: EternalMode::new(state.eternal != EternalStatus::Off),
                 volume: state.volume,
             },
         );

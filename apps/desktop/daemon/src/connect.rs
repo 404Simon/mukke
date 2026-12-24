@@ -278,9 +278,7 @@ impl Connect {
             playing: state.playing,
             volume: state.volume,
             track_id: state.track_id(),
-            eternal: EternalMode {
-                enabled: state.eternal != EternalStatus::Off,
-            },
+            eternal: EternalMode::new(state.eternal != EternalStatus::Off),
         });
     }
 
@@ -389,7 +387,7 @@ impl Connect {
         self.outbox.push(ClientMessage::SetMode {
             shuffle: change.shuffle,
             repeat: change.repeat,
-            eternal: change.eternal.map(|enabled| EternalMode { enabled }),
+            eternal: change.eternal.map(EternalMode::new),
         });
         session.version += 1;
         change.apply(session);
