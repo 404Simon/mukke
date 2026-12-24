@@ -105,6 +105,7 @@ pub struct State {
     pub seek_preview: Option<f32>,
     pub keymap: Keymap,
     pub recording: Option<&'static Command>,
+    pub revealed: Option<&'static str>,
 }
 
 impl State {
@@ -148,6 +149,7 @@ impl State {
             seek_preview: None,
             keymap: Keymap::new(&KeySettings::default()),
             recording: None,
+            revealed: None,
         }
     }
 
@@ -227,6 +229,7 @@ impl State {
         self.menu = None;
         self.dialog = None;
         self.palette = None;
+        self.revealed = None;
     }
 
     pub fn lost_daemon(&mut self, message: String) {

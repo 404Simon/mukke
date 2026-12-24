@@ -17,7 +17,7 @@ use crate::state::State;
 use crate::theme::{self, CONTROL, GUTTER, ICON, Palette, ROW, poster, tabular};
 use crate::tracks::date;
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, field, select, slider, switch,
+    Button, Size, Variant, alert, centered_spinner, field, password_field, select, slider, switch,
 };
 
 const TWO_COLUMNS: f32 = 896.0;
@@ -623,24 +623,32 @@ fn password(s: &State, p: &Palette) -> El {
         .max_w(448.0)
         .gap(12.0)
         .child(
-            col().gap(6.0).child(label("Current password")).child(
-                field(p, &page.current_password, "current-password", "")
-                    .label("Current password")
-                    .secure()
-                    .on_edit(|s: &mut State| &mut s.pages.settings.current_password),
-            ),
+            col()
+                .gap(6.0)
+                .child(label("Current password"))
+                .child(password_field(
+                    s,
+                    p,
+                    "Current password",
+                    &page.current_password,
+                    "current-password",
+                    |s| Some(&mut s.pages.settings.current_password),
+                    change_password,
+                )),
         )
         .child(
             col()
                 .gap(6.0)
                 .child(label("New password"))
-                .child(
-                    field(p, &page.new_password, "new-password", "")
-                        .label("New password")
-                        .secure()
-                        .on_edit(|s: &mut State| &mut s.pages.settings.new_password)
-                        .on_submit(|s: &mut State, _: &mut Tx| change_password(s)),
-                )
+                .child(password_field(
+                    s,
+                    p,
+                    "New password",
+                    &page.new_password,
+                    "new-password",
+                    |s| Some(&mut s.pages.settings.new_password),
+                    change_password,
+                ))
                 .child(
                     text("At least 10 characters.")
                         .font(theme::TINY)

@@ -312,6 +312,37 @@ pub fn clearable(
     search.children(button)
 }
 
+pub fn password_field(
+    s: &State,
+    p: &Palette,
+    label: &str,
+    edit: &TextEdit,
+    key: &'static str,
+    lens: fn(&mut State) -> Option<&mut TextEdit>,
+    submit: fn(&mut State),
+) -> El {
+    let revealed = s.revealed == Some(key);
+    let mut input = field(p, edit, key, "")
+        .label(label)
+        .pr(CONTROL + 8.0)
+        .on_edit_opt(lens)
+        .on_submit(move |s: &mut State, _: &mut Tx| submit(s));
+    if !revealed {
+        input = input.secure();
+    }
+    let (icon, label) = if revealed {
+        (Icon::EyeOff, "Hide password")
+    } else {
+        (Icon::Eye, "Show password")
+    };
+    let glyph = icon.draw(ICON).color(p.muted_foreground);
+    el().w_full().h(CONTROL).child(input).child(
+        icon_button(p, format!("reveal-{key}"), glyph, label, Variant::Ghost)
+            .pin(None, Some(0.0), Some(4.0), None)
+            .on_press(move |s: &mut State| s.revealed = (!revealed).then_some(key)),
+    )
+}
+
 pub fn progress_bar(p: &Palette, progress: f32) -> El {
     el().w_full()
         .h(6.0)
