@@ -4,8 +4,10 @@ use rune::{Key, Tx};
 
 use crate::dialogs::Dialog;
 use crate::icons::Icon;
+use crate::ingest;
+use crate::pages::AdminTab;
+use crate::queue;
 use crate::state::{Panel, Route, State};
-use crate::{ingest, queue};
 
 const SEEK_MS: i64 = 5000;
 const VOLUME_STEP: f64 = 0.05;
@@ -29,12 +31,19 @@ impl Run {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Audience {
+    Everyone,
+    Members,
+    Admins,
+}
+
 pub struct Command {
     pub section: &'static str,
     pub title: &'static str,
     pub keywords: &'static str,
     pub icon: Icon,
-    pub for_guests: bool,
+    pub audience: Audience,
     pub standard: &'static [&'static str],
     pub vim: &'static [&'static str],
     pub run: Run,
@@ -59,7 +68,7 @@ const fn app(
         title,
         keywords,
         icon,
-        for_guests: true,
+        audience: Audience::Everyone,
         standard,
         vim,
         run,
@@ -67,7 +76,13 @@ const fn app(
 }
 
 const fn members(mut command: Command) -> Command {
-    command.for_guests = false;
+    command.audience = Audience::Members;
+    command
+}
+
+const fn admins(title: &'static str, keywords: &'static str, icon: Icon, run: AppRun) -> Command {
+    let mut command = app("Admin", title, keywords, icon, [&[], &[]], Run::App(run));
+    command.audience = Audience::Admins;
     command
 }
 
@@ -461,6 +476,30 @@ pub static COMMANDS: &[Command] = &[
     theme("Use dark theme", "appearance night", Icon::Moon, |s, _| {
         s.save_settings(|settings| settings.theme = Theme::Dark);
     }),
+    admins(
+        "Manage users",
+        "accounts roles passwords",
+        Icon::Users,
+        |s, tx| {
+            s.open(Route::Admin(AdminTab::Users), tx);
+        },
+    ),
+    admins(
+        "Manage guest PINs",
+        "guests invite qr",
+        Icon::Key,
+        |s, tx| {
+            s.open(Route::Admin(AdminTab::GuestPins), tx);
+        },
+    ),
+    admins(
+        "Library scan",
+        "rescan scanner errors index",
+        Icon::Library,
+        |s, tx| {
+            s.open(Route::Admin(AdminTab::LibraryScan), tx);
+        },
+    ),
     app(
         "App",
         "Keyboard shortcuts",

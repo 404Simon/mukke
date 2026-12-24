@@ -6,6 +6,7 @@ use mukke_api::Id;
 use mukke_api::catalog::Lyrics;
 use mukke_api::entities::{LikeKind, User, UserRole};
 use mukke_api::ingest::IngestJob;
+use mukke_api::library::ScanStatus;
 use mukke_api::media::EternalTrack;
 use mukke_api::realtime::{OnlineDevice, Queue, QueueOp, RepeatMode};
 use serde::de::DeserializeOwned;
@@ -289,6 +290,7 @@ pub enum Event {
     Job(IngestJob),
     JobRemoved(Id),
     Upload { path: PathBuf, progress: f32 },
+    Scan(ScanStatus),
     Message(String),
 }
 

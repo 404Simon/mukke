@@ -13,7 +13,7 @@ use mukke_desktop_core::protocol::{
 use rune::{ColorScheme, Tx};
 
 use crate::artwork::Artwork;
-use crate::commands::Command;
+use crate::commands::{Audience, Command};
 use crate::dialogs::Dialog;
 use crate::format::now_ms;
 use crate::ingest::{self, Ingest};
@@ -22,7 +22,7 @@ use crate::link::Link;
 use crate::login::Login;
 use crate::menu::Menu;
 use crate::now_playing::NowPlaying;
-use crate::pages::Pages;
+use crate::pages::{AdminTab, Pages};
 use crate::palette::CommandPalette;
 use crate::theme::Palette;
 use crate::tone::Tone;
@@ -48,6 +48,7 @@ pub enum Route {
     Search,
     AddMusic,
     Settings,
+    Admin(AdminTab),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -218,6 +219,7 @@ impl State {
             Event::Job(job) => self.ingest.update(job),
             Event::JobRemoved(id) => self.ingest.remove(id),
             Event::Upload { path, progress } => self.ingest.uploading(&path, progress),
+            Event::Scan(status) => self.pages.admin.scan = Some(Ok(status)),
             Event::Message(message) => self.toast(message, tx),
         }
     }
@@ -265,6 +267,20 @@ impl State {
         self.account
             .as_ref()
             .is_some_and(|account| account.user.guest)
+    }
+
+    pub fn is_admin(&self) -> bool {
+        self.account
+            .as_ref()
+            .is_some_and(|account| account.user.admin)
+    }
+
+    pub fn allows(&self, command: &Command) -> bool {
+        match command.audience {
+            Audience::Everyone => true,
+            Audience::Members => !self.is_guest(),
+            Audience::Admins => self.is_admin(),
+        }
     }
 
     pub fn toast(&mut self, message: impl Into<String>, tx: &mut Tx) {

@@ -9,7 +9,7 @@ use crate::commands::{COMMANDS, SEARCH};
 use crate::dialogs::Dialog;
 use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu, with_menu};
-use crate::pages::playlist;
+use crate::pages::{AdminTab, playlist};
 use crate::state::{Daemon, Panel, Route, State};
 use crate::theme::{
     self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster, tabular,
@@ -429,23 +429,29 @@ fn account_row(s: &State, p: &Palette, wide: bool) -> El {
             })
         };
         let now = s.settings.theme;
-        s.menu = Some(Menu::new(
-            Anchor::Above("account".to_owned()),
-            vec![
-                Entry::new(Icon::Settings, "Settings", |s, tx| {
-                    s.open(Route::Settings, tx);
-                }),
-                Entry::Separator,
-                Entry::Label("Theme".to_owned()),
-                theme("System", Theme::System, now),
-                theme("Light", Theme::Light, now),
-                theme("Dark", Theme::Dark, now),
-                Entry::Separator,
-                Entry::new(Icon::LogOut, "Log out", |s, _| {
-                    s.dialog = Some(Dialog::Logout);
-                }),
-            ],
-        ));
+        let mut entries = vec![Entry::new(Icon::Settings, "Settings", |s, tx| {
+            s.open(Route::Settings, tx);
+        })];
+        if s.is_admin() {
+            entries.push(Entry::new(Icon::Shield, "Admin", |s, tx| {
+                s.open(Route::Admin(AdminTab::Users), tx);
+            }));
+        }
+        entries.extend([
+            Entry::new(Icon::Command, "Keyboard shortcuts", |s, _| {
+                s.dialog = Some(Dialog::Shortcuts(Box::default()));
+            }),
+            Entry::Separator,
+            Entry::Label("Theme".to_owned()),
+            theme("System", Theme::System, now),
+            theme("Light", Theme::Light, now),
+            theme("Dark", Theme::Dark, now),
+            Entry::Separator,
+            Entry::new(Icon::LogOut, "Log out", |s, _| {
+                s.dialog = Some(Dialog::Logout);
+            }),
+        ]);
+        s.menu = Some(Menu::new(Anchor::Above("account".to_owned()), entries));
     })
 }
 

@@ -236,7 +236,7 @@ impl CommandPalette {
         }
         let commands: Vec<Line> = COMMANDS
             .iter()
-            .filter(|command| command.for_guests || !s.is_guest())
+            .filter(|command| s.allows(command))
             .filter(|command| matches(&command.description(), &tokens))
             .filter_map(|command| {
                 let run = command.run.app()?;

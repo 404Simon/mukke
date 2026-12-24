@@ -178,7 +178,8 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
         tx.focus(SHORTCUT_SEARCH, false);
         return true;
     }
-    let Some(command) = s.keymap.command(&chord) else {
+    let command = s.keymap.command(&chord);
+    let Some(command) = command.filter(|command| s.allows(command)) else {
         return false;
     };
     let is_app = command.run.app().is_some();

@@ -553,6 +553,7 @@ impl Daemon {
             ServerMessage::Changed { .. } => self.schedule_sync(),
             ServerMessage::Job { job } => self.publish(&Event::Job(job)),
             ServerMessage::JobRemoved { id } => self.publish(&Event::JobRemoved(id)),
+            ServerMessage::Scan { status } => self.publish(&Event::Scan(status)),
             ServerMessage::Logout => self.logged_out(),
             ServerMessage::Blocked { device_id } => {
                 let devices = self.connect.devices().iter();
