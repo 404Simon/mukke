@@ -253,7 +253,9 @@ async fn eternal(
     if row.duration_ms > eternal::MAX_DURATION_MS {
         return Err(ApiError::bad_request("Track is too long to loop"));
     }
-    let threshold = query.threshold.map(|value| value.clamp(0.0, 1.0));
+    let threshold = query
+        .threshold
+        .map(|value| (value.clamp(0.0, 1.0) * 100.0).round() / 100.0);
     let name = eternal::cache_name(
         &file::hex(&row.content_hash),
         &eternal_core_version(),
