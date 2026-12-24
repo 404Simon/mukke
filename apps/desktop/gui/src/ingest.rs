@@ -21,12 +21,13 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, empty_state, field, hoverable, icon_button,
-    letter_cover, picture, pill, search_field, select, spinner,
+    Button, Size, Variant, alert, centered_spinner, clearable, empty_state, field, hoverable,
+    icon_button, letter_cover, picture, pill, search_field, select, spinner,
 };
 
 const EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
 const JOBS_PAGE: usize = 100;
+const SEARCH_FIELD: &str = "ingest-search";
 pub const SEARCH_DELAY: f64 = 0.25;
 
 struct Upload {
@@ -122,8 +123,13 @@ fn is_link(query: &str) -> bool {
         && (query.contains("://") || query.to_lowercase().starts_with("www."))
 }
 
-pub fn find(s: &mut State, query: &str, tx: &mut Tx) {
+pub fn open(s: &mut State, tx: &mut Tx) {
     s.open(Route::AddMusic, tx);
+    tx.focus_when_shown(SEARCH_FIELD, false);
+}
+
+pub fn find(s: &mut State, query: &str, tx: &mut Tx) {
+    open(s, tx);
     s.ingest.query = TextEdit::new(query);
     s.ingest.typed_at = Some(tx.clock() - SEARCH_DELAY);
     tx.request_poll();
@@ -389,14 +395,25 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
 fn finder(s: &State, p: &Palette) -> El {
     let ingest = &s.ingest;
     let query = ingest.query.text.trim();
-    let input = field(p, &ingest.query, "ingest-search", "Song, album or link")
+    let input = field(p, &ingest.query, SEARCH_FIELD, "Song, album or link")
         .on_edit(|s: &mut State| &mut s.ingest.query)
         .on_input_change(|s: &mut State, tx: &mut Tx| {
             s.ingest.typed_at = Some(tx.clock());
             tx.wake_after(std::time::Duration::from_secs_f64(SEARCH_DELAY));
         })
         .on_submit(|s: &mut State, _: &mut Tx| submit(s));
-    let element = col().gap(16.0).child(search_field(p, input, 52.0));
+    let input = clearable(
+        p,
+        search_field(p, input, 52.0),
+        "clear-ingest-search",
+        !ingest.query.text.is_empty(),
+        |s: &mut State, tx: &mut Tx| {
+            s.ingest.query.replace_text("");
+            search(s);
+            tx.focus(SEARCH_FIELD, false);
+        },
+    );
+    let element = col().gap(16.0).child(input);
     if is_link(query) {
         return element.child(
             row().child(

@@ -1,7 +1,7 @@
 use mukke_api::Id;
 use rune::tok::TextStyle;
 use rune::{
-    Align, Color, Cursor, El, LoopSpec, Shadow, SurfaceFit, TextEdit, Transition, col, el, row,
+    Align, Color, Cursor, El, LoopSpec, Shadow, SurfaceFit, TextEdit, Transition, Tx, col, el, row,
     text, text_input,
 };
 
@@ -294,6 +294,22 @@ pub fn search_field(p: &Palette, input: El, height: f32) -> El {
                 .absolute(14.0, (height - icon_size) / 2.0)
                 .hit(),
         )
+}
+
+pub fn clearable(
+    p: &Palette,
+    search: El,
+    key: &str,
+    filled: bool,
+    clear: fn(&mut State, &mut Tx),
+) -> El {
+    let button = filled.then(|| {
+        let glyph = Icon::Close.draw(ICON).color(p.foreground);
+        icon_button(p, key, glyph, "Clear search", Variant::Ghost)
+            .pin(None, Some(8.0), Some(6.0), None)
+            .on_press(clear)
+    });
+    search.children(button)
 }
 
 pub fn select(p: &Palette, key: &str, label: &str, value: &str) -> El {

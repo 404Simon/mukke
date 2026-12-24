@@ -4,8 +4,8 @@ use rune::{Key, Tx};
 
 use crate::dialogs::Dialog;
 use crate::icons::Icon;
-use crate::queue;
 use crate::state::{Panel, Route, State};
+use crate::{ingest, queue};
 
 const SEEK_MS: i64 = 5000;
 const VOLUME_STEP: f64 = 0.05;
@@ -403,7 +403,7 @@ pub static COMMANDS: &[Command] = &[
         "download upload import",
         Icon::CirclePlus,
         [&["d"], &["i"]],
-        Run::App(|s, tx| s.open(Route::AddMusic, tx)),
+        Run::App(ingest::open),
     )),
     app(
         "Go to",

@@ -10,9 +10,9 @@ use crate::menu::{Entries, with_menu};
 use crate::palette::hit_entries;
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
-use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, poster};
+use crate::theme::{self, GUTTER, Palette, RADIUS, RADIUS_PAGE, poster};
 use crate::tracks::TrackList;
-use crate::widgets::{Variant, cover, empty_state, field, icon_button, search_field};
+use crate::widgets::{clearable, cover, empty_state, field, search_field};
 
 const HIT_LIMIT: usize = 80;
 const FIELD_HEIGHT: f32 = 52.0;
@@ -153,28 +153,21 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         }
         clears
     });
-    let mut input = el()
+    let input = el()
         .px(GUTTER)
         .pb(28.0)
         .w(672.0 + GUTTER * 2.0)
         .max_w_full()
-        .child(search_field(p, field, FIELD_HEIGHT));
-    if !query.is_empty() {
-        input = input.child(
-            icon_button(
-                p,
-                "clear-search",
-                Icon::Close.draw(ICON).color(p.foreground),
-                "Clear search",
-                Variant::Ghost,
-            )
-            .pin(None, Some(8.0), Some(GUTTER + 6.0), None)
-            .on_press(|s: &mut State, tx: &mut Tx| {
+        .child(clearable(
+            p,
+            search_field(p, field, FIELD_HEIGHT),
+            "clear-search",
+            !query.is_empty(),
+            |s: &mut State, tx: &mut Tx| {
                 s.pages.search.replace_text("");
                 tx.focus("search-input", false);
-            }),
-        );
-    }
+            },
+        ));
     let mut content = vec![page_header(p, "Search", None, Vec::new()), input];
     if query.is_empty() {
         let added = s.library.sorted_albums(AlbumSort::Added);
