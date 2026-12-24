@@ -88,13 +88,13 @@ class Admin(private val api: Api) {
     }
 
     suspend fun load() {
-        val users = api.get<List<User>>(url("users"))
-        val storage = api.get<StorageUsage>(url("storage"))
-        val scan = api.get<ScanStatus>(url("scan"))
+        val users = api.get<List<User>>(url("users")).sortedBy { it.username.lowercase() }
+        current.update { it.copy(users = users) }
         loadPins()
-        current.update {
-            it.copy(users = users.sortedBy { user -> user.username.lowercase() }, storage = storage, scan = scan)
-        }
+        val scan = api.get<ScanStatus>(url("scan"))
+        current.update { it.copy(scan = scan) }
+        val storage = api.get<StorageUsage>(url("storage"))
+        current.update { it.copy(storage = storage) }
     }
 
     suspend fun createUser(username: String, password: String, role: String) =
