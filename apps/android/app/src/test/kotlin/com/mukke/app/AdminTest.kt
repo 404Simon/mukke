@@ -1,19 +1,40 @@
 package com.mukke.app
 
+import android.content.SharedPreferences
+import com.mukke.app.data.Account
+import com.mukke.app.data.Admin
 import com.mukke.app.data.AdminState
+import com.mukke.app.data.Api
+import com.mukke.app.data.ApiException
 import com.mukke.app.data.AppJson
 import com.mukke.app.data.GuestPin
 import com.mukke.app.data.PinStatus
 import com.mukke.app.data.ServerMessage
 import com.mukke.app.data.StorageUsage
+import com.mukke.app.data.Stored
 import com.mukke.app.data.User
 import com.mukke.app.data.UserStorage
+import java.lang.reflect.Proxy
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.nullable
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 private const val NOW = 1_700_000_000_000
+
+private val ANSWERS = mapOf(
+    "users" to """[{"id":"1","username":"dev","role":"admin"}]""",
+    "guest-pins" to "[]",
+    "scan" to """{"running":false,"filesSeen":2,"filesChanged":1,"errors":[]}""",
+    "storage" to """{"bytes":900,"users":[]}""",
+)
 
 class AdminTest {
     private val dev = User("1", "dev", "admin")
@@ -59,5 +80,39 @@ class AdminTest {
             """{"t":"scan","status":{"running":true,"startedAt":5,"finishedAt":null,"filesSeen":2,"filesChanged":1,"errors":[]}}""",
         )
         assertTrue((message as ServerMessage.Scan).status.running)
+    }
+
+    private suspend fun loadWithout(missing: String): AdminState = MockWebServer().use { server ->
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val resource = request.url.pathSegments.last()
+                return if (resource == missing) MockResponse(404, body = """{"error":{"message":"Not found"}}""")
+                else MockResponse(body = ANSWERS.getValue(resource))
+            }
+        }
+        server.start()
+        val preferences = Proxy.newProxyInstance(
+            javaClass.classLoader, arrayOf(SharedPreferences::class.java),
+        ) { _, _, _ -> null } as SharedPreferences
+        val account = Account(server.url("/").toString(), dev, "token")
+        val admin = Admin(Api(Stored(preferences, "account", Account.serializer().nullable, account)))
+        try {
+            admin.load()
+            fail("The missing $missing went unnoticed")
+        } catch (error: ApiException) {
+            assertEquals("Not found", error.message)
+        }
+        admin.state.value
+    }
+
+    @Test
+    fun `a failed request is reported and leaves the other sections loaded`() = runTest {
+        ANSWERS.keys.forEach { missing ->
+            val state = loadWithout(missing)
+            val loaded = mapOf(
+                "users" to state.users, "guest-pins" to state.pins, "scan" to state.scan, "storage" to state.storage,
+            ).filterValues { it != null }.keys
+            assertEquals(ANSWERS.keys - missing, loaded)
+        }
     }
 }
