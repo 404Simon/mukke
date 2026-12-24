@@ -1,6 +1,7 @@
 package com.mukke.app.data
 
 import android.content.ContentResolver
+import android.database.Cursor
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.IOException
@@ -11,7 +12,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody
+import okio.Buffer
 import okio.BufferedSink
+import okio.ForwardingSink
+import okio.buffer
 import okio.source
 
 private const val PAGE_SIZE = 100
@@ -20,6 +24,8 @@ private val AUDIO = "application/octet-stream".toMediaType()
 class Ingest(private val api: Api, private val resolver: ContentResolver) {
     private val current = MutableStateFlow(emptyList<IngestJob>())
     val jobs: StateFlow<List<IngestJob>> = current
+    private val uploading = MutableStateFlow<Float?>(null)
+    val uploadProgress: StateFlow<Float?> = uploading
 
     fun receive(message: ServerMessage) {
         when (message) {
@@ -58,8 +64,14 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
         playlistId?.let { form.addFormDataPart("playlistId", it) }
         files.forEach { form.addFormDataPart("files[]", nameOf(it), FileBody(it)) }
-        val request = Request.Builder().url(api.url("ingest/uploads")).post(form.build()).build()
-        store(api.execute(request) { AppJson.decodeFromString(it.body.string()) })
+        val body = ProgressBody(form.build(), files.sumOf(::sizeOf)) { uploading.value = it }
+        val request = Request.Builder().url(api.url("ingest/uploads")).post(body).build()
+        uploading.value = 0f
+        try {
+            store(api.execute(request) { AppJson.decodeFromString(it.body.string()) })
+        } finally {
+            uploading.value = null
+        }
     }
 
     suspend fun soundcloud(): SoundcloudSync = api.get(api.url("soundcloud"))
@@ -83,9 +95,12 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
     private fun forget(id: String) = current.update { jobs -> jobs.filterNot { it.id == id } }
 
     private fun nameOf(file: Uri): String =
-        resolver.query(file, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-            ?.use { if (it.moveToFirst()) it.getString(0) else null }
-            ?: throw IOException("Unreadable file")
+        read(file, OpenableColumns.DISPLAY_NAME) { getString(0) } ?: throw IOException("Unreadable file")
+
+    private fun sizeOf(file: Uri): Long = read(file, OpenableColumns.SIZE) { getLong(0) } ?: 0
+
+    private fun <T> read(file: Uri, column: String, value: Cursor.() -> T): T? =
+        resolver.query(file, arrayOf(column), null, null, null)?.use { if (it.moveToFirst()) it.value() else null }
 
     private inner class FileBody(private val file: Uri) : RequestBody() {
         override fun contentType() = AUDIO
@@ -94,5 +109,26 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
             val input = resolver.openInputStream(file) ?: throw IOException("Unreadable file")
             input.source().use(sink::writeAll)
         }
+    }
+}
+
+private class ProgressBody(
+    private val body: RequestBody,
+    private val size: Long,
+    private val report: (Float) -> Unit,
+) : RequestBody() {
+    override fun contentType() = body.contentType()
+
+    override fun writeTo(sink: BufferedSink) {
+        var sent = 0L
+        val counting = object : ForwardingSink(sink) {
+            override fun write(source: Buffer, byteCount: Long) {
+                super.write(source, byteCount)
+                sent += byteCount
+                report((sent.toFloat() / size.coerceAtLeast(1)).coerceAtMost(1f))
+            }
+        }.buffer()
+        body.writeTo(counting)
+        counting.flush()
     }
 }
