@@ -16,10 +16,11 @@ import {
 } from "../../ui/select";
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
+import { formatBytes } from "../ingest/helpers";
 import { formatCount } from "../playlists/format";
 import { ConfirmDialog } from "./AdminUi";
-import { isLastAdmin, sortUsers } from "./admin-utils";
-import type { User, UserRole } from "./admin-types";
+import { isLastAdmin, sortUsers, storageOf } from "./admin-utils";
+import type { StorageUsage, User, UserRole } from "./admin-types";
 import { PasswordInput } from "../settings/PasswordInput";
 import { VirtualList } from "../../ui/virtual-list";
 
@@ -230,6 +231,7 @@ export function UsersPage() {
   const rowHeight = useRowHeight() + (belowSm ? 60 : 16);
   const currentUser = useSession((state) => state.user);
   const [users, setUsers] = useState<User[] | null>(null);
+  const [storage, setStorage] = useState<StorageUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState<User | null>(null);
@@ -239,8 +241,12 @@ export function UsersPage() {
 
   const load = useCallback(async () => {
     try {
-      const list = await unwrap(api.GET("/api/v1/admin/users"));
+      const [list, usage] = await Promise.all([
+        unwrap(api.GET("/api/v1/admin/users")),
+        unwrap(api.GET("/api/v1/admin/storage")),
+      ]);
       setUsers(sortUsers(list));
+      setStorage(usage);
       setError(null);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -298,7 +304,9 @@ export function UsersPage() {
         <div>
           <h2 className="poster pt-1 text-3xl">Users</h2>
           <p className="text-sm text-muted-foreground">
-            {users === null ? "Loading accounts" : formatCount(users.length, "account")}
+            {users === null || storage === null
+              ? "Loading accounts"
+              : `${formatCount(users.length, "account")} · ${formatBytes(storage.bytes)} in the library`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -355,7 +363,10 @@ export function UsersPage() {
                         </span>
                       )}
                     </p>
-                    <p className="text-sm text-muted-foreground">{user.role}</p>
+                    <p className="text-sm text-muted-foreground tabular">
+                      {user.role}
+                      {storage !== null && ` · ${formatBytes(storageOf(storage, user))} liked`}
+                    </p>
                     {lastAdmin && (
                       <p className="text-sm text-muted-foreground">
                         Last admin. Promote another admin first.

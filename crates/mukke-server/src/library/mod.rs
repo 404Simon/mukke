@@ -3,7 +3,7 @@ use std::path::Path;
 use axum::Json;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
-use mukke_api::library::{ScanRequest, ScanStatus};
+use mukke_api::library::{ScanRequest, ScanStatus, StorageUsage, UserStorage};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
@@ -23,6 +23,7 @@ pub mod watcher;
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(scan_now, scan_status))
+        .routes(routes!(storage_usage))
         .routes(routes!(delete_track))
 }
 
@@ -53,6 +54,39 @@ async fn scan_status(
     _admin: AdminAuth,
 ) -> Result<Json<ScanStatus>, ApiError> {
     Ok(Json(scan::status(&state).await))
+}
+
+#[utoipa::path(
+    get,
+    path = "/admin/storage",
+    responses((status = 200, body = StorageUsage)),
+    tag = "library"
+)]
+async fn storage_usage(
+    State(state): State<AppState>,
+    _admin: AdminAuth,
+) -> Result<Json<StorageUsage>, ApiError> {
+    let bytes =
+        sqlx::query_scalar!(r#"SELECT COALESCE(SUM(size), 0) AS "bytes!: i64" FROM tracks"#)
+            .fetch_one(&state.db.reader)
+            .await?;
+    let users = sqlx::query_as!(
+        UserStorage,
+        r#"SELECT u.id AS "user_id!: Id", COALESCE(SUM(t.size), 0) AS "bytes!: i64"
+           FROM users u
+           LEFT JOIN (
+             SELECT l.user_id, t.id AS track_id FROM likes l
+             JOIN tracks t ON t.id = l.item_id WHERE l.kind = 'track'
+             UNION
+             SELECT l.user_id, t.id AS track_id FROM likes l
+             JOIN tracks t ON t.album_id = l.item_id WHERE l.kind = 'album'
+           ) liked ON liked.user_id = u.id
+           LEFT JOIN tracks t ON t.id = liked.track_id
+           GROUP BY u.id"#
+    )
+    .fetch_all(&state.db.reader)
+    .await?;
+    Ok(Json(StorageUsage { bytes, users }))
 }
 
 #[utoipa::path(

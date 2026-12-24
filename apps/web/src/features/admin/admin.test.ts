@@ -8,6 +8,7 @@ import {
   isLastAdmin,
   pinStatus,
   sortUsers,
+  storageOf,
 } from "./admin-utils";
 import type { GuestPin, User } from "./admin-types";
 import { QrCode } from "./QrCode";
@@ -52,6 +53,13 @@ describe("admin helpers", () => {
     expect(isLastAdmin([root, listener], listener)).toBe(false);
     const secondAdmin = user("3", "bob", "admin");
     expect(isLastAdmin([root, secondAdmin], root)).toBe(false);
+  });
+
+  test("a user without liked songs uses no storage", () => {
+    const [root, listener] = [user("1", "dev", "admin"), user("2", "alice", "user")];
+    const usage = { bytes: 900, users: [{ userId: "1", bytes: 700 }] };
+    expect(storageOf(usage, root)).toBe(700);
+    expect(storageOf(usage, listener)).toBe(0);
   });
 
   test("builds guest login URLs from the public origin and sorts users", () => {

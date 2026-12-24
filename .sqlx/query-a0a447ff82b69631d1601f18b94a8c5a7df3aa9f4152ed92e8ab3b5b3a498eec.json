@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.id AS \"user_id!: Id\", COALESCE(SUM(t.size), 0) AS \"bytes!: i64\"\n           FROM users u\n           LEFT JOIN (\n             SELECT l.user_id, t.id AS track_id FROM likes l\n             JOIN tracks t ON t.id = l.item_id WHERE l.kind = 'track'\n             UNION\n             SELECT l.user_id, t.id AS track_id FROM likes l\n             JOIN tracks t ON t.album_id = l.item_id WHERE l.kind = 'album'\n           ) liked ON liked.user_id = u.id\n           LEFT JOIN tracks t ON t.id = liked.track_id\n           GROUP BY u.id",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "bytes!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "a0a447ff82b69631d1601f18b94a8c5a7df3aa9f4152ed92e8ab3b5b3a498eec"
+}

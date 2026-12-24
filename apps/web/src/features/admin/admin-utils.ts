@@ -1,4 +1,4 @@
-import type { GuestPin, User } from "./admin-types";
+import type { GuestPin, StorageUsage, User } from "./admin-types";
 
 export type PinStatus = "active" | "expired" | "revoked";
 
@@ -13,6 +13,10 @@ export function pinStatus(pin: GuestPin, now: number): PinStatus {
 export function isLastAdmin(users: readonly User[], user: User): boolean {
   if (user.role !== "admin") return false;
   return users.filter((candidate) => candidate.role === "admin").length <= 1;
+}
+
+export function storageOf(usage: StorageUsage, user: User): number {
+  return usage.users.find(({ userId }) => userId === user.id)?.bytes ?? 0;
 }
 
 export const EXPIRY_OPTIONS = [
