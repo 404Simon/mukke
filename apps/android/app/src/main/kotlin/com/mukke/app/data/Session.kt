@@ -1,6 +1,5 @@
 package com.mukke.app.data
 
-import android.os.Build
 import java.io.IOException
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
@@ -9,9 +8,10 @@ import okhttp3.Request
 class Session(
     private val api: Api,
     private val account: Stored<Account?>,
+    private val settings: Stored<Settings>,
     private val wipe: suspend () -> Unit,
 ) {
-    private val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".replaceFirstChar(Char::uppercase)
+    private val deviceName get() = settings.value.deviceName
 
     suspend fun connect(address: String): HttpUrl {
         val server = parseServerAddress(address) ?: throw IOException("That is not a valid address")

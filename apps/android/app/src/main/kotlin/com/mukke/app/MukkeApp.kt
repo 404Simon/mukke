@@ -103,7 +103,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         val connect = Connect(deviceId.value, local, SystemVolume(this), System::currentTimeMillis) { socket.send(it) }
         Playback(local, connect, scope) { messages.tryEmit(it) }
     }
-    val session by lazy { Session(api, account, ::wipe) }
+    val session by lazy { Session(api, account, settings, ::wipe) }
     val tones by lazy { Tones(this) }
     private val deviceId by lazy {
         Stored(preferences, "device", String.serializer(), UUID.randomUUID().toString()).also { it.update { id -> id } }

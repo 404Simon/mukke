@@ -106,6 +106,13 @@ fun SettingsScreen() {
                     }, icon = Lucide.LogOut, style = ButtonStyle.OUTLINE)
                 }
                 if (!guest) PasswordSetting()
+                Setting("Device name", "${settings.deviceName}. Used at the next login.") {
+                    Pill("Rename", {
+                        ui.prompt = Prompt.Name("Device name", settings.deviceName) { name ->
+                            ui.app.settings.update { it.copy(deviceName = name) }
+                        }
+                    }, style = ButtonStyle.OUTLINE)
+                }
             }
         }
         if (!guest) wide { DeviceSettings() }
