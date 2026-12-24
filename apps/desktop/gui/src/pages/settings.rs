@@ -369,7 +369,7 @@ fn keyboard(s: &State, p: &Palette) -> El {
         .icon(Icon::Command)
         .variant(Variant::Outline)
         .build(p, "customize-keys")
-        .on_press(|s: &mut State| s.dialog = Some(Dialog::Shortcuts));
+        .on_press(|s: &mut State| s.dialog = Some(Dialog::Shortcuts(Box::default())));
     col()
         .gap(SETTING_GAP)
         .child(setting(

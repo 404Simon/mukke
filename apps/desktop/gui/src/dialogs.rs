@@ -1,24 +1,25 @@
 use mukke_api::Id;
 use mukke_api::entities::Playlist;
 use mukke_desktop_core::protocol::{KeyProfile, Method, Request};
-use rune::{Align, El, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text};
+use rune::{Align, El, Key, KeyEvent, ScrollSpec, TextEdit, Transition, Tx, col, el, row, text};
 use serde_json::json;
 
 use crate::commands::{COMMANDS, Command};
 use crate::format::count;
 use crate::icons::Icon;
 use crate::ingest;
-use crate::keys::{chords, set_chords};
+use crate::keys::{chords, matches_shortcut, set_chords};
 use crate::menu::{Anchor, Entry, Menu};
 use crate::pages::playlist;
 use crate::state::{Route, State};
-use crate::theme::{self, ICON, Palette, RADIUS_PAGE, poster};
+use crate::theme::{self, CONTROL, ICON, Palette, RADIUS_PAGE, poster};
 use crate::widgets::{
-    Button, Size, Variant, field, icon_button, keycap, pressable, select, shadow,
+    Button, Size, Variant, field, icon_button, keycap, pressable, search_field, select, shadow,
 };
 
 const WIDTH: f32 = 448.0;
 const WIDE: f32 = 576.0;
+pub const SHORTCUT_SEARCH: &str = "shortcut-search";
 
 pub enum Dialog {
     NewPlaylist {
@@ -27,7 +28,7 @@ pub enum Dialog {
     },
     DeletePlaylist(Id),
     IngestAlbum,
-    Shortcuts,
+    Shortcuts(Box<TextEdit>),
     Logout,
 }
 
@@ -45,7 +46,7 @@ impl Dialog {
             Self::NewPlaylist { name, .. } => (WIDTH, new_playlist(p, name)),
             Self::DeletePlaylist(id) => (WIDTH, delete_playlist(s, p, *id)),
             Self::IngestAlbum => (WIDE, ingest::album_dialog(s, p)),
-            Self::Shortcuts => (WIDE, shortcut_list(s, p, height)),
+            Self::Shortcuts(search) => (WIDE, shortcut_list(s, p, search, height)),
             Self::Logout => (WIDTH, logout(p)),
         };
         overlay().key("dialog").center().child(
@@ -220,11 +221,20 @@ pub fn profile_select(s: &State, p: &Palette) -> El {
     })
 }
 
-fn shortcut_list(s: &State, p: &Palette, height: f32) -> El {
+fn shortcut_list(s: &State, p: &Palette, search: &TextEdit, height: f32) -> El {
     let keys = &s.settings.keys;
+    let query = search.text.trim();
+    let mut found = COMMANDS
+        .iter()
+        .filter(|command| matches_shortcut(keys, command, query))
+        .peekable();
     let mut list = col().w_full().gap(2.0);
+    if found.peek().is_none() {
+        let message = format!("No shortcut matches “{query}”.");
+        list = list.child(description(p, message).py(24.0).align(Align::Center));
+    }
     let mut section = "";
-    for command in COMMANDS {
+    for command in found {
         if command.section != section {
             section = command.section;
             list = list.child(
@@ -289,15 +299,37 @@ fn shortcut_list(s: &State, p: &Palette, height: f32) -> El {
                     .on_press(|s: &mut State| s.dialog = None),
                 ),
         )
+        .child(shortcut_search(p, search).mt(12.0))
         .child(tools)
         .child(
             col()
                 .key("shortcut-list")
                 .w_full()
-                .h((height - 220.0).clamp(160.0, 560.0))
+                .h((height - 268.0).clamp(160.0, 560.0))
                 .scroll(ScrollSpec::default())
                 .child(list),
         )
+}
+
+fn shortcut_search(p: &Palette, search: &TextEdit) -> El {
+    let input = field(p, search, SHORTCUT_SEARCH, "Search shortcuts")
+        .on_edit_opt(|s: &mut State| match &mut s.dialog {
+            Some(Dialog::Shortcuts(search)) => Some(search.as_mut()),
+            _ => None,
+        })
+        .on_input_key(
+            |s: &mut State, event: &KeyEvent, _: &mut Tx| match &mut s.dialog {
+                Some(Dialog::Shortcuts(search))
+                    if event.key == Key::Escape && !search.text.is_empty() =>
+                {
+                    search.replace_text("");
+                    true
+                }
+                _ => false,
+            },
+        );
+    let hint = keycap(p, "/").pin(None, Some(8.0), Some(12.0), None);
+    search_field(p, input, CONTROL).children(search.text.is_empty().then_some(hint))
 }
 
 fn shortcut_row(s: &State, p: &Palette, command: &'static Command) -> El {

@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use mukke_api::Id;
 use mukke_desktop_core::library::Hit;
-use mukke_desktop_core::text::{fold, tokenize};
+use mukke_desktop_core::text::{matches, tokenize};
 use rune::{
     Align, Cursor, El, Key, KeyEvent, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input,
 };
@@ -132,10 +132,6 @@ impl CommandPalette {
     fn lines(&self, s: &State, p: &Palette) -> Vec<Line> {
         let query = self.query.text.trim();
         let tokens = tokenize(query);
-        let matches = |haystack: &str| {
-            let haystack = fold(haystack);
-            tokens.iter().all(|token| haystack.contains(token))
-        };
         let mut lines = Vec::new();
         let hits = if query.is_empty() {
             Vec::new()
@@ -165,7 +161,7 @@ impl CommandPalette {
             .library
             .playlists()
             .into_iter()
-            .filter(|playlist| matches(&playlist.name))
+            .filter(|playlist| matches(&playlist.name, &tokens))
             .take(PLAYLIST_HITS)
             .map(|playlist| {
                 Line::Choice(Box::new(Choice {
@@ -192,12 +188,7 @@ impl CommandPalette {
         let commands: Vec<Line> = COMMANDS
             .iter()
             .filter(|command| command.for_guests || !s.is_guest())
-            .filter(|command| {
-                matches(&format!(
-                    "{} {} {}",
-                    command.title, command.section, command.keywords
-                ))
-            })
+            .filter(|command| matches(&command.description(), &tokens))
             .filter_map(|command| {
                 let run = command.run.app()?;
                 Some(Line::Choice(Box::new(Choice {

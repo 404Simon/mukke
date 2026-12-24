@@ -16,3 +16,8 @@ pub fn tokenize(text: &str) -> Vec<String> {
         .map(str::to_owned)
         .collect()
 }
+
+pub fn matches(text: &str, tokens: &[String]) -> bool {
+    let text = fold(text);
+    tokens.iter().all(|token| text.contains(token))
+}
