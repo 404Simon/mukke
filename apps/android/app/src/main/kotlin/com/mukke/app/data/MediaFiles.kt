@@ -12,7 +12,7 @@ import okio.sink
 
 private const val DOWNLOADED_ARTWORK_SIZE = 1024
 
-class MediaFiles(private val directory: File, private val api: Api) {
+class MediaFiles(private val directory: File, private val api: Api, private val settings: Stored<Settings>) {
     init {
         directory.mkdirs()
     }
@@ -66,14 +66,18 @@ class MediaFiles(private val directory: File, private val api: Api) {
 
     private fun file(name: String) = File(directory, name)
     private fun waveformFile(track: Track) = file("waveform-${track.contentHash}")
-    private fun eternalFile(track: Track) = file("eternal-${track.contentHash}")
+    private fun eternalFile(track: Track) =
+        file(listOfNotNull("eternal", settings.value.eternalThreshold, track.contentHash).joinToString("-"))
     private fun lyricsFile(track: Track) = file("lyrics-${track.id}-${track.updatedAt}")
 
     private suspend fun fetchWaveform(track: Track) =
         fetch(waveformFile(track), api.url("media/tracks/${track.id}/waveform", "h" to track.contentHash))
 
     private suspend fun fetchEternal(track: Track) =
-        fetch(eternalFile(track), api.url("media/tracks/${track.id}/eternal"))
+        fetch(eternalFile(track), api.url("media/tracks/${track.id}/eternal", *threshold()))
+
+    private fun threshold() =
+        listOfNotNull(settings.value.eternalThreshold?.let { "threshold" to it / 100f }).toTypedArray()
 
     private suspend fun fetchLyrics(track: Track) = fetch(lyricsFile(track), api.url("tracks/${track.id}/lyrics"))
 

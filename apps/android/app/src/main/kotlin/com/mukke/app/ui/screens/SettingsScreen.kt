@@ -38,6 +38,7 @@ import com.mukke.app.ui.wide
 import kotlin.math.roundToInt
 
 private const val MAX_CROSSFADE_SECONDS = 12
+private val THRESHOLDS = listOf(null) + (10..100 step 10)
 
 @Composable
 fun SettingsScreen() {
@@ -68,6 +69,11 @@ fun SettingsScreen() {
                 if (LocalSimilarity.current) {
                     Setting("Autoplay", "Keep playing similar songs when the queue ends.") {
                         Toggle(settings.autoplay) { on -> ui.app.settings.update { it.copy(autoplay = on) } }
+                    }
+                }
+                Setting("Eternal threshold", "How different two beats may be to jump. Used for the next track.") {
+                    Picker(settings.eternalThreshold, THRESHOLDS, { it?.let { "$it %" } ?: "Auto" }) { threshold ->
+                        ui.app.settings.update { it.copy(eternalThreshold = threshold) }
                     }
                 }
                 val seconds = settings.crossfadeSeconds

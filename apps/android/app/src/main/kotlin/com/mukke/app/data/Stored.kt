@@ -38,5 +38,6 @@ data class Settings(
     val downloadOnWifiOnly: Boolean = true,
     val crossfadeSeconds: Int = 0,
     val autoplay: Boolean = true,
+    val eternalThreshold: Int? = null,
     val deviceName: String = "${Build.MANUFACTURER} ${Build.MODEL}".replaceFirstChar(Char::uppercase),
 )

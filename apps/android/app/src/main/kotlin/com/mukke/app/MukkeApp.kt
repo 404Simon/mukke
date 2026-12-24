@@ -84,7 +84,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     val settings by lazy { Stored(preferences, "settings", Settings.serializer(), Settings()) }
     val history by lazy { Stored(preferences, "history", ListSerializer(String.serializer()), emptyList()) }
     val api by lazy { Api(account) }
-    val files by lazy { MediaFiles(filesDir.resolve("media"), api) }
+    val files by lazy { MediaFiles(filesDir.resolve("media"), api, settings) }
     val repository by lazy { LibraryRepository(api, database, account, history, scope) }
     val downloads by lazy {
         Downloads(this, database, files, repository.library, account, settings, api.online, scope)
