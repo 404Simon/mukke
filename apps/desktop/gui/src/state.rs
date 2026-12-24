@@ -158,8 +158,12 @@ impl State {
             Event::Account(account) => {
                 self.daemon = Daemon::Ready;
                 self.login.stop();
-                if account != self.account {
-                    self.account = account;
+                let is_same = match (&account, &self.account) {
+                    (Some(new), Some(old)) => new.is_same(old),
+                    (new, old) => new.is_none() && old.is_none(),
+                };
+                self.account = account;
+                if !is_same {
                     self.start_over();
                 }
             }

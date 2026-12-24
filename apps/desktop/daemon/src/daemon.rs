@@ -6,7 +6,8 @@ use std::time::Duration;
 use anyhow::Result;
 use eternal_walk::Song;
 use mukke_api::Id;
-use mukke_api::entities::{LikeKind, Track};
+use mukke_api::auth::MeResponse;
+use mukke_api::entities::{LikeKind, Track, User};
 use mukke_api::playlists::PlayReport;
 use mukke_api::realtime::{
     ClientMessage, EnqueueMode, EternalMode, QueueOp, RepeatMode, ServerMessage, Session,
@@ -73,6 +74,7 @@ pub enum Input {
     },
     LoggedOut,
     Forget(Reply),
+    Me(User),
     FirstSync(u8),
     Uploading {
         path: PathBuf,
@@ -289,6 +291,7 @@ impl Daemon {
                 self.wipe();
                 reply(Ok(Response::Done));
             }
+            Input::Me(user) => self.refresh_account(user),
             Input::FirstSync(percent) => {
                 self.connection.first_sync = Some(percent);
                 self.publish(&Event::Connection(self.connection));
@@ -530,6 +533,7 @@ impl Daemon {
                 self.publish(&Event::Connection(self.connection));
                 self.unkeepable.clear();
                 self.sync();
+                self.check_account();
                 self.check_similarity();
                 self.keep_next();
             }
@@ -572,7 +576,7 @@ impl Daemon {
 
     fn logged_in(&mut self, login: Login) {
         let owner: Option<Account> = self.store.load(OWNER);
-        if owner.is_some_and(|owner| owner != login.account) {
+        if owner.is_some_and(|owner| !owner.is_same(&login.account)) {
             self.wipe();
         }
         self.store.save(OWNER, &login.account);
@@ -581,6 +585,32 @@ impl Daemon {
         self.api.set_login(Some(login));
         self.publish_account();
         self.open_socket();
+    }
+
+    fn check_account(&self) {
+        let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
+        spawn_local(async move {
+            if let Ok(me) = api.get::<MeResponse>("auth/me").await {
+                let _ = inputs.send(Input::Me(me.user));
+            }
+        });
+    }
+
+    fn refresh_account(&mut self, user: User) {
+        let Some(mut login) = self
+            .api
+            .login()
+            .filter(|login| login.account.user.id == user.id)
+        else {
+            return;
+        };
+        let user = user.into();
+        if login.account.user != user {
+            login.account.user = user;
+            self.store.save(ACCOUNT, &login);
+            self.api.set_login(Some(login));
+            self.publish_account();
+        }
     }
 
     fn logged_out(&mut self) {
