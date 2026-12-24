@@ -24,7 +24,10 @@ mod tone;
 mod tracks;
 mod widgets;
 
-use rune::{App, AppSpec, Key, KeyEvent, Tx};
+#[cfg(test)]
+mod tests;
+
+use rune::{App, AppHandle, AppSpec, Key, KeyEvent, Tx};
 
 use artwork::Artwork;
 use link::Link;
@@ -36,27 +39,38 @@ const SIZE: (f32, f32) = (1440.0, 900.0);
 const MIN_SIZE: (f32, f32) = (760.0, 520.0);
 
 fn main() {
-    let mut spec = AppSpec::new("mukke", SIZE, State::new, shell::view);
-    spec.min_size = Some(MIN_SIZE);
-    spec.fonts = &[FIGTREE, SOFIA];
-    spec.families = ("Figtree", "ui-monospace");
+    let mut spec = spec();
     spec.setup = Some(|state, waker| {
         if let Some(link) = &state.link {
             state.artwork = Some(Artwork::new(waker, link.clone()));
         }
     });
+    app(spec, Link::start).run();
+}
+
+fn spec() -> AppSpec<State> {
+    let mut spec = AppSpec::new("mukke", SIZE, State::new, shell::view);
+    spec.min_size = Some(MIN_SIZE);
+    spec.fonts = &[FIGTREE, SOFIA];
+    spec.families = ("Figtree", "ui-monospace");
     spec.poll = Some(State::poll);
     spec.on_key = Some(on_key);
+    spec
+}
+
+fn app(
+    spec: AppSpec<State>,
+    connect: impl FnOnce(AppHandle<State>) -> Link + 'static,
+) -> App<State> {
     let app = App::new(spec);
     let handle = app.handle();
     app.init(move || {
         let mut state = State::new();
-        state.link = Some(Link::start(handle));
+        state.link = Some(connect(handle));
         state
     })
     .app_id("mukke")
     .on_key_capture(keys::capture)
-    .run();
 }
 
 fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
