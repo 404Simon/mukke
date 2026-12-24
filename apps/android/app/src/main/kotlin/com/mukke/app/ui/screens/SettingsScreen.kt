@@ -105,6 +105,7 @@ fun SettingsScreen() {
                         ) { ui.app.attempt { ui.app.session.logout() } }
                     }, icon = Lucide.LogOut, style = ButtonStyle.OUTLINE)
                 }
+                if (!guest) PasswordSetting()
             }
         }
     }
@@ -124,7 +125,7 @@ private fun Toggle(on: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Setting(title: String, description: String, control: @Composable () -> Unit) {
+fun Setting(title: String, description: String, control: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         Arrangement.spacedBy(16.dp),

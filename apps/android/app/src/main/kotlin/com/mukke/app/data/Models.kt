@@ -116,6 +116,9 @@ data class Play(
 data class User(val id: String, val username: String, val role: String)
 
 @Serializable
+data class PasswordChange(val currentPassword: String, val newPassword: String)
+
+@Serializable
 data class Account(val server: String, val user: User, val token: String?) {
     val isGuest get() = user.role == "guest"
 }
