@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
 use axum::response::Response;
 use mukke_api::ops::VersionInfo;
 use tokio::sync::{Notify, watch};
@@ -56,9 +57,11 @@ async fn healthz(State(state): State<AppState>) -> Result<&'static str, ApiError
 async fn metrics(
     State(state): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let ip = peer.ip();
-    if !ip.is_loopback() && !state.config.is_trusted_proxy(ip) {
+    let trusted = ip.is_loopback() || state.config.is_trusted_proxy(ip);
+    if !trusted || headers.contains_key("x-forwarded-for") {
         return Err(ApiError::forbidden(
             "Metrics are only available from trusted addresses",
         ));

@@ -57,6 +57,14 @@ async fn health_version_metrics_and_api_404() {
         assert!(body.contains(name), "missing metric {name} in:\n{body}");
     }
 
+    let proxied = reqwest::Client::new()
+        .get(app.url("/api/v1/metrics"))
+        .header("x-forwarded-for", "198.51.100.7")
+        .send()
+        .await
+        .expect("proxied metrics");
+    assert_eq!(proxied.status(), 403);
+
     let missing = reqwest::get(app.url("/api/v1/does-not-exist"))
         .await
         .expect("404 response");
