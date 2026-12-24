@@ -714,6 +714,16 @@ impl UserActor {
     }
 
     async fn handle_connect(&mut self, new: NewConnection) {
+        let device = sqlx::query_scalar!(
+            r#"SELECT id AS "id!: Id" FROM devices WHERE id = ?"#,
+            new.auth_device_id
+        )
+        .fetch_optional(&self.db.reader)
+        .await;
+        if !matches!(device, Ok(Some(_))) {
+            let _ = new.tx.try_send(Outbound::Logout);
+            return;
+        }
         let conn_id = new.conn_id;
         self.open_sockets.fetch_add(1, Ordering::SeqCst);
         self.connections.insert(

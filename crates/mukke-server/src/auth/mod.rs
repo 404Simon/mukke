@@ -533,7 +533,7 @@ async fn create_user(
 )]
 async fn update_user(
     State(state): State<AppState>,
-    _admin: AdminAuth,
+    admin: AdminAuth,
     Path(id): Path<Id>,
     Json(body): Json<UpdateUser>,
 ) -> Result<Json<User>, ApiError> {
@@ -569,6 +569,7 @@ async fn update_user(
             return Err(ApiError::conflict("Cannot remove the last admin"));
         }
     }
+    let mut revoked = Vec::new();
     if let Some(hash) = password_hash {
         sqlx::query!(
             "UPDATE users SET password_hash = ?, role = ?, updated_at = ? WHERE id = ?",
@@ -579,6 +580,13 @@ async fn update_user(
         )
         .execute(&mut *writer)
         .await?;
+        revoked = sqlx::query_scalar!(
+            r#"DELETE FROM devices WHERE user_id = ? AND id != ? RETURNING id AS "id!: Id""#,
+            id,
+            admin.0.device_id
+        )
+        .fetch_all(&mut *writer)
+        .await?;
     } else {
         sqlx::query!(
             "UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
@@ -588,6 +596,10 @@ async fn update_user(
         )
         .execute(&mut *writer)
         .await?;
+    }
+    drop(writer);
+    for device_id in revoked {
+        state.bus.publish(Event::DeviceRevoked { device_id });
     }
     Ok(Json(User {
         id: existing.id,
