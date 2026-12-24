@@ -90,6 +90,7 @@ import com.mukke.app.data.DownloadState
 import com.mukke.app.data.Library
 import com.mukke.app.data.Track
 import com.mukke.app.ui.screens.AddMusicScreen
+import com.mukke.app.ui.screens.AdminScreen
 import com.mukke.app.ui.screens.AlbumScreen
 import com.mukke.app.ui.screens.AlbumsScreen
 import com.mukke.app.ui.screens.ArtistScreen
@@ -231,6 +232,7 @@ private fun Pages(nav: NavHostController, tabs: List<Tab>) = SharedTransitionLay
             page<HistoryRoute> { HistoryScreen() }
             page<AddMusicRoute> { AddMusicScreen() }
             page<SettingsRoute> { SettingsScreen() }
+            page<AdminRoute> { AdminScreen() }
             page<AlbumRoute> { AlbumScreen(it.id, it.hero) }
             page<ArtistRoute> { ArtistScreen(it.id, it.hero) }
             page<PlaylistRoute> { PlaylistScreen(it.id, it.hero) }

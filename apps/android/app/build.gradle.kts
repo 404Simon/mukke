@@ -154,6 +154,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.lucide)
     implementation(libs.okhttp)
+    implementation(libs.qrcodegen)
     implementation(libs.reorderable)
     ksp(libs.androidx.room.compiler)
 

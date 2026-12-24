@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ShieldCheck
 import com.mukke.app.data.ReplayGainMode
 import com.mukke.app.data.Theme
+import com.mukke.app.ui.AdminRoute
 import com.mukke.app.ui.Body
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.LevelSlider
@@ -118,6 +120,11 @@ fun SettingsScreen() {
                             ui.app.settings.update { it.copy(deviceName = name) }
                         }
                     }, style = ButtonStyle.OUTLINE)
+                }
+                if (account?.user?.isAdmin == true) {
+                    Setting("Admin", "Users, guest PINs and library scans.") {
+                        Pill("Open", { ui.open(AdminRoute) }, icon = Lucide.ShieldCheck, style = ButtonStyle.OUTLINE)
+                    }
                 }
             }
         }

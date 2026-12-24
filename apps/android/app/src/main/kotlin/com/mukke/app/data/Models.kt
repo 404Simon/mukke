@@ -113,7 +113,9 @@ data class Play(
 )
 
 @Serializable
-data class User(val id: String, val username: String, val role: String)
+data class User(val id: String, val username: String, val role: String) {
+    val isAdmin get() = role == "admin"
+}
 
 @Serializable
 data class MeResponse(val user: User)

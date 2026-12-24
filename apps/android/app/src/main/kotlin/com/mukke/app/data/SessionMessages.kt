@@ -157,6 +157,9 @@ sealed interface ServerMessage {
     @Serializable @SerialName("jobRemoved")
     data class JobRemoved(val id: String) : ServerMessage
 
+    @Serializable @SerialName("scan")
+    data class Scan(val status: ScanStatus) : ServerMessage
+
     @Serializable @SerialName("logout")
     data object Logout : ServerMessage
 }

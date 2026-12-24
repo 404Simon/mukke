@@ -11,6 +11,7 @@ import coil3.SingletonImageLoader
 import coil3.map.Mapper
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.mukke.app.data.Account
+import com.mukke.app.data.Admin
 import com.mukke.app.data.Api
 import com.mukke.app.data.ApiException
 import com.mukke.app.data.ClientMessage
@@ -90,6 +91,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         Downloads(this, database, files, repository.library, account, settings, api.online, scope)
     }
     val ingest by lazy { Ingest(api, contentResolver) }
+    val admin by lazy { Admin(api) }
     val similar by lazy { Similar(api, repository.library, account, scope) }
     val discover by lazy { Discover(api) }
     val visible = MutableStateFlow(false)
@@ -168,6 +170,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                     else -> {
                         connect.receive(message)
                         ingest.receive(message)
+                        admin.receive(message)
                         if (message is ServerMessage.Welcome) launch { refresh() }
                     }
                 }
@@ -221,6 +224,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     private suspend fun wipe() {
         playback.local.clear()
         ingest.clear()
+        admin.clear()
         downloads.clear()
         repository.clear()
         SingletonImageLoader.get(this).run {
