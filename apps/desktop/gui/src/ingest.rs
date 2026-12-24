@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mukke_api::Id;
 use mukke_api::ingest::{
@@ -21,17 +21,19 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, empty_state, field, hoverable, icon_button,
-    letter_cover, picture, pill, search_field, select, spinner,
+    Button, Size, Variant, alert, centered_spinner, clearable, empty_state, field, hoverable,
+    icon_button, letter_cover, picture, pill, progress_bar, search_field, select, spinner,
 };
 
 const EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
 const JOBS_PAGE: usize = 100;
+const SEARCH_FIELD: &str = "ingest-search";
 pub const SEARCH_DELAY: f64 = 0.25;
 
 struct Upload {
     path: PathBuf,
     name: String,
+    progress: f32,
     error: Option<String>,
 }
 
@@ -44,8 +46,8 @@ pub struct Ingest {
     results: Vec<IngestSearchResult>,
     error: Option<String>,
     queued: Vec<String>,
-    playlist: Option<Id>,
     jobs: Vec<IngestJob>,
+    more_jobs: Option<String>,
     loaded: bool,
     uploads: Vec<Upload>,
     pub album: Option<AlbumPreview>,
@@ -63,8 +65,8 @@ impl Default for Ingest {
             results: Vec::new(),
             error: None,
             queued: Vec::new(),
-            playlist: None,
             jobs: Vec::new(),
+            more_jobs: None,
             loaded: false,
             uploads: Vec::new(),
             album: None,
@@ -95,19 +97,39 @@ impl Ingest {
         self.jobs.retain(|job| job.id != id);
     }
 
+    pub fn uploading(&mut self, path: &Path, progress: f32) {
+        let mut uploads = self.uploads.iter_mut();
+        if let Some(upload) = uploads.find(|upload| upload.path == path) {
+            upload.progress = progress;
+        }
+    }
+
+    pub fn active_jobs(&self) -> usize {
+        self.jobs.iter().filter(|job| is_active(job)).count()
+    }
+
     pub fn search_due(&self) -> Option<f64> {
         self.typed_at.map(|at| at + SEARCH_DELAY)
     }
 }
 
-pub fn load(s: &mut State) {
+pub fn load(s: &State) {
+    load_jobs(s, None);
+}
+
+fn load_jobs(s: &State, cursor: Option<&str>) {
+    let mut path = format!("ingest/jobs?limit={JOBS_PAGE}");
+    if let Some(cursor) = cursor {
+        path = format!("{path}&cursor={}", encode(cursor));
+    }
     s.link().call(
         Method::Get,
-        format!("ingest/jobs?limit={JOBS_PAGE}"),
+        path,
         None,
         |s: &mut State, page: Result<IngestJobsPage, String>, tx| match page {
             Ok(page) => {
                 s.ingest.loaded = true;
+                s.ingest.more_jobs = page.next_cursor;
                 for job in page.items {
                     s.ingest.update(job);
                 }
@@ -122,9 +144,15 @@ fn is_link(query: &str) -> bool {
         && (query.contains("://") || query.to_lowercase().starts_with("www."))
 }
 
-pub fn find(s: &mut State, query: &str, tx: &mut Tx) {
+pub fn open(s: &mut State, tx: &mut Tx) {
     s.open(Route::AddMusic, tx);
+    tx.focus_when_shown(SEARCH_FIELD, false);
+}
+
+pub fn find(s: &mut State, query: &str, kind: IngestKind, tx: &mut Tx) {
+    open(s, tx);
     s.ingest.query = TextEdit::new(query);
+    s.ingest.kind = kind;
     s.ingest.typed_at = Some(tx.clock() - SEARCH_DELAY);
     tx.request_poll();
 }
@@ -183,8 +211,13 @@ fn encode(text: &str) -> String {
         .collect()
 }
 
+fn target_playlist(s: &State) -> Option<Id> {
+    let chosen = s.settings.ingest_playlist?;
+    s.library.playlist(chosen).map(|playlist| playlist.id)
+}
+
 fn start(s: &mut State, source: IngestSource, key: String) {
-    let playlist_id = s.ingest.playlist;
+    let playlist_id = target_playlist(s);
     let job = CreateIngestJob {
         source,
         playlist_id,
@@ -268,7 +301,7 @@ pub fn download_album(s: &mut State) {
 }
 
 fn upload(s: &mut State, paths: Vec<PathBuf>) {
-    let playlist_id = s.ingest.playlist;
+    let playlist_id = target_playlist(s);
     for path in paths {
         let name = path
             .file_name()
@@ -280,6 +313,7 @@ fn upload(s: &mut State, paths: Vec<PathBuf>) {
         s.ingest.uploads.push(Upload {
             path: path.clone(),
             name,
+            progress: 0.0,
             error: (!supported).then(|| "Unsupported audio format".to_owned()),
         });
         if !supported {
@@ -327,20 +361,18 @@ pub fn drop_zone(page: El) -> El {
 }
 
 fn playlist_select(s: &State, p: &Palette) -> El {
-    let chosen = s
-        .ingest
-        .playlist
+    let chosen = target_playlist(s)
         .and_then(|id| s.library.playlist(id))
         .map_or("Library only", |playlist| playlist.name.as_str());
     select(p, "ingest-playlist", "Playlist", chosen).on_press(|s: &mut State| {
-        let now = s.ingest.playlist;
+        let now = target_playlist(s);
         let mut entries = vec![Entry::choice("Library only", now.is_none(), |s, _| {
-            s.ingest.playlist = None;
+            s.save_settings(|settings| settings.ingest_playlist = None);
         })];
         entries.extend(s.library.playlists().into_iter().map(|playlist| {
             let id = playlist.id;
             Entry::choice(playlist.name.clone(), now == Some(id), move |s, _| {
-                s.ingest.playlist = Some(id);
+                s.save_settings(|settings| settings.ingest_playlist = Some(id));
             })
         }));
         let anchor = Anchor::Below("ingest-playlist".to_owned());
@@ -389,14 +421,25 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
 fn finder(s: &State, p: &Palette) -> El {
     let ingest = &s.ingest;
     let query = ingest.query.text.trim();
-    let input = field(p, &ingest.query, "ingest-search", "Song, album or link")
+    let input = field(p, &ingest.query, SEARCH_FIELD, "Song, album or link")
         .on_edit(|s: &mut State| &mut s.ingest.query)
         .on_input_change(|s: &mut State, tx: &mut Tx| {
             s.ingest.typed_at = Some(tx.clock());
             tx.wake_after(std::time::Duration::from_secs_f64(SEARCH_DELAY));
         })
         .on_submit(|s: &mut State, _: &mut Tx| submit(s));
-    let element = col().gap(16.0).child(search_field(p, input, 52.0));
+    let input = clearable(
+        p,
+        search_field(p, input, 52.0),
+        "clear-ingest-search",
+        !ingest.query.text.is_empty(),
+        |s: &mut State, tx: &mut Tx| {
+            s.ingest.query.replace_text("");
+            search(s);
+            tx.focus(SEARCH_FIELD, false);
+        },
+    );
+    let element = col().gap(16.0).child(input);
     if is_link(query) {
         return element.child(
             row().child(
@@ -735,40 +778,44 @@ fn jobs(s: &State, p: &Palette) -> El {
             .child(heading("Finished", Some(clear)))
             .children(finished.into_iter().map(|job| job_card(s, p, job)));
     }
-    element
+    let more = ingest.more_jobs.is_some().then(|| {
+        Button::new("Show more")
+            .variant(Variant::Outline)
+            .build(p, "more-jobs")
+            .on_press(|s: &mut State| {
+                if let Some(cursor) = s.ingest.more_jobs.take() {
+                    load_jobs(s, Some(&cursor));
+                }
+            })
+    });
+    element.children(more)
 }
 
 fn upload_card(p: &Palette, upload: &Upload) -> El {
     let path = upload.path.clone();
-    let mut element = row()
-        .padding(14.0)
-        .gap(8.0)
-        .items_center()
-        .radius(RADIUS_LARGE)
-        .fill(p.wash(0.06))
-        .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .child(
-                    text(upload.name.clone())
-                        .font(theme::BODY_STRONG)
-                        .color(p.foreground)
-                        .truncate(),
-                )
-                .child(
-                    text(upload.error.clone().unwrap_or_else(|| "Uploading".into()))
-                        .font(theme::SMALL_MEDIUM)
-                        .color(if upload.error.is_some() {
-                            p.danger
-                        } else {
-                            p.tint
-                        })
-                        .wrap(),
-                ),
-        );
-    element = if upload.error.is_some() {
-        element.child(
+    let mut head = row().gap(8.0).items_center().child(
+        col()
+            .grow(1.0)
+            .shrink()
+            .child(
+                text(upload.name.clone())
+                    .font(theme::BODY_STRONG)
+                    .color(p.foreground)
+                    .truncate(),
+            )
+            .child(
+                text(upload.error.clone().unwrap_or_else(|| "Uploading".into()))
+                    .font(theme::SMALL_MEDIUM)
+                    .color(if upload.error.is_some() {
+                        p.danger
+                    } else {
+                        p.tint
+                    })
+                    .wrap(),
+            ),
+    );
+    head = if upload.error.is_some() {
+        head.child(
             icon_button(
                 p,
                 format!("dismiss-{}", upload.name),
@@ -781,9 +828,24 @@ fn upload_card(p: &Palette, upload: &Upload) -> El {
             }),
         )
     } else {
-        element.child(spinner(ICON, p.muted_foreground))
+        head.child(percentage(p, upload.progress))
     };
-    element
+    let card = col()
+        .padding(14.0)
+        .radius(RADIUS_LARGE)
+        .fill(p.wash(0.06))
+        .child(head);
+    if upload.error.is_some() {
+        card
+    } else {
+        card.child(progress_bar(p, upload.progress).mt(10.0))
+    }
+}
+
+fn percentage(p: &Palette, progress: f32) -> El {
+    text(format!("{:.0}%", progress * 100.0))
+        .font(tabular(theme::SMALL))
+        .color(p.muted_foreground)
 }
 
 fn stage_label(stage: Option<IngestStage>) -> &'static str {
@@ -833,11 +895,7 @@ fn job_card(s: &State, p: &Palette, job: &IngestJob) -> El {
             .child(text(status_label(job)).font(theme::SMALL_MEDIUM).color(ink)),
     );
     head = if is_active(job) {
-        head.child(
-            text(format!("{:.0}%", progress * 100.0))
-                .font(tabular(theme::SMALL))
-                .color(p.muted_foreground),
-        )
+        head.child(percentage(p, progress))
     } else {
         head.child(
             icon_button(
@@ -860,14 +918,7 @@ fn job_card(s: &State, p: &Palette, job: &IngestJob) -> El {
         .fill(p.wash(0.06))
         .child(head);
     if is_active(job) {
-        card = card.child(
-            el().mt(10.0)
-                .w_full()
-                .h(6.0)
-                .radius(3.0)
-                .fill(p.wash(0.15))
-                .child(el().h(6.0).radius(3.0).w_frac(progress).fill(p.tint)),
-        );
+        card = card.child(progress_bar(p, progress).mt(10.0));
     }
     let item_error = job.items.iter().find_map(|item| item.error.as_ref());
     if let Some(error) = job.error.as_ref().or(item_error) {

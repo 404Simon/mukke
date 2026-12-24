@@ -73,6 +73,11 @@ pub enum Input {
     },
     LoggedOut,
     Forget(Reply),
+    FirstSync(u8),
+    Uploading {
+        path: PathBuf,
+        progress: f32,
+    },
     SyncNow,
     Synced(api::Result<Option<LibraryData>>, Vec<PlayReport>, usize),
     Similar(bool),
@@ -283,6 +288,13 @@ impl Daemon {
                 self.logged_out();
                 self.wipe();
                 reply(Ok(Response::Done));
+            }
+            Input::FirstSync(percent) => {
+                self.connection.first_sync = Some(percent);
+                self.publish(&Event::Connection(self.connection));
+            }
+            Input::Uploading { path, progress } => {
+                self.publish(&Event::Upload { path, progress });
             }
             Input::SyncNow => self.sync(),
             Input::Synced(result, unsent, attempted) => self.synced(result, unsent, attempted),
@@ -626,6 +638,8 @@ impl Daemon {
             return;
         }
         self.connection.syncing = true;
+        let is_first = self.library.data().since == 0;
+        self.connection.first_sync = is_first.then_some(0);
         self.publish(&Event::Connection(self.connection));
         let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
         let library = Arc::clone(self.library.data());
@@ -633,7 +647,12 @@ impl Daemon {
         spawn_local(async move {
             let attempted = plays.len();
             let unsent = sync::push_plays(&api, plays).await;
-            let result = sync::pull(&api, &library).await;
+            let result = sync::pull(&api, &library, |percent| {
+                if is_first {
+                    let _ = inputs.send(Input::FirstSync(percent));
+                }
+            })
+            .await;
             let _ = inputs.send(Input::Synced(result, unsent, attempted));
         });
     }
@@ -645,6 +664,7 @@ impl Daemon {
         attempted: usize,
     ) {
         self.connection.syncing = false;
+        self.connection.first_sync = None;
         self.publish(&Event::Connection(self.connection));
         if self.api.login().is_none() {
             return;
@@ -979,8 +999,17 @@ impl Daemon {
             }
             Request::Upload { path, playlist_id } => {
                 let api = Arc::clone(&self.api);
+                let uploading = forward(&self.inputs, |(path, progress)| Input::Uploading {
+                    path,
+                    progress,
+                });
                 self.spawn(reply, async move {
-                    Ok(Response::Value(api.upload(&path, playlist_id).await?))
+                    let shown = path.clone();
+                    let on_progress = move |progress| {
+                        let _ = uploading.send((shown.clone(), progress));
+                    };
+                    let job = api.upload(&path, playlist_id, on_progress).await?;
+                    Ok(Response::Value(job))
                 });
             }
             Request::Artwork { id, size } => {

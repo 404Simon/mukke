@@ -16,8 +16,11 @@ use crate::widgets::{Variant, cover, icon_button, pressable, slider, spinner, to
 pub const HEIGHT: f32 = 84.0;
 const MIN_LEVEL: f32 = 0.08;
 const SEEK_STEP_MS: i64 = 5000;
+const FINE_SEEK_STEP_MS: i64 = 1000;
+const SEEK_PAGE_MS: i64 = 10_000;
 const VOLUME_STEP: f64 = 0.05;
 const LOUD: f64 = 0.5;
+const ETERNAL_NOTE: &str = "Eternal mode restarts on the new device";
 
 pub fn view(s: &State, dark: bool, width: f32) -> El {
     let p = s.track_palette(dark);
@@ -262,8 +265,11 @@ fn device_entries(s: &State) -> Vec<Entry> {
             .checked(playback.active_device == Some(id))
             .enabled(device.can_play)
     });
+    let is_eternal = playback.eternal != EternalStatus::Off;
+    let note = is_eternal.then(|| Entry::Label(ETERNAL_NOTE.to_owned()));
     std::iter::once(Entry::Label("Devices".to_owned()))
         .chain(devices)
+        .chain(note)
         .collect()
 }
 
@@ -459,12 +465,21 @@ fn waveform(s: &State, p: &Palette, key: &str, ratio: f32, height: f32, bar: f32
             }
         })
         .on_key(|s: &mut State, event: &KeyEvent, _: &mut Tx| {
-            let step = match event.key {
-                Key::Left | Key::Down => -SEEK_STEP_MS,
-                Key::Right | Key::Up => SEEK_STEP_MS,
-                _ => return false,
+            let step = if event.mods.shift {
+                FINE_SEEK_STEP_MS
+            } else {
+                SEEK_STEP_MS
             };
-            s.control(Control::SeekBy(step));
+            let duration = s.track().map_or(0, |track| track.duration_ms);
+            s.control(match event.key {
+                Key::Left | Key::Down => Control::SeekBy(-step),
+                Key::Right | Key::Up => Control::SeekBy(step),
+                Key::PageDown => Control::SeekBy(-SEEK_PAGE_MS),
+                Key::PageUp => Control::SeekBy(SEEK_PAGE_MS),
+                Key::Home => Control::SeekTo(0),
+                Key::End => Control::SeekTo(duration),
+                _ => return false,
+            });
             true
         })
 }

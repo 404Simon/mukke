@@ -1,10 +1,9 @@
 use mukke_desktop_core::protocol::{Credentials, Request};
 use rune::{El, TextEdit, Tx, col, el, row, text};
 
-use crate::icons::Icon;
 use crate::state::State;
-use crate::theme::{self, CONTROL, ICON, Palette, poster};
-use crate::widgets::{Button, Size, Variant, alert, field, icon_button};
+use crate::theme::{self, Palette, poster};
+use crate::widgets::{Button, Size, Variant, alert, field, password_field};
 
 const FORM_WIDTH: f32 = 384.0;
 const TWO_COLUMNS: f32 = 1024.0;
@@ -17,7 +16,6 @@ pub struct Login {
     password: TextEdit,
     pin: TextEdit,
     guest: bool,
-    reveal: bool,
     busy: bool,
     error: Option<String>,
 }
@@ -29,7 +27,7 @@ impl Login {
 }
 
 pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
-    let form = el().center().child(form(&s.login, p));
+    let form = el().center().child(form(s, p));
     if width < TWO_COLUMNS {
         return col()
             .size(width, height)
@@ -81,7 +79,8 @@ fn labelled(p: &Palette, label: &str, input: El) -> El {
         .child(input)
 }
 
-fn form(login: &Login, p: &Palette) -> El {
+fn form(s: &State, p: &Palette) -> El {
+    let login = &s.login;
     let (title, subtitle) = if login.guest {
         ("Guest access", "Enter the 8-digit PIN you were given.")
     } else {
@@ -131,7 +130,19 @@ fn form(login: &Login, p: &Palette) -> El {
                     .on_edit(|s: &mut State| &mut s.login.username)
                     .on_submit(|s: &mut State, _: &mut Tx| submit(s)),
             ))
-            .child(labelled(p, "Password", password(login, p)))
+            .child(labelled(
+                p,
+                "Password",
+                password_field(
+                    s,
+                    p,
+                    "Password",
+                    &login.password,
+                    "login-password",
+                    |s| Some(&mut s.login.password),
+                    submit,
+                ),
+            ))
     };
     if let Some(error) = &login.error {
         element = element.child(alert(p, error));
@@ -161,33 +172,6 @@ fn form(login: &Login, p: &Palette) -> El {
                     s.login.error = None;
                 }),
         )
-}
-
-fn password(login: &Login, p: &Palette) -> El {
-    let mut input = field(p, &login.password, "login-password", "")
-        .label("Password")
-        .pr(CONTROL + 8.0)
-        .on_edit(|s: &mut State| &mut s.login.password)
-        .on_submit(|s: &mut State, _: &mut Tx| submit(s));
-    if !login.reveal {
-        input = input.secure();
-    }
-    let (icon, label) = if login.reveal {
-        (Icon::EyeOff, "Hide password")
-    } else {
-        (Icon::Eye, "Show password")
-    };
-    el().w_full().h(CONTROL).child(input).child(
-        icon_button(
-            p,
-            "reveal-password",
-            icon.draw(ICON).color(p.muted_foreground),
-            label,
-            Variant::Ghost,
-        )
-        .pin(None, Some(0.0), Some(4.0), None)
-        .on_press(|s: &mut State| s.login.reveal = !s.login.reveal),
-    )
 }
 
 fn submit(s: &mut State) {

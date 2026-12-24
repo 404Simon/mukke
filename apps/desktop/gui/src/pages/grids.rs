@@ -43,7 +43,7 @@ fn filter_field(
     ))
 }
 
-fn sort_select<T: Copy + PartialEq + 'static>(
+pub fn sort_select<T: Copy + PartialEq + 'static>(
     p: &Palette,
     key: &'static str,
     options: &'static [(T, &'static str)],

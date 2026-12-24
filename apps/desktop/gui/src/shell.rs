@@ -1,6 +1,7 @@
 use mukke_desktop_core::protocol::Theme;
 use rune::{
-    Cursor, Cx, Drag, El, PayloadHover, Phase, PointerButton, ScrollSpec, Tx, col, el, row, text,
+    Color, Cursor, Cx, Drag, El, PayloadHover, Phase, PointerButton, ScrollSpec, Tx, col, el, row,
+    text,
 };
 
 use crate::cards::{Item, playlist_artwork};
@@ -10,11 +11,14 @@ use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::pages::playlist;
 use crate::state::{Daemon, Panel, Route, State};
-use crate::theme::{self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster};
+use crate::theme::{
+    self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster, tabular,
+};
 use crate::tracks::DraggedTracks;
 use crate::widgets::{Button, Variant, cover, icon_button, keycap, pill, pressable, spinner};
 use crate::{login, now_playing, pages, player_bar};
 
+pub const SEARCH_TRIGGER: &str = "search-trigger";
 const GAP: f32 = 8.0;
 const RAIL_BELOW: f32 = 1024.0;
 const RAIL: f32 = 80.0;
@@ -93,6 +97,16 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         (Daemon::Ready, Some(_)) => signed_in(s, &p, width, height),
     };
     let mut root = root.child(content);
+    if let Some(percent) = s.connection.first_sync {
+        root = root.child(
+            el().role("progressbar")
+                .label("Syncing library")
+                .absolute(0.0, 0.0)
+                .h(4.0)
+                .w_frac(f32::from(percent.max(5)) / 100.0)
+                .fill(p.primary),
+        );
+    }
     if let Some(palette) = &s.palette {
         root = root.child(palette.view(s, &p, width, height));
     }
@@ -243,6 +257,30 @@ fn is_open(s: &State, route: Route) -> bool {
         )
 }
 
+fn destination_icon(s: &State, p: &Palette, item: &Destination, ink: Color) -> El {
+    let icon = item.icon.draw(ICON).color(ink).group_color(p.foreground);
+    let active = match item.route {
+        Route::AddMusic => s.ingest.active_jobs(),
+        _ => 0,
+    };
+    let count = (active > 0).then(|| {
+        row()
+            .h(16.0)
+            .min_w(16.0)
+            .px(4.0)
+            .center()
+            .radius(8.0)
+            .fill(p.like)
+            .absolute(ICON - 8.0, -6.0)
+            .child(
+                text(active.min(99).to_string())
+                    .font(tabular(theme::BADGE))
+                    .color(p.background),
+            )
+    });
+    el().size(ICON, ICON).child(icon).children(count)
+}
+
 fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
     let current = is_open(s, item.route);
     let ink = if current {
@@ -264,7 +302,7 @@ fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
         .radius(RADIUS)
         .fill(p.wash(if current { 0.1 } else { 0.0 }));
     pressable(element, true)
-        .child(item.icon.draw(ICON).color(ink).group_color(p.foreground))
+        .child(destination_icon(s, p, item, ink))
         .child(
             text(item.label)
                 .font(theme::SMALL_STRONG)
@@ -434,7 +472,7 @@ fn navigation_rail(s: &State, p: &Palette) -> El {
                 .radius(12.0)
                 .fill(p.wash(if current { 0.1 } else { 0.0 }));
             pressable(element, true)
-                .child(item.icon.draw(ICON).color(ink))
+                .child(destination_icon(s, p, item, ink))
                 .child(
                     text(item.label)
                         .font(rune::tok::TextStyle {
@@ -524,7 +562,7 @@ fn topbar(s: &State, p: &Palette, width: f32, rail: bool) -> El {
         .find(|command| command.title == SEARCH)
         .and_then(|command| s.keymap.label(command));
     let search = row()
-        .key("search-trigger")
+        .key(SEARCH_TRIGGER)
         .role("button")
         .label("Open search")
         .h(CONTROL)

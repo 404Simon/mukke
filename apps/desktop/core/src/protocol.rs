@@ -151,6 +151,7 @@ pub struct Settings {
     pub cache_megabytes: u64,
     pub sidebar_width: f32,
     pub sidebar_collapsed: bool,
+    pub ingest_playlist: Option<Id>,
     pub keys: KeySettings,
 }
 
@@ -166,6 +167,7 @@ impl Default for Settings {
             cache_megabytes: 2048,
             sidebar_width: 264.0,
             sidebar_collapsed: false,
+            ingest_playlist: None,
             keys: KeySettings::default(),
         }
     }
@@ -261,6 +263,7 @@ pub struct Downloads {
 pub struct Connection {
     pub online: bool,
     pub syncing: bool,
+    pub first_sync: Option<u8>,
     pub similar: bool,
 }
 
@@ -276,6 +279,7 @@ pub enum Event {
     Downloads(Downloads),
     Job(IngestJob),
     JobRemoved(Id),
+    Upload { path: PathBuf, progress: f32 },
     Message(String),
 }
 

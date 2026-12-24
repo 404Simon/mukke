@@ -288,6 +288,18 @@ fn shift(s: &State, item: Id, index: usize) {
     }
 }
 
+pub fn shift_current(s: &State, up: bool) {
+    let index = usize::try_from(s.queue.index).unwrap_or(0);
+    let target = if up {
+        index.checked_sub(1)
+    } else {
+        Some(index + 1)
+    };
+    if let Some((item, target)) = s.queue.items.get(index).zip(target) {
+        shift(s, item.id, target);
+    }
+}
+
 fn remove_entry(item: Id) -> Entry {
     Entry::new(Icon::Close, "Remove from queue", move |s, _| {
         remove(s, item);

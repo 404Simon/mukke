@@ -6,13 +6,13 @@ use super::Page;
 use super::home::sample;
 use crate::cards::{Item, section_title, shelf};
 use crate::icons::Icon;
-use crate::menu::{Entries, with_menu};
+use crate::menu::{Entries, Entry, with_menu};
 use crate::palette::hit_entries;
 use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
-use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, poster};
+use crate::theme::{self, GUTTER, Palette, RADIUS, RADIUS_PAGE, poster};
 use crate::tracks::TrackList;
-use crate::widgets::{Variant, cover, empty_state, field, icon_button, search_field};
+use crate::widgets::{clearable, cover, empty_state, field, search_field};
 
 const HIT_LIMIT: usize = 80;
 const FIELD_HEIGHT: f32 = 52.0;
@@ -77,6 +77,29 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
             }
         }
     }
+}
+
+fn track_hits(s: &State, hits: &[Hit]) -> Vec<Id> {
+    let data = s.library.data();
+    hits.iter()
+        .filter_map(|hit| match hit {
+            Hit::Track(index) => Some(data.tracks[*index].id),
+            _ => None,
+        })
+        .collect()
+}
+
+fn label(query: &str) -> String {
+    format!("Search: {query}")
+}
+
+pub fn play_top(s: &State) -> Option<Entry> {
+    let query = s.pages.search.text.trim();
+    let hits = s.index().search(&s.library, query, HIT_LIMIT);
+    let top = top_hit(s, *hits.first()?, &track_hits(s, &hits), &label(query));
+    Some(Entry::new(Icon::Play, "Play top result", move |s, _| {
+        s.play(top.tracks.clone(), top.start, top.label.clone());
+    }))
 }
 
 fn top_result(s: &State, base: &Palette, top: Top) -> El {
@@ -153,28 +176,21 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         }
         clears
     });
-    let mut input = el()
+    let input = el()
         .px(GUTTER)
         .pb(28.0)
         .w(672.0 + GUTTER * 2.0)
         .max_w_full()
-        .child(search_field(p, field, FIELD_HEIGHT));
-    if !query.is_empty() {
-        input = input.child(
-            icon_button(
-                p,
-                "clear-search",
-                Icon::Close.draw(ICON).color(p.foreground),
-                "Clear search",
-                Variant::Ghost,
-            )
-            .pin(None, Some(8.0), Some(GUTTER + 6.0), None)
-            .on_press(|s: &mut State, tx: &mut Tx| {
+        .child(clearable(
+            p,
+            search_field(p, field, FIELD_HEIGHT),
+            "clear-search",
+            !query.is_empty(),
+            |s: &mut State, tx: &mut Tx| {
                 s.pages.search.replace_text("");
                 tx.focus("search-input", false);
-            }),
-        );
-    }
+            },
+        ));
     let mut content = vec![page_header(p, "Search", None, Vec::new()), input];
     if query.is_empty() {
         let added = s.library.sorted_albums(AlbumSort::Added);
@@ -201,10 +217,6 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         return Page::plain(p, "Search", content);
     };
     let data = s.library.data();
-    let track = |hit: &Hit| match hit {
-        Hit::Track(index) => Some(data.tracks[*index].id),
-        _ => None,
-    };
     let album = |hit: &Hit| match hit {
         Hit::Album(index) => Some(Item::Album(data.albums[*index].id)),
         _ => None,
@@ -213,10 +225,10 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         Hit::Artist(index) => Some(Item::Artist(data.artists[*index].id)),
         _ => None,
     };
-    let label = format!("Search: {query}");
-    let all: Vec<Id> = hits.iter().filter_map(track).collect();
+    let label = label(query);
+    let all = track_hits(s, &hits);
     let rest = &hits[1..];
-    let tracks: Vec<Id> = rest.iter().filter_map(track).collect();
+    let tracks = track_hits(s, rest);
     let mut sections =
         col()
             .w_full()

@@ -8,7 +8,11 @@ use crate::api::{Api, Error, Result};
 
 const PAGE_SIZE: usize = 5000;
 
-pub async fn pull(api: &Api, current: &LibraryData) -> Result<Option<LibraryData>> {
+pub async fn pull(
+    api: &Api,
+    current: &LibraryData,
+    on_progress: impl Fn(u8),
+) -> Result<Option<LibraryData>> {
     let mut library = None;
     let mut since = current.since;
     loop {
@@ -25,6 +29,8 @@ pub async fn pull(api: &Api, current: &LibraryData) -> Result<Option<LibraryData
             library.apply(page.changes);
             library.since = since;
         }
+        let percent = page.next_since * 100 / page.server_seq.max(1);
+        on_progress(u8::try_from(percent.clamp(0, 100)).unwrap_or(0));
         if !page.has_more && !page.reset {
             return Ok(library);
         }

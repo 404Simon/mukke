@@ -105,6 +105,7 @@ pub struct State {
     pub seek_preview: Option<f32>,
     pub keymap: Keymap,
     pub recording: Option<&'static Command>,
+    pub revealed: Option<&'static str>,
 }
 
 impl State {
@@ -148,6 +149,7 @@ impl State {
             seek_preview: None,
             keymap: Keymap::new(&KeySettings::default()),
             recording: None,
+            revealed: None,
         }
     }
 
@@ -169,6 +171,9 @@ impl State {
                         artwork.forget_unfinished();
                     }
                     self.load_page(tx);
+                    if self.account.is_some() && !self.is_guest() {
+                        ingest::load(self);
+                    }
                     self.now_playing.forget_failures();
                     self.load_now_playing();
                 }
@@ -208,6 +213,7 @@ impl State {
             }
             Event::Job(job) => self.ingest.update(job),
             Event::JobRemoved(id) => self.ingest.remove(id),
+            Event::Upload { path, progress } => self.ingest.uploading(&path, progress),
             Event::Message(message) => self.toast(message, tx),
         }
     }
@@ -223,6 +229,7 @@ impl State {
         self.menu = None;
         self.dialog = None;
         self.palette = None;
+        self.revealed = None;
     }
 
     pub fn lost_daemon(&mut self, message: String) {
