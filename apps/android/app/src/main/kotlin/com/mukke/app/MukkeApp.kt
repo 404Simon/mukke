@@ -16,6 +16,7 @@ import com.mukke.app.data.ApiException
 import com.mukke.app.data.ClientMessage
 import com.mukke.app.data.Discover
 import com.mukke.app.data.Downloads
+import com.mukke.app.data.EternalJump
 import com.mukke.app.data.Ingest
 import com.mukke.app.data.LibraryRepository
 import com.mukke.app.data.MediaFiles
@@ -27,7 +28,9 @@ import com.mukke.app.data.Similar
 import com.mukke.app.data.Socket
 import com.mukke.app.data.Stored
 import com.mukke.app.player.Autoplay
+import com.mukke.app.player.Beat
 import com.mukke.app.player.Connect
+import com.mukke.app.player.EternalStatus
 import com.mukke.app.player.LocalPlayer
 import com.mukke.app.player.Playback
 import com.mukke.app.player.SavedPosition
@@ -37,6 +40,7 @@ import com.mukke.app.ui.Artwork
 import com.mukke.app.ui.Tones
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +64,7 @@ import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 
 private val REPORT_INTERVAL = 10.seconds
+private val BEAT_INTERVAL = 100.milliseconds
 private val LINGER = 10.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -178,6 +183,20 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                     connect.sendState()
                 }
             }
+        }
+        scope.launch {
+            playback.local.state.map { it.playing && it.eternalStatus == EternalStatus.READY }.distinctUntilChanged()
+                .collectLatest { looping -> if (looping) reportJumps() }
+        }
+    }
+
+    private suspend fun reportJumps() {
+        var current: Beat? = null
+        while (true) {
+            val beat = playback.local.eternalBeat
+            if (beat != current) beat?.jumpedFrom?.let { playback.connect.sendState(EternalJump(it, beat.index)) }
+            current = beat
+            delay(BEAT_INTERVAL)
         }
     }
 

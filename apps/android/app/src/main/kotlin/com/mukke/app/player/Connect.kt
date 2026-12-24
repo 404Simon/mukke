@@ -3,6 +3,7 @@ package com.mukke.app.player
 import com.mukke.app.data.ClientMessage
 import com.mukke.app.data.EnqueueMode
 import com.mukke.app.data.Eternal
+import com.mukke.app.data.EternalJump
 import com.mukke.app.data.OnlineDevice
 import com.mukke.app.data.PlaybackSession
 import com.mukke.app.data.QueueOp
@@ -86,7 +87,7 @@ class Connect(
         if (isActive) sendState() else if (engine.state.value.playing) claim()
     }
 
-    fun sendState() {
+    fun sendState(jump: EternalJump? = null) {
         if (!isActive) return
         val state = engine.state.value
         send(
@@ -95,7 +96,7 @@ class Connect(
                 state.playing,
                 volume.level,
                 state.current?.trackId,
-                state.eternal,
+                state.eternal.copy(jump = jump),
             ),
         )
     }
@@ -194,7 +195,7 @@ class Connect(
     private fun reconcile(session: PlaybackSession) {
         val state = engine.state.value
         if (session.repeat != state.repeat) engine.setRepeat(session.repeat)
-        if (session.eternal != state.eternal) engine.setEternal(session.eternal.enabled)
+        if (session.eternal.enabled != state.eternal.enabled) engine.setEternal(session.eternal.enabled)
         val target = session.trackIds
         val playing = state.current?.trackId
         val movedByOthers = session.positionMs == 0L && target.getOrNull(session.queue.index) != playing
@@ -269,7 +270,7 @@ class Connect(
         pendingModes = ClientMessage.SetMode(
             pending.shuffle.takeIf { it != update.shuffle },
             pending.repeat.takeIf { it != update.repeat },
-            pending.eternal.takeIf { it != update.eternal },
+            pending.eternal.takeIf { it?.enabled != update.eternal.enabled },
         )
         return update.copy(
             shuffle = pending.shuffle ?: update.shuffle,

@@ -15,7 +15,10 @@ enum class Repeat {
 }
 
 @Serializable
-data class Eternal(val enabled: Boolean = false)
+data class EternalJump(val from: Int, val to: Int)
+
+@Serializable
+data class Eternal(val enabled: Boolean = false, val jump: EternalJump? = null)
 
 @Serializable
 data class SessionItem(val id: String, val trackId: String)
