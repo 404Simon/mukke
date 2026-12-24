@@ -845,6 +845,32 @@ async fn url_import_downloads_song() {
 }
 
 #[tokio::test]
+async fn url_import_never_passes_the_url_as_an_option() {
+    let fake = FakeEnv::start().await;
+    let script = std::fs::read_to_string(fake.path("yt-dlp")).expect("fake yt-dlp");
+    fake.write_script(
+        "yt-dlp",
+        &script.replacen(
+            "out=\"\"",
+            "printf '%s\\n' \"$*\" >> \"$(dirname \"$0\")/calls\"\nout=\"\"",
+            1,
+        ),
+    );
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let url = "--version".to_owned();
+    let source = IngestSource::Url { url: url.clone() };
+    let job = create_job(&client, &app, source, None, None).await;
+    wait_job(&client, &app, job.id, 60).await;
+    let calls = std::fs::read_to_string(fake.path("calls")).expect("calls");
+    assert_eq!(calls.lines().count(), 2, "{calls}");
+    for call in calls.lines() {
+        assert!(call.ends_with(&format!(" -- {url}")), "{call}");
+    }
+}
+
+#[tokio::test]
 async fn upload_two_tagged_files_skips_musicbrainz() {
     let fake = FakeEnv::start().await;
     let mb_server = MockServer::start().await;
