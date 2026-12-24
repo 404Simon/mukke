@@ -263,6 +263,7 @@ pub struct Downloads {
 pub struct Connection {
     pub online: bool,
     pub syncing: bool,
+    pub first_sync: Option<u8>,
     pub similar: bool,
 }
 

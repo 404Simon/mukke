@@ -97,6 +97,16 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         (Daemon::Ready, Some(_)) => signed_in(s, &p, width, height),
     };
     let mut root = root.child(content);
+    if let Some(percent) = s.connection.first_sync {
+        root = root.child(
+            el().role("progressbar")
+                .label("Syncing library")
+                .absolute(0.0, 0.0)
+                .h(4.0)
+                .w_frac(f32::from(percent.max(5)) / 100.0)
+                .fill(p.primary),
+        );
+    }
     if let Some(palette) = &s.palette {
         root = root.child(palette.view(s, &p, width, height));
     }
