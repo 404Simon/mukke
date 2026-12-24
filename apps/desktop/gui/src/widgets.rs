@@ -343,6 +343,14 @@ pub fn password_field(
     )
 }
 
+pub fn badge(p: &Palette, label: &str) -> El {
+    el().px(8.0)
+        .py(2.0)
+        .radius(10.0)
+        .fill(p.wash(0.12))
+        .child(text(label).font(theme::TINY_STRONG).color(p.foreground))
+}
+
 pub fn progress_bar(p: &Palette, progress: f32) -> El {
     el().w_full()
         .h(6.0)

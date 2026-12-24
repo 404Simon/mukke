@@ -3,7 +3,7 @@ use mukke_api::soundcloud::SoundcloudSync;
 use mukke_desktop_core::protocol::{
     MAX_CROSSFADE_SECONDS, Method, ReplayGainMode, Request, Settings, Theme,
 };
-use rune::{Cursor, Drag, El, LocalTime, Phase, TextEdit, Tx, col, el, row, text};
+use rune::{Cursor, Drag, El, Phase, TextEdit, Tx, col, el, row, text};
 use serde_json::{Value, json};
 
 use super::Page;
@@ -15,9 +15,10 @@ use crate::menu::{Anchor, Entry, Menu};
 use crate::shell::{Frame, page_header};
 use crate::state::State;
 use crate::theme::{self, CONTROL, GUTTER, ICON, Palette, ROW, poster, tabular};
-use crate::tracks::date;
+use crate::tracks::date_time;
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, field, password_field, select, slider, switch,
+    Button, Size, Variant, alert, badge, centered_spinner, field, password_field, select, slider,
+    switch,
 };
 
 const TWO_COLUMNS: f32 = 896.0;
@@ -710,13 +711,7 @@ fn device_row(p: &Palette, device: &Device) -> El {
         DeviceClient::Desktop => "desktop",
         DeviceClient::Web => "web",
     };
-    let seen = LocalTime::at(device.last_seen_at);
-    let seen = format!(
-        "{kind} · Last seen {}, {:02}:{:02}",
-        date(device.last_seen_at),
-        seen.hour,
-        seen.minute
-    );
+    let seen = format!("{kind} · Last seen {}", date_time(device.last_seen_at));
     let mut name = row().gap(8.0).items_center().child(
         text(device.name.clone())
             .font(theme::BODY_MEDIUM)
@@ -724,13 +719,7 @@ fn device_row(p: &Palette, device: &Device) -> El {
             .truncate(),
     );
     if device.current {
-        name = name.child(
-            el().px(8.0).py(2.0).radius(10.0).fill(p.wash(0.12)).child(
-                text("This device")
-                    .font(theme::TINY_STRONG)
-                    .color(p.foreground),
-            ),
-        );
+        name = name.child(badge(p, "This device"));
     }
     let (id, current) = (device.id, device.current);
     row()
