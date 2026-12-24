@@ -21,6 +21,7 @@ import com.composables.icons.lucide.Ellipsis
 import com.composables.icons.lucide.ListMusic
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Radio
 import com.composables.icons.lucide.Shuffle
 import com.composables.icons.lucide.Trash2
 import com.mukke.app.data.LikeKind
@@ -42,6 +43,7 @@ import com.mukke.app.ui.IconAction
 import com.mukke.app.ui.LikeButton
 import com.mukke.app.ui.LocalLibrary
 import com.mukke.app.ui.LocalPalette
+import com.mukke.app.ui.LocalSimilarity
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.MosaicCover
 import com.mukke.app.ui.Page
@@ -62,6 +64,7 @@ import com.mukke.app.ui.summary
 import com.mukke.app.ui.trackRows
 import com.mukke.app.ui.wide
 
+private const val RADIO_SEEDS = 50
 private val SHORT_RELEASES = setOf("single", "ep")
 
 @Composable
@@ -126,6 +129,7 @@ fun AlbumScreen(id: String, hero: String?) {
 
 @Composable
 fun ArtistScreen(id: String, hero: String?) {
+    val ui = LocalUi.current
     val library = LocalLibrary.current
     val artist = library.artists[id] ?: return Missing("Artist")
     val tracks = library.tracksOfArtist(id)
@@ -150,6 +154,9 @@ fun ArtistScreen(id: String, hero: String?) {
                 ) {
                     PlayActions(tracks, artist.name)
                     LikeButton(LikeKind.ARTIST, id)
+                    if (LocalSimilarity.current && tracks.isNotEmpty()) {
+                        IconAction(Lucide.Radio, "Start radio", { ui.startRadio(tracks.takeLast(RADIO_SEEDS), artist.name) })
+                    }
                 }
             }
             if (full.isNotEmpty()) wide { AlbumShelf("Albums", full) }
