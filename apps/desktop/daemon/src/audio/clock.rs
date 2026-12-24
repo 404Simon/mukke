@@ -94,7 +94,7 @@ impl Clock {
         });
     }
 
-    fn heard(&self) -> u64 {
+    pub fn heard(&self) -> u64 {
         self.consumed()
             .saturating_sub(self.latency.load(Ordering::Relaxed))
     }

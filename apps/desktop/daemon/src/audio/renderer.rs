@@ -4,6 +4,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use mukke_api::Id;
+use mukke_desktop_core::protocol::Beat;
 use rtrb::Producer;
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -55,7 +56,7 @@ impl Voice {
         &mut self,
         output: &mut [f32],
         rate: u32,
-        mut on_block: impl FnMut(usize, &Block, f64),
+        mut on_block: impl FnMut(usize, Option<Beat>, f64),
     ) -> (usize, Fill) {
         let wanted = output.len() / CHANNELS;
         let mut filled = 0;
@@ -72,7 +73,7 @@ impl Voice {
                 continue;
             };
             let position_ms = block.source_ms + *offset as f64 * 1000.0 / f64::from(rate);
-            on_block(filled, block, position_ms);
+            on_block(filled, block.beat.take(), position_ms);
             let frames = (block.samples.len() / CHANNELS - *offset).min(wanted - filled);
             let source = &block.samples[*offset * CHANNELS..(*offset + frames) * CHANNELS];
             for (target, sample) in output[filled * CHANNELS..].iter_mut().zip(source) {
@@ -321,10 +322,10 @@ impl Renderer {
             let (frames, state) = voice.fill(
                 &mut output[filled * CHANNELS..],
                 rate,
-                |offset, block, position_ms| {
+                |offset, beat, position_ms| {
                     let frame = base + offset as u64;
                     clock.mark(frame, key, position_ms);
-                    if let Some(beat) = block.beat {
+                    if let Some(beat) = beat {
                         marks.push_back((frame, Notice::Beat { key, beat }));
                     }
                 },
@@ -408,11 +409,11 @@ impl Renderer {
 
     fn report(&mut self) {
         let consumed = self.clock.consumed();
-        while self
-            .marks
-            .front()
-            .is_some_and(|(frame, _)| *frame <= consumed)
-        {
+        let heard = self.clock.heard();
+        while self.marks.front().is_some_and(|(frame, notice)| {
+            let is_beat = matches!(notice, Notice::Beat { .. });
+            *frame <= if is_beat { heard } else { consumed }
+        }) {
             if let Some((_, notice)) = self.marks.pop_front() {
                 let _ = self.notices.send(notice);
             }

@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use eternal_walk::Song;
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::*;
@@ -189,5 +190,51 @@ fn an_unreadable_file_is_reported() {
             .marks
             .iter()
             .any(|(_, notice)| failed(notice))
+    );
+}
+
+#[test]
+fn every_beat_is_announced_once() {
+    const PREPARED: &str = r#"{
+        "analysis": {"beats": [
+            {"start": 0.0, "duration": 0.5},
+            {"start": 0.5, "duration": 0.5},
+            {"start": 1.0, "duration": 0.5}
+        ]},
+        "graph": {
+            "branches": [[], [], [{"destination": 0, "distance": 0.1}]],
+            "threshold": 0.2,
+            "lastBranchPoint": 2
+        }
+    }"#;
+    let mut bench = Bench::new();
+    let cue = bench.cue(&vec![8192; RATE * 3 / 2]);
+    let key = cue.key;
+    let song = Song::open(&bench.folder.path().join(key.to_string()), PREPARED).expect("song");
+    bench.renderer.obey(Command::Load {
+        cue,
+        position_ms: 0.0,
+    });
+    let song = Some(Arc::new(song));
+    bench.renderer.obey(Command::Eternal { key, song });
+    bench.play(RATE * 9 / 4);
+    let beats: Vec<_> = bench
+        .renderer
+        .marks
+        .iter()
+        .filter_map(|(frame, notice)| match notice {
+            Notice::Beat { beat, .. } => Some((*frame, beat.index, beat.jumped_from)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        beats,
+        [
+            (0, 0, None),
+            (24_000, 1, None),
+            (48_000, 0, Some(2)),
+            (72_000, 1, None),
+            (96_000, 0, Some(2)),
+        ]
     );
 }
