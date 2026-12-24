@@ -194,6 +194,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     private suspend fun refresh() {
         try {
             session.refresh()
+            if (account.value?.isGuest == false) ingest.load()
         } catch (_: IOException) {
         } catch (_: ApiException) {
         }

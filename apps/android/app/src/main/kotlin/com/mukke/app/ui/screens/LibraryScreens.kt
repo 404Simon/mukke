@@ -47,6 +47,7 @@ import com.mukke.app.data.Album
 import com.mukke.app.data.AlbumSort
 import com.mukke.app.data.Artist
 import com.mukke.app.data.ArtistSort
+import com.mukke.app.data.IngestJob
 import com.mukke.app.data.Pin
 import com.mukke.app.data.PinKind
 import com.mukke.app.data.Playlist
@@ -93,6 +94,8 @@ fun LibraryScreen() {
     val library = LocalLibrary.current
     val guest = LocalGuest.current
     val similarity = LocalSimilarity.current
+    val jobs by ui.app.ingest.jobs.collectAsStateWithLifecycle()
+    val running = jobs.count(IngestJob::isActive)
     Page("Library", root = true) {
         wide { PageHeader("Library", root = true) }
         wide { LibraryLink(Lucide.Disc3, "Albums", library.albums.size, AlbumsRoute) }
@@ -103,7 +106,7 @@ fun LibraryScreen() {
         wide { LibraryLink(Lucide.ListMusic, "Playlists", library.playlists.size, PlaylistsRoute) }
         wide { LibraryLink(Lucide.Heart, "Liked", library.likedTracks().size, LikedRoute) }
         wide { LibraryLink(Lucide.History, "History", null, HistoryRoute) }
-        wide { LibraryLink(Lucide.CirclePlus, "Add music", null, AddMusicRoute) }
+        wide { LibraryLink(Lucide.CirclePlus, "Add music", running.takeIf { it > 0 }, AddMusicRoute) }
         wide {
             SectionTitle("Your playlists") {
                 IconAction(Lucide.Plus, "New playlist", { ui.newPlaylist() }, style = ButtonStyle.OUTLINE)
