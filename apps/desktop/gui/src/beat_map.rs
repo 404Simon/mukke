@@ -217,7 +217,7 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
             .on_press(move |s: &mut State| s.now_playing.mode = value)
     };
     let detail = format!(
-        "{:.1} BPM · {} beats · {} transitions",
+        "{:.0} BPM · {} beats · {} jumps",
         map.tempo, map.beats, map.transitions
     );
     let header = row()
