@@ -182,7 +182,7 @@ data class LyricLine(val text: String, val timeMs: Long? = null)
 data class Lyrics(val lines: List<LyricLine>, val synced: Boolean)
 
 @Serializable
-data class PlaylistBody(val name: String)
+data class PlaylistBody(val name: String, val description: String)
 
 @Serializable
 data class AddItemsBody(val trackIds: List<String>)

@@ -77,13 +77,13 @@ class LibraryRepository(
     }
 
     suspend fun createPlaylist(name: String): Playlist {
-        val playlist = api.exchange<PlaylistBody, Playlist>("POST", api.url("playlists"), PlaylistBody(name))
+        val playlist = api.exchange<PlaylistBody, Playlist>("POST", api.url("playlists"), PlaylistBody(name, ""))
         sync()
         return playlist
     }
 
-    suspend fun renamePlaylist(id: String, name: String) {
-        api.send("PATCH", api.url("playlists/$id"), PlaylistBody(name))
+    suspend fun editPlaylist(id: String, name: String, description: String) {
+        api.send("PATCH", api.url("playlists/$id"), PlaylistBody(name, description))
         sync()
     }
 
