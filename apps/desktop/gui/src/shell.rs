@@ -15,6 +15,7 @@ use crate::tracks::DraggedTracks;
 use crate::widgets::{Button, Variant, cover, icon_button, keycap, pill, pressable, spinner};
 use crate::{login, now_playing, pages, player_bar};
 
+pub const SEARCH_TRIGGER: &str = "search-trigger";
 const GAP: f32 = 8.0;
 const RAIL_BELOW: f32 = 1024.0;
 const RAIL: f32 = 80.0;
@@ -524,7 +525,7 @@ fn topbar(s: &State, p: &Palette, width: f32, rail: bool) -> El {
         .find(|command| command.title == SEARCH)
         .and_then(|command| s.keymap.label(command));
     let search = row()
-        .key("search-trigger")
+        .key(SEARCH_TRIGGER)
         .role("button")
         .label("Open search")
         .h(CONTROL)

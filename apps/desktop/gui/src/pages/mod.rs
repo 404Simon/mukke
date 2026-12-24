@@ -18,8 +18,11 @@ use mukke_api::Id;
 use mukke_desktop_core::library::{AlbumSort, ArtistSort, TrackSort};
 use rune::{El, Live, PayloadHover, ScrollPos, ScrollSpec, TextEdit, Tx, col};
 
+use crate::cards::Item;
+use crate::icons::Icon;
 use crate::ingest;
 use crate::link::Link;
+use crate::menu::Entry;
 use crate::shell::{Frame, page_title_bar};
 use crate::state::{Route, State};
 use crate::theme::Palette;
@@ -225,6 +228,24 @@ impl Page {
             content,
         }
     }
+}
+
+pub fn page_entries(s: &State) -> Option<(String, Vec<Entry>)> {
+    let item = match s.route {
+        _ if s.now_playing_open => return None,
+        Route::Album(id) => Item::Album(id),
+        Route::Artist(id) => Item::Artist(id),
+        Route::Playlist(id) => Item::Playlist(id),
+        Route::Home => {
+            let shuffle = Entry::new(Icon::Refresh, "Refresh random albums", |s, _| {
+                s.pages.shuffled += 1;
+            });
+            return Some(("Home".to_owned(), vec![shuffle]));
+        }
+        Route::Search => return Some(("Search".to_owned(), vec![search::play_top(s)?])),
+        _ => return None,
+    };
+    Some((item.name(s)?, item.entries(s)))
 }
 
 pub fn view(s: &State, p: &Palette, frame: Frame) -> El {

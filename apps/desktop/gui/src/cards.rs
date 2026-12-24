@@ -44,6 +44,15 @@ impl Item {
         }
     }
 
+    pub fn name(self, s: &State) -> Option<String> {
+        let kind = match self {
+            Self::Album(_) => "Album",
+            Self::Artist(_) => "Artist",
+            Self::Playlist(_) => "Playlist",
+        };
+        describe(s, self).map(|card| format!("{kind} · {}", card.title))
+    }
+
     pub fn tracks(self, s: &State) -> Vec<Id> {
         match self {
             Self::Album(id) => s.library.album_tracks(id).to_vec(),

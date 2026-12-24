@@ -13,7 +13,9 @@ use crate::commands::COMMANDS;
 use crate::dialogs::{overlay, panel};
 use crate::icons::Icon;
 use crate::ingest;
-use crate::menu::{Entries, with_menu};
+use crate::menu::{Anchor, Entries, Entry, Menu, with_menu};
+use crate::pages::page_entries;
+use crate::shell::SEARCH_TRIGGER;
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette, RADIUS, RADIUS_SMALL, ROW};
 use crate::tracks::single_entries;
@@ -129,6 +131,47 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
     }
 }
 
+fn page_choices(s: &State, p: &Palette, tokens: &[String]) -> Vec<Line> {
+    let mut choices = Vec::new();
+    let mut add = |icon: Icon, label: String, subtitle: &str, run: Run| {
+        if matches(&format!("{label} {subtitle}"), tokens) {
+            choices.push(Line::Choice(Box::new(Choice {
+                title: label,
+                subtitle: subtitle.to_owned(),
+                icon: badge(p, icon),
+                shortcut: None,
+                run,
+                menu: None,
+            })));
+        }
+    };
+    if s.pages.is_selecting() {
+        let clear = Rc::new(|s: &mut State, _: &mut Tx| s.pages.clear_selection());
+        add(Icon::Close, "Clear selection".to_owned(), "Tracks", clear);
+    }
+    let (page, entries) = page_entries(s).unwrap_or_default();
+    for entry in entries {
+        match entry {
+            Entry::Item {
+                icon, label, run, ..
+            } => add(icon.unwrap_or(Icon::Command), label, &page, run),
+            Entry::Submenu {
+                icon,
+                label,
+                entries,
+            } => {
+                let run = Rc::new(move |s: &mut State, _: &mut Tx| {
+                    let anchor = Anchor::Below(SEARCH_TRIGGER.to_owned());
+                    s.menu = Some(Menu::new(anchor, entries.clone()));
+                });
+                add(icon, label, &page, run);
+            }
+            Entry::Label(_) | Entry::Separator => {}
+        }
+    }
+    choices
+}
+
 impl CommandPalette {
     fn lines(&self, s: &State, p: &Palette) -> Vec<Line> {
         let query = self.query.text.trim();
@@ -185,6 +228,11 @@ impl CommandPalette {
         if !playlists.is_empty() {
             lines.push(Line::Header("Playlists"));
             lines.extend(playlists);
+        }
+        let actions = page_choices(s, p, &tokens);
+        if !actions.is_empty() {
+            lines.push(Line::Header("This page"));
+            lines.extend(actions);
         }
         let commands: Vec<Line> = COMMANDS
             .iter()
