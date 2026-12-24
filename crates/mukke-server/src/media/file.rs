@@ -10,7 +10,7 @@ use tokio_util::io::ReaderStream;
 
 use crate::error::ApiError;
 
-pub(crate) const IMMUTABLE: &str = "public, max-age=31536000, immutable";
+pub(crate) const IMMUTABLE: &str = "private, max-age=31536000, immutable";
 
 pub(crate) fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);

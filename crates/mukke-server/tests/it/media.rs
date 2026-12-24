@@ -345,6 +345,7 @@ async fn original_serves_ranges_etag_and_immutable_cache() {
         .expect("cache control")
         .to_owned();
     assert!(cache_control.contains("immutable"));
+    assert!(cache_control.contains("private"));
     assert!(cache_control.contains("max-age=31536000"));
     let mismatch = client
         .get(format!("{url}?h={}", "0".repeat(64)))
