@@ -1,5 +1,5 @@
 use mukke_api::realtime::QueueOp;
-use mukke_desktop_core::protocol::Control;
+use mukke_desktop_core::protocol::{Control, Theme};
 use rune::{Key, Tx};
 
 use crate::dialogs::Dialog;
@@ -69,6 +69,10 @@ const fn app(
 const fn members(mut command: Command) -> Command {
     command.for_guests = false;
     command
+}
+
+const fn theme(title: &'static str, keywords: &'static str, icon: Icon, run: AppRun) -> Command {
+    app("Theme", title, keywords, icon, [&[], &[]], Run::App(run))
 }
 
 const fn focus(
@@ -257,6 +261,22 @@ pub static COMMANDS: &[Command] = &[
     ),
     app(
         "Player",
+        "Move current track up in queue",
+        "reorder",
+        Icon::ArrowUp,
+        [&[], &[]],
+        Run::App(|s, _| queue::shift_current(s, true)),
+    ),
+    app(
+        "Player",
+        "Move current track down in queue",
+        "reorder",
+        Icon::ArrowDown,
+        [&[], &[]],
+        Run::App(|s, _| queue::shift_current(s, false)),
+    ),
+    app(
+        "Player",
         "Clear queue",
         "empty",
         Icon::Close,
@@ -387,6 +407,14 @@ pub static COMMANDS: &[Command] = &[
     )),
     app(
         "Go to",
+        "Go to search",
+        "find library",
+        Icon::Search,
+        [&[], &[]],
+        Run::App(|s, tx| s.open(Route::Search, tx)),
+    ),
+    app(
+        "Go to",
         "Current track",
         "album playing",
         Icon::Music,
@@ -419,6 +447,20 @@ pub static COMMANDS: &[Command] = &[
         [&[], &[]],
         Run::App(|s, _| s.shuffle(s.library.all_tracks(), "All tracks")),
     ),
+    theme(
+        "Use system theme",
+        "appearance auto",
+        Icon::Monitor,
+        |s, _| {
+            s.save_settings(|settings| settings.theme = Theme::System);
+        },
+    ),
+    theme("Use light theme", "appearance day", Icon::Sun, |s, _| {
+        s.save_settings(|settings| settings.theme = Theme::Light);
+    }),
+    theme("Use dark theme", "appearance night", Icon::Moon, |s, _| {
+        s.save_settings(|settings| settings.theme = Theme::Dark);
+    }),
     app(
         "App",
         "Keyboard shortcuts",
