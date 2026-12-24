@@ -859,6 +859,25 @@ async fn eternal_is_analysed_once_and_cached() {
 }
 
 #[tokio::test]
+async fn nearly_equal_thresholds_share_one_analysis() {
+    let app = TestApp::spawn().await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let track = insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(10)).await;
+    let mut etags = Vec::new();
+    for threshold in ["0.5", "0.5001"] {
+        let url = format!(
+            "/api/v1/media/tracks/{}/eternal?threshold={threshold}",
+            track.id
+        );
+        let response = client.get(app.url(&url)).send().await.expect("eternal");
+        assert_eq!(response.status(), StatusCode::OK);
+        etags.push(response.headers()[ETAG].clone());
+    }
+    assert_eq!(etags[0], etags[1]);
+}
+
+#[tokio::test]
 async fn eternal_is_analysed_when_tracks_arrive() {
     let app = TestApp::spawn().await;
     insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(10)).await;
