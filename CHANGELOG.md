@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.3.0](https://github.com/404Simon/mukke/compare/v0.2.2...v0.3.0) (2026-12-24)
+
+
+### Features
+
+* **android:** add AdminScreen, stats and account settings ([f22eba0](https://github.com/404Simon/mukke/commit/f22eba0cc50ba1727a81bd63e51da0bbdecf9336))
+* **android:** add the admin screen ([9b97b66](https://github.com/404Simon/mukke/commit/9b97b66a1ab1fd5980f0b586368838d38f90cbf1))
+* **android:** change the password ([166dcf7](https://github.com/404Simon/mukke/commit/166dcf77fce045856387c2628e5465351883af9c))
+* **android:** count running downloads ([da6c8fd](https://github.com/404Simon/mukke/commit/da6c8fd32f3b446e0764b4cf047f87033c4240b0))
+* **android:** edit playlist descriptions ([b185af2](https://github.com/404Simon/mukke/commit/b185af2c48c366bb10c1cc5c2c92d0afff78383a))
+* **android:** follow role changes ([802350b](https://github.com/404Simon/mukke/commit/802350b63d83a6d79f26fdb8e31ca973bbbfd26f))
+* **android:** follow the beat map of other devices ([193850f](https://github.com/404Simon/mukke/commit/193850f9486b03a053a92ea00ea1ce4f01376a53))
+* **android:** list and log out devices ([46de6dc](https://github.com/404Simon/mukke/commit/46de6dcc639576814eabef88c589e95d5915652b))
+* **android:** load older downloads ([e14fe0f](https://github.com/404Simon/mukke/commit/e14fe0f80f31541b513ce1d652992a7c2df5e844))
+* **android:** rename the device ([762cec3](https://github.com/404Simon/mukke/commit/762cec34330f632f71c6489d5137d1b98d789c5c))
+* **android:** set the eternal threshold ([0f44983](https://github.com/404Simon/mukke/commit/0f449837b4d46b8c2a5c3305c085cff3824cc35c))
+* **android:** show plays by day and top stats ([ae9ac6e](https://github.com/404Simon/mukke/commit/ae9ac6ebb27d649a31406bbe7de57ebc9a3ae2d9))
+* **android:** show the beat map as a timeline ([3a502d3](https://github.com/404Simon/mukke/commit/3a502d39abf2e3b8b607d17b69d61dd082bdbff8))
+* **android:** show upload progress ([179c73d](https://github.com/404Simon/mukke/commit/179c73d8a96abcf15c85520d9d359bcff32f3b2b))
+* **android:** start a radio from an artist ([39338a5](https://github.com/404Simon/mukke/commit/39338a5ef30426eaf568a63e865626fcf7634f73))
+* **desktop:** add queue and theme commands ([c4aa0f3](https://github.com/404Simon/mukke/commit/c4aa0f30493f92f2e6b5367d51cf05eb8705914f))
+* **desktop:** add Route::Admin ([31acdae](https://github.com/404Simon/mukke/commit/31acdaece85ba7c35e1f716d49079f129d174ded))
+* **desktop:** add the admin pages ([e100610](https://github.com/404Simon/mukke/commit/e100610e7adaca5f6facc0cd1029b3ed01209eb1))
+* **desktop:** clear the music search ([8e1700b](https://github.com/404Simon/mukke/commit/8e1700b80b5eb47ed9c1825fb9a6f95a8e049b2d))
+* **desktop:** close the small gaps to the web app ([e1d7351](https://github.com/404Simon/mukke/commit/e1d73519a9ded15ceda5b248e09cad67b1735171))
+* **desktop:** count running downloads ([561ab7f](https://github.com/404Simon/mukke/commit/561ab7fc184afefd78f29162e9bc65c04cc8acd1))
+* **desktop:** find songs or albums to download ([59fa13d](https://github.com/404Simon/mukke/commit/59fa13d50ffb8862d978649e131e5c47d803c8a1))
+* **desktop:** follow role changes ([33b222a](https://github.com/404Simon/mukke/commit/33b222ad4f3fcb99e0c63ba90eb162d64ff365cf))
+* **desktop:** follow the beat map of other devices ([dfe86c2](https://github.com/404Simon/mukke/commit/dfe86c2e8284c4d575a32e03a2a7f79f2cd25456))
+* **desktop:** list page actions in the search ([3adb5e3](https://github.com/404Simon/mukke/commit/3adb5e3d0f724e45abe003fcff9eb60caf2333fe))
+* **desktop:** load older downloads ([5bcc07d](https://github.com/404Simon/mukke/commit/5bcc07d4f9c82fb3d4c7dc652eed85c4cc44bf46))
+* **desktop:** note that eternal mode restarts ([11d889d](https://github.com/404Simon/mukke/commit/11d889dfab4da14bde94e06e6e3512ac3084f890))
+* **desktop:** remember the import playlist ([a07d819](https://github.com/404Simon/mukke/commit/a07d8194542cc923251235c9751bd86a26e89635))
+* **desktop:** reveal passwords in settings ([f9fc023](https://github.com/404Simon/mukke/commit/f9fc02306654e291b5a435177024a56bf853dd37))
+* **desktop:** search shortcuts with matches_shortcut ([94b51a4](https://github.com/404Simon/mukke/commit/94b51a4fbaed1620603fa9dd0ea877d17fc13d10))
+* **desktop:** search the keyboard shortcuts ([4933303](https://github.com/404Simon/mukke/commit/4933303a619f64d6b46cd75cef3f5b5713d1bd0a))
+* **desktop:** seek with more keys ([c9a60d0](https://github.com/404Simon/mukke/commit/c9a60d0c199b48d4feafb9cb1f60c4a2b5d99dfa))
+* **desktop:** show library sizes to admins ([7bac093](https://github.com/404Simon/mukke/commit/7bac0938c37adc189dcee9a957a5f6b6a4583b11))
+* **desktop:** show the first sync progress ([9943475](https://github.com/404Simon/mukke/commit/99434757efbc1b4d0a7060b6884a6501ebe1aacf))
+* **desktop:** show upload progress ([34dc013](https://github.com/404Simon/mukke/commit/34dc013b58b4586310690664247f1a933fad8505))
+* **desktop:** sort tracks in narrow windows ([1386905](https://github.com/404Simon/mukke/commit/1386905bea0ae2ac9870b1c3a0fd3d47f3e32b03))
+* relay EternalMode.jump to every device ([b9fda4c](https://github.com/404Simon/mukke/commit/b9fda4c37a40611fb8daa1e4c9afcd921925147f))
+* **server:** add GET /admin/storage ([83def73](https://github.com/404Simon/mukke/commit/83def73e2a77d8fb9717e81d0e35fb70fbf69bd9))
+* **server:** relay eternal jumps ([1b20a52](https://github.com/404Simon/mukke/commit/1b20a52571c7ac34cbfd8e957c58c41f28bd5cad))
+* **server:** report library sizes ([8571cb1](https://github.com/404Simon/mukke/commit/8571cb14fd6ff14b419e421f80afc0e6200f3578))
+* **web:** follow the beat map of other devices ([6822fac](https://github.com/404Simon/mukke/commit/6822face83f73e6d12f16f44a2d043611eda3303))
+* **web:** show library sizes to admins ([4207460](https://github.com/404Simon/mukke/commit/4207460e965d676558238eec1e309982e0db18f3))
+
+
+### Bug Fixes
+
+* **desktop:** announce each beat once ([ece1f28](https://github.com/404Simon/mukke/commit/ece1f2867c6d3062e368a347daa42f603b93e828))
+* **desktop:** enlarge small click targets ([104139b](https://github.com/404Simon/mukke/commit/104139b67e7de7c9bc9c66d3ca10a1a5240b6dc9))
+* **desktop:** reach track checkboxes by keyboard ([3ac5b91](https://github.com/404Simon/mukke/commit/3ac5b91e1815ffacef1f4ee48af5f1f45af0f00d))
+* **desktop:** shorten the beat map summary ([5a8fb84](https://github.com/404Simon/mukke/commit/5a8fb84166e0d360fd03f98947bee0b27bdb6873))
+
 ## [0.2.2](https://github.com/404Simon/mukke/compare/v0.2.1...v0.2.2) (2026-12-24)
 
 
