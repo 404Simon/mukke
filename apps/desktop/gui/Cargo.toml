@@ -11,6 +11,7 @@ icondata_core = "0.1"
 icondata_lu = "0.1"
 mukke-api.workspace = true
 mukke-desktop-core.workspace = true
+qrcodegen = "1.8"
 rune = { git = "https://github.com/anomalyco/rune", rev = "60692252b953373ac66b1322550544fcb3999d4f" }
 serde.workspace = true
 serde_json.workspace = true

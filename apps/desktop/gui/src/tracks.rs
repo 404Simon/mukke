@@ -436,6 +436,16 @@ pub fn date(milliseconds: i64) -> String {
     )
 }
 
+pub fn date_time(milliseconds: i64) -> String {
+    let time = LocalTime::at(milliseconds);
+    format!(
+        "{}, {:02}:{:02}",
+        date(milliseconds),
+        time.hour,
+        time.minute
+    )
+}
+
 pub fn sort_header(list: &TrackList, sort: TrackSort, descending: bool) -> El {
     let p = &list.palette;
     let cell = |label: &str, column: TrackSort| {

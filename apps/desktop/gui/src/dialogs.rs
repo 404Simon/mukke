@@ -10,6 +10,7 @@ use crate::icons::Icon;
 use crate::ingest;
 use crate::keys::{chords, matches_shortcut, set_chords};
 use crate::menu::{Anchor, Entry, Menu};
+use crate::pages::admin::dialogs::AdminDialog;
 use crate::pages::playlist;
 use crate::state::{Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS_PAGE, poster};
@@ -28,6 +29,7 @@ pub enum Dialog {
     },
     DeletePlaylist(Id),
     IngestAlbum,
+    Admin(Box<AdminDialog>),
     Shortcuts(Box<TextEdit>),
     Logout,
 }
@@ -46,6 +48,7 @@ impl Dialog {
             Self::NewPlaylist { name, .. } => (WIDTH, new_playlist(p, name)),
             Self::DeletePlaylist(id) => (WIDTH, delete_playlist(s, p, *id)),
             Self::IngestAlbum => (WIDE, ingest::album_dialog(s, p)),
+            Self::Admin(dialog) => (WIDTH, dialog.view(s, p)),
             Self::Shortcuts(search) => (WIDE, shortcut_list(s, p, search, height)),
             Self::Logout => (WIDTH, logout(p)),
         };
@@ -77,14 +80,14 @@ pub fn panel(p: &Palette) -> El {
         .box_shadow(shadow(p.dark, true))
 }
 
-fn title(p: &Palette, content: &str) -> El {
+pub fn title(p: &Palette, content: &str) -> El {
     text(content)
         .role("heading")
         .font(poster(30.0))
         .color(p.foreground)
 }
 
-fn description(p: &Palette, content: String) -> El {
+pub fn description(p: &Palette, content: String) -> El {
     text(content)
         .font(theme::SMALL)
         .color(p.muted_foreground)
@@ -98,7 +101,7 @@ fn cancel(p: &Palette) -> El {
         .on_press(|s: &mut State| s.dialog = None)
 }
 
-fn buttons(p: &Palette, confirm: El) -> El {
+pub fn buttons(p: &Palette, confirm: El) -> El {
     row()
         .w_full()
         .mt(20.0)
@@ -226,7 +229,7 @@ fn shortcut_list(s: &State, p: &Palette, search: &TextEdit, height: f32) -> El {
     let query = search.text.trim();
     let mut found = COMMANDS
         .iter()
-        .filter(|command| matches_shortcut(keys, command, query))
+        .filter(|command| s.allows(command) && matches_shortcut(keys, command, query))
         .peekable();
     let mut list = col().w_full().gap(2.0);
     if found.peek().is_none() {

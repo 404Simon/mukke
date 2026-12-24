@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use mukke_api::Id;
 use mukke_api::catalog::Lyrics;
-use mukke_api::entities::{LikeKind, User};
+use mukke_api::entities::{LikeKind, User, UserRole};
 use mukke_api::ingest::IngestJob;
+use mukke_api::library::ScanStatus;
 use mukke_api::media::EternalTrack;
 use mukke_api::realtime::{OnlineDevice, Queue, QueueOp, RepeatMode};
 use serde::de::DeserializeOwned;
@@ -179,11 +180,19 @@ pub struct Account {
     pub user: AccountUser,
 }
 
+impl Account {
+    pub fn is_same(&self, other: &Self) -> bool {
+        self.server == other.server && self.user.id == other.user.id
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AccountUser {
     pub id: Id,
     pub name: String,
     pub guest: bool,
+    #[serde(default)]
+    pub admin: bool,
 }
 
 impl From<User> for AccountUser {
@@ -191,7 +200,8 @@ impl From<User> for AccountUser {
         Self {
             id: user.id,
             name: user.username,
-            guest: user.role == mukke_api::entities::UserRole::Guest,
+            guest: user.role == UserRole::Guest,
+            admin: user.role == UserRole::Admin,
         }
     }
 }
@@ -280,6 +290,7 @@ pub enum Event {
     Job(IngestJob),
     JobRemoved(Id),
     Upload { path: PathBuf, progress: f32 },
+    Scan(ScanStatus),
     Message(String),
 }
 

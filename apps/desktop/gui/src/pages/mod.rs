@@ -1,3 +1,4 @@
+pub mod admin;
 mod album;
 mod artist;
 mod collection;
@@ -39,6 +40,13 @@ pub enum LikedTab {
     Artists,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum AdminTab {
+    Users,
+    GuestPins,
+    LibraryScan,
+}
+
 pub struct Pages {
     pub title_opacity: Live<f32>,
     offsets: Rc<RefCell<HashMap<Route, f32>>>,
@@ -59,6 +67,7 @@ pub struct Pages {
     pub history: history::History,
     pub discover: discover::Discover,
     pub settings: settings::SettingsPage,
+    pub admin: admin::Admin,
     pub playlist: playlist::Editing,
 }
 
@@ -84,6 +93,7 @@ impl Default for Pages {
             history: history::History::default(),
             discover: discover::Discover::default(),
             settings: settings::SettingsPage::default(),
+            admin: admin::Admin::default(),
             playlist: playlist::Editing::default(),
         }
     }
@@ -264,6 +274,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> El {
         Route::Discover => discover::view(s, p, frame),
         Route::AddMusic => ingest::view(s, p, frame),
         Route::Settings => settings::view(s, p, frame),
+        Route::Admin(tab) => admin::view(s, p, tab, frame),
     };
     let palette = page.palette;
     let (offsets, opacity, route) = (
@@ -313,6 +324,7 @@ impl State {
             Route::Discover => discover::load(self),
             Route::AddMusic => ingest::load(self),
             Route::Settings => settings::load(self),
+            Route::Admin(tab) => admin::load(self, tab),
             _ => {}
         }
         self.pages.restore_scroll(self.route, tx);

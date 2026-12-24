@@ -21,8 +21,9 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, RADIUS_LARGE, poster, tabular};
 use crate::widgets::{
-    Button, Size, Variant, alert, centered_spinner, clearable, empty_state, field, hoverable,
-    icon_button, letter_cover, picture, pill, progress_bar, search_field, select, spinner,
+    Button, Size, Variant, alert, badge, centered_spinner, clearable, empty_state, field,
+    hoverable, icon_button, letter_cover, picture, pill, progress_bar, search_field, select,
+    spinner,
 };
 
 const EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
@@ -542,23 +543,13 @@ fn result_row(s: &State, p: &Palette, result: &IngestSearchResult) -> El {
             let track = s.library.track(known.track_id?)?;
             Some(track.album_id)
         });
-        let mut badge = el()
-            .key(format!("known-{key}"))
-            .px(10.0)
-            .py(2.0)
-            .radius(10.0)
-            .fill(p.wash(0.1))
-            .child(
-                text("In library")
-                    .font(theme::TINY_STRONG)
-                    .color(p.foreground),
-            );
+        let mut known = badge(p, "In library").key(format!("known-{key}"));
         if let Some(album) = album {
-            badge = badge
+            known = known
                 .cursor(Cursor::Pointer)
                 .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(album), tx));
         }
-        heading = heading.child(badge);
+        heading = heading.child(known);
     }
     let line = |content: String| {
         text(content)
