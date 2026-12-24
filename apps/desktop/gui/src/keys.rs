@@ -2,9 +2,11 @@ use std::collections::HashMap;
 use std::fmt;
 
 use mukke_desktop_core::protocol::{KeyProfile, KeySettings};
+use mukke_desktop_core::text::{matches, tokenize};
 use rune::{Key, KeyEvent, Tx};
 
 use crate::commands::{COMMANDS, Command, Run, SEARCH};
+use crate::dialogs::{Dialog, SHORTCUT_SEARCH};
 use crate::pages::{content_key, is_list};
 use crate::state::State;
 
@@ -104,6 +106,16 @@ impl fmt::Display for Chord {
     }
 }
 
+pub fn matches_shortcut(settings: &KeySettings, command: &Command, query: &str) -> bool {
+    let labels: Vec<String> = chords(settings, command).iter().map(Chord::label).collect();
+    let tokens = tokenize(query);
+    if tokens.is_empty() {
+        return query.is_empty() || labels.iter().any(|label| label == query);
+    }
+    let text = format!("{} {}", command.description(), labels.join(" "));
+    matches(&text, &tokens)
+}
+
 pub fn chords(settings: &KeySettings, command: &Command) -> Vec<Chord> {
     let changed = settings
         .changes
@@ -161,6 +173,11 @@ pub fn capture(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     let Some(chord) = Chord::of(event) else {
         return false;
     };
+    let searches_shortcuts = matches!(s.dialog, Some(Dialog::Shortcuts(_))) && chord.key == "/";
+    if searches_shortcuts && !tx.text_focused() {
+        tx.focus(SHORTCUT_SEARCH, false);
+        return true;
+    }
     let Some(command) = s.keymap.command(&chord) else {
         return false;
     };
@@ -281,6 +298,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn shortcuts_are_found_by_name_keyword_and_key() {
+        let settings = KeySettings::default();
+        let find = |query: &str| -> Vec<&str> {
+            let found = COMMANDS
+                .iter()
+                .filter(|command| matches_shortcut(&settings, command, query));
+            found.map(|command| command.title).collect()
+        };
+        assert_eq!(find("").len(), COMMANDS.len());
+        assert_eq!(find("next tr"), ["Next track"]);
+        assert_eq!(find("random mix"), ["Toggle shuffle"]);
+        assert_eq!(find("CTRL q"), ["Close window"]);
+        assert_eq!(find("<"), ["Previous track"]);
+        assert_eq!(find("nothing like this"), Vec::<&str>::new());
     }
 
     #[test]

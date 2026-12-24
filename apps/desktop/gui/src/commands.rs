@@ -40,6 +40,12 @@ pub struct Command {
     pub run: Run,
 }
 
+impl Command {
+    pub fn description(&self) -> String {
+        format!("{} {} {}", self.title, self.section, self.keywords)
+    }
+}
+
 const fn app(
     section: &'static str,
     title: &'static str,
@@ -419,7 +425,7 @@ pub static COMMANDS: &[Command] = &[
         "keys help customize",
         Icon::Command,
         [&["?"], &["?"]],
-        Run::App(|s, _| s.dialog = Some(Dialog::Shortcuts)),
+        Run::App(|s, _| s.dialog = Some(Dialog::Shortcuts(Box::default()))),
     ),
     app(
         "App",

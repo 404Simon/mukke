@@ -2,7 +2,7 @@ use mukke_api::Id;
 use mukke_api::entities::LikeKind;
 use mukke_desktop_core::library::{AlbumSort, ArtistSort};
 use mukke_desktop_core::protocol::Pin;
-use mukke_desktop_core::text::{fold, tokenize};
+use mukke_desktop_core::text::{fold, matches, tokenize};
 use rune::{El, TextEdit, Tx, el, row};
 
 use super::album::{download_button, play_buttons};
@@ -87,8 +87,7 @@ pub fn albums(s: &State, p: &Palette, frame: Frame) -> Page {
             tokens.is_empty()
                 || s.library.album(*id).is_some_and(|album| {
                     let artist = s.library.artist_name(album.artist_id);
-                    let text = fold(&format!("{} {artist}", album.title));
-                    tokens.iter().all(|token| text.contains(token))
+                    matches(&format!("{} {artist}", album.title), &tokens)
                 })
         })
         .map(Item::Album)
