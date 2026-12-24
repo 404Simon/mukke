@@ -699,6 +699,32 @@ async fn password_change_keeps_other_devices_logged_in() {
 }
 
 #[tokio::test]
+async fn admin_password_reset_signs_the_user_out() {
+    let app = TestApp::spawn().await;
+    let user_id = seed_user(&app, "frank", "frank-password", UserRole::User).await;
+    seed_user(&app, "root", "root-password", UserRole::Admin).await;
+    let stolen = app.client(&login_token(&app, "frank", "frank-password").await);
+    let admin = app.client(&login_token(&app, "root", "root-password").await);
+
+    let reset = admin
+        .patch(app.url(&format!("/api/v1/admin/users/{user_id}")))
+        .json(&json!({ "password": "new-frank-password" }))
+        .send()
+        .await
+        .expect("reset password");
+    assert_eq!(reset.status(), 200);
+
+    for (client, status) in [(stolen, 401), (admin, 200)] {
+        let me = client
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("me");
+        assert_eq!(me.status(), status);
+    }
+}
+
+#[tokio::test]
 async fn bootstrap_admin_from_config() {
     let dir = tempfile::tempdir().expect("temp dir");
     let config = Config {
