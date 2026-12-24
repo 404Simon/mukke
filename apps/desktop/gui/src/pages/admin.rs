@@ -3,14 +3,14 @@ pub mod dialogs;
 use mukke_api::Id;
 use mukke_api::auth::GuestPin;
 use mukke_api::entities::{User, UserRole};
-use mukke_api::library::{ScanError, ScanRequest, ScanStatus};
+use mukke_api::library::{ScanError, ScanRequest, ScanStatus, StorageUsage};
 use mukke_desktop_core::protocol::Method;
 use rune::{El, Tx, col, row, text};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use super::{AdminTab, Page};
-use crate::format::{count, now_ms};
+use crate::format::{bytes, count, now_ms};
 use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu};
 use crate::shell::{Frame, page_header};
@@ -38,6 +38,7 @@ pub struct Admin {
     users: Loaded<Vec<User>>,
     pins: Loaded<Vec<GuestPin>>,
     pub scan: Loaded<ScanStatus>,
+    storage: Option<StorageUsage>,
 }
 
 impl Admin {
@@ -53,6 +54,12 @@ impl Admin {
             users.retain(|known| known.id != user.id);
             users.push(user);
         });
+    }
+
+    fn liked_bytes(&self, user: Id) -> Option<i64> {
+        let mut users = self.storage.as_ref()?.users.iter();
+        let usage = users.find(|usage| usage.user_id == user);
+        Some(usage.map_or(0, |usage| usage.bytes))
     }
 
     fn forget_user(&mut self, id: Id) {
@@ -106,10 +113,15 @@ pub fn load(s: &State, tab: AdminTab) {
         return;
     }
     match tab {
-        AdminTab::Users => fetch(s, "admin/users", |admin, users| {
-            admin.users = Some(users);
-            admin.keep_users(|_| {});
-        }),
+        AdminTab::Users => {
+            fetch(s, "admin/users", |admin, users| {
+                admin.users = Some(users);
+                admin.keep_users(|_| {});
+            });
+            fetch(s, "admin/storage", |admin, storage| {
+                admin.storage = storage.ok();
+            });
+        }
         AdminTab::GuestPins => fetch(s, "admin/guest-pins", |admin, pins| {
             admin.pins = Some(pins);
         }),
@@ -233,7 +245,7 @@ fn users(s: &State, p: &Palette) -> Vec<El> {
             failed(p, AdminTab::Users, "Couldn't load users", error),
         ),
         Some(Ok(users)) => (
-            count(users.len(), "account"),
+            users_summary(s, users.len()),
             col()
                 .w_full()
                 .children(users.iter().map(|user| user_line(s, p, users, user))),
@@ -250,13 +262,29 @@ fn users(s: &State, p: &Palette) -> Vec<El> {
     ]
 }
 
+fn users_summary(s: &State, users: usize) -> String {
+    let accounts = count(users, "account");
+    match &s.pages.admin.storage {
+        Some(storage) => format!("{accounts} · {} in the library", size(storage.bytes)),
+        None => accounts,
+    }
+}
+
+fn size(length: i64) -> String {
+    bytes(length.try_into().unwrap_or(0))
+}
+
 fn user_line(s: &State, p: &Palette, users: &[User], user: &User) -> El {
     let is_own = s
         .account
         .as_ref()
         .is_some_and(|account| account.user.id == user.id);
     let is_last = is_last_admin(users, user);
-    let mut details = vec![role_name(user.role).to_owned()];
+    let role = role_name(user.role);
+    let mut details = vec![match s.pages.admin.liked_bytes(user.id) {
+        Some(liked) => format!("{role} · {} liked", size(liked)),
+        None => role.to_owned(),
+    }];
     if is_last {
         details.push("Last admin. Promote another admin first.".to_owned());
     }
