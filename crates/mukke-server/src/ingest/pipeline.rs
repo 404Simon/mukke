@@ -1069,7 +1069,10 @@ async fn fetch_thumbnail(url: &str, cancel: &Cancel) -> Option<Vec<u8>> {
     tokio::select! {
         biased;
         () = cancel.cancelled() => None,
-        bytes = response.bytes() => bytes.ok().map(|bytes| bytes.to_vec()),
+        bytes = response.bytes() => bytes
+            .ok()
+            .filter(|bytes| image::guess_format(bytes).is_ok())
+            .map(|bytes| bytes.to_vec()),
     }
 }
 

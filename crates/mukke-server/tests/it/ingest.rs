@@ -1354,6 +1354,46 @@ async fn downloaded_song_uses_youtube_music_cover() {
 }
 
 #[tokio::test]
+async fn thumbnail_that_is_no_image_stays_out_of_the_file() {
+    use lofty::file::TaggedFileExt;
+
+    let fake = FakeEnv::start().await;
+    let internal = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path_regex("^/secret$"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("internal-secret"))
+        .expect(1)
+        .mount(&internal)
+        .await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"recordings": []})))
+        .mount(&internal)
+        .await;
+    fake.write_script(
+        "ytm-search",
+        &format!(
+            "#!/usr/bin/env bash\necho '{{\"title\":\"Morning\",\"artists\":[\"The Testers\"],\"thumbnailUrl\":\"{}/secret\"}}'\n",
+            internal.uri()
+        ),
+    );
+    let mut clients = fake.clients();
+    clients.musicbrainz_url = internal.uri();
+    let app = IngestApp::spawn(clients).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let job = create_job(&client, &app, fake_song(), None, None).await;
+    let job = wait_job(&client, &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+    let path: String = sqlx::query_scalar("SELECT path FROM tracks")
+        .fetch_one(&app.state.db.reader)
+        .await
+        .expect("path");
+    let file = app.state.paths.music.join(path);
+    let tags = lofty::read_from_path(file).expect("tags");
+    assert!(tags.tags().iter().all(|tag| tag.pictures().is_empty()));
+}
+
+#[tokio::test]
 async fn aac_download_keeps_m4a_format() {
     let fake = FakeEnv::start().await;
     fake.write_script("yt-dlp", m4a_ytdlp_script());
