@@ -1,8 +1,10 @@
 use mukke_api::Id;
 use mukke_api::realtime::EnqueueMode;
+use mukke_desktop_core::library::TrackSort;
 use rune::{El, Tx, el, row, text};
 
 use super::Page;
+use super::grids::sort_select;
 use crate::format::count;
 use crate::icons::Icon;
 use crate::shell::{Frame, page_header};
@@ -10,6 +12,15 @@ use crate::state::State;
 use crate::theme::{self, ICON, Palette, tabular};
 use crate::tracks::{TrackList, enqueue, sort_header};
 use crate::widgets::{Button, Size, Variant, empty_state, icon_button, shadow};
+
+const SHOWS_COLUMNS: f32 = 1024.0;
+const SORTS: [(TrackSort, &str); 5] = [
+    (TrackSort::Title, "Title"),
+    (TrackSort::Artist, "Artist"),
+    (TrackSort::Album, "Album"),
+    (TrackSort::Added, "Date added"),
+    (TrackSort::Duration, "Duration"),
+];
 
 pub fn selection_bar(p: &Palette, selected: usize, tools: Vec<El>) -> El {
     row()
@@ -59,7 +70,14 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         .enabled(!ids.is_empty())
         .build(p, "shuffle-all")
         .on_press(move |s: &mut State| s.shuffle(shuffled.clone(), "All tracks"));
-    let header = page_header(p, "Tracks", Some(count(ids.len(), "track")), vec![shuffle]);
+    let mut tools = vec![shuffle];
+    if frame.width < SHOWS_COLUMNS {
+        let sort = s.pages.track_sort;
+        tools.push(sort_select(p, "tracks-sort", &SORTS, sort, |s, sort| {
+            s.pages.track_sort = sort;
+        }));
+    }
+    let header = page_header(p, "Tracks", Some(count(ids.len(), "track")), tools);
     if ids.is_empty() {
         let state = empty_state(
             p,
