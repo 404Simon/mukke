@@ -1,6 +1,7 @@
 package com.mukke.app.ui
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -32,3 +33,11 @@ private fun localTime(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemD
 
 fun formatDateTime(ms: Long): String =
     localTime(ms).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+
+fun formatTime(ms: Long): String = localTime(ms).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+
+fun formatDay(ms: Long, today: LocalDate = LocalDate.now()): String = when (val day = localTime(ms).toLocalDate()) {
+    today -> "Today"
+    today.minusDays(1) -> "Yesterday"
+    else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
+}

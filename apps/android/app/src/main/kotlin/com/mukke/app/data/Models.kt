@@ -161,10 +161,19 @@ data class SyncResponse(
 )
 
 @Serializable
-data class HistoryPage(val items: List<HistoryItem>)
+data class HistoryPage(val items: List<HistoryItem>, val nextCursor: String? = null)
 
 @Serializable
-data class HistoryItem(val trackId: String)
+data class HistoryItem(
+    val id: String,
+    val trackId: String,
+    val startedAt: Long,
+    val playedMs: Long,
+    val completed: Boolean,
+)
+
+@Serializable
+data class TopStat(val id: String, val plays: Int, val playedMs: Long)
 
 @Serializable
 data class LyricLine(val text: String, val timeMs: Long? = null)

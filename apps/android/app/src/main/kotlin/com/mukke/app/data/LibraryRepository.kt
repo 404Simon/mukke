@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 
 private const val PAGE_SIZE = 5000
 private const val HISTORY_SIZE = 100
+private const val TOP_LENGTH = 10
 
 class LibraryRepository(
     private val api: Api,
@@ -109,6 +110,14 @@ class LibraryRepository(
         )
         sync()
     }
+
+    suspend fun plays(before: String?): HistoryPage = api.get(
+        if (before == null) api.url("history", "limit" to HISTORY_SIZE)
+        else api.url("history", "limit" to HISTORY_SIZE, "before" to before),
+    )
+
+    suspend fun top(kind: LikeKind, range: String): List<TopStat> =
+        api.get(api.url("stats/top", "kind" to kind.path, "range" to range, "limit" to TOP_LENGTH))
 
     private suspend fun store(like: Like, liked: Boolean) =
         if (liked) dao.put(like) else dao.deleteLike(like.kind, like.itemId)

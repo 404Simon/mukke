@@ -294,17 +294,3 @@ fun LikedScreen() {
         }
     }
 }
-
-@Composable
-fun HistoryScreen() {
-    val library = LocalLibrary.current
-    val history by LocalUi.current.app.history.flow.collectAsStateWithLifecycle()
-    val tracks = remember(library, history) { history.mapNotNull(library.tracks::get) }
-    Page("History") {
-        wide { PageHeader("History") }
-        if (tracks.isEmpty()) {
-            wide { EmptyState(Lucide.History, "No listening history yet", "Tracks you play appear here.") }
-        }
-        trackRows(tracks, "History")
-    }
-}
