@@ -12,7 +12,7 @@ use crate::paths;
 use crate::protocol::{Envelope, Event, Frame, Request, Response};
 
 #[cfg(unix)]
-type Stream = std::os::unix::net::UnixStream;
+pub type Stream = std::os::unix::net::UnixStream;
 
 const START_TIMEOUT: Duration = Duration::from_secs(5);
 const START_POLL: Duration = Duration::from_millis(10);
@@ -40,7 +40,7 @@ impl Client {
         Self::over(stream, on_event)
     }
 
-    fn over(stream: Stream, mut on_event: impl FnMut(Event) + Send + 'static) -> Result<Self> {
+    pub fn over(stream: Stream, mut on_event: impl FnMut(Event) + Send + 'static) -> Result<Self> {
         let reader = BufReader::new(stream.try_clone()?);
         let waiting = Waiting::default();
         let replies = Arc::clone(&waiting);

@@ -17,7 +17,7 @@ use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::pages::playlist;
 use crate::state::{Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_SMALL, ROW, poster, tabular};
-use crate::widgets::{Variant, cover, hoverable, icon_button, playing_bars};
+use crate::widgets::{Variant, cover, hoverable, icon_button, playing_bars, pressable};
 
 pub const DISC_HEADER: f32 = 52.0;
 const COVER: f32 = ROW - 14.0;
@@ -391,6 +391,7 @@ fn album_link(s: &State, p: &Palette, track: &Track, key: &str) -> El {
     let link = text(s.library.album_title(track).to_owned())
         .key(format!("{key}-album"))
         .role("link")
+        .py(2.0)
         .font(theme::SMALL)
         .color(p.muted_foreground)
         .group_color(p.foreground)
@@ -414,8 +415,8 @@ fn select_box(p: &Palette, item: Id, selected: bool, visible: bool) -> El {
         .label("Select")
         .checked(selected)
         .size(24.0, 24.0)
-        .center()
-        .cursor(Cursor::Pointer)
+        .center();
+    let element = pressable(element, true)
         .child(mark)
         .on_press(move |s: &mut State| s.pages.toggle_selected(item));
     if visible || selected {

@@ -31,6 +31,14 @@ impl Link {
         link
     }
 
+    #[cfg(test)]
+    pub fn over(client: Client, handle: AppHandle<State>) -> Self {
+        Self {
+            client: Arc::new(Mutex::new(Some(Arc::new(client)))),
+            handle,
+        }
+    }
+
     fn stay_connected(&self) {
         let mut failures = ATTEMPTS_BEFORE_START;
         loop {

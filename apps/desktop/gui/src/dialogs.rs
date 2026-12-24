@@ -349,6 +349,9 @@ fn shortcut_row(s: &State, p: &Palette, command: &'static Command) -> El {
             el().key(format!("key-{title}-{chord}"))
                 .role("button")
                 .label(format!("Remove {label} from {title}"))
+                .min_w(24.0)
+                .h(24.0)
+                .center()
                 .hover_brightness(1.3),
             true,
         )
