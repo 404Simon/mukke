@@ -100,6 +100,7 @@ fun AddMusicScreen() {
     val ingest = ui.app.ingest
     val playlists = LocalLibrary.current.playlists
     val jobs by ingest.jobs.collectAsStateWithLifecycle()
+    val nextCursor by ingest.nextCursor.collectAsStateWithLifecycle()
     val upload by ingest.uploadProgress.collectAsStateWithLifecycle()
     val field = rememberTextFieldState()
     val query = field.text.trim().toString()
@@ -202,6 +203,9 @@ fun AddMusicScreen() {
                 }
             }
             items(finished.sortedByDescending(IngestJob::createdAt), IngestJob::id, { GridItemSpan(maxLineSpan) }) { JobCard(it) }
+            if (nextCursor != null) {
+                wide("more") { Pill("Show more", { ui.app.attempt { ingest.loadMore() } }, style = ButtonStyle.OUTLINE) }
+            }
         }
     }
     preview?.let { album ->

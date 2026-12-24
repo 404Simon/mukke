@@ -24,6 +24,8 @@ private val AUDIO = "application/octet-stream".toMediaType()
 class Ingest(private val api: Api, private val resolver: ContentResolver) {
     private val current = MutableStateFlow(emptyList<IngestJob>())
     val jobs: StateFlow<List<IngestJob>> = current
+    private val older = MutableStateFlow<String?>(null)
+    val nextCursor: StateFlow<String?> = older
     private val uploading = MutableStateFlow<Float?>(null)
     val uploadProgress: StateFlow<Float?> = uploading
 
@@ -36,8 +38,19 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
     }
 
     suspend fun load() {
-        current.value = api.get<IngestJobsPage>(api.url("ingest/jobs", "limit" to PAGE_SIZE)).items
+        val page = page()
+        current.value = page.items
+        older.value = page.nextCursor
     }
+
+    suspend fun loadMore() {
+        val page = page("cursor" to (older.value ?: return))
+        page.items.forEach(::store)
+        older.value = page.nextCursor
+    }
+
+    private suspend fun page(vararg cursor: Pair<String, Any>): IngestJobsPage =
+        api.get(api.url("ingest/jobs", "limit" to PAGE_SIZE, *cursor))
 
     suspend fun search(query: String, kind: IngestKind): List<IngestResult> =
         api.get(api.url("ingest/search", "q" to query, "kind" to kind.name.lowercase()))
@@ -85,6 +98,7 @@ class Ingest(private val api: Api, private val resolver: ContentResolver) {
 
     fun clear() {
         current.value = emptyList()
+        older.value = null
     }
 
     private fun store(job: IngestJob) = current.update { jobs ->
