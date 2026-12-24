@@ -29,6 +29,7 @@ const PING_INTERVAL: Duration = Duration::from_secs(15);
 const HANDOVER_TIMEOUT: Duration = Duration::from_secs(8);
 const PERSIST_INTERVAL: Duration = Duration::from_secs(2);
 const OUTBOUND_CAPACITY: usize = 256;
+const MESSAGE_LIMIT: usize = 4 * 1024 * 1024;
 const LOGOUT_FRAME: &str = r#"{"t":"logout"}"#;
 
 type HubKey = usize;
@@ -91,6 +92,7 @@ async fn connect(
     Ok(upgrade
         .read_buffer_size(4096)
         .write_buffer_size(4096)
+        .max_message_size(MESSAGE_LIMIT)
         .on_upgrade(move |socket| run_socket(socket, context)))
 }
 

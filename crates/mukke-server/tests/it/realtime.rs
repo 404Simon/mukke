@@ -780,6 +780,20 @@ async fn guest_restrictions_and_revocation() {
 }
 
 #[tokio::test]
+async fn oversized_message_closes_the_socket() {
+    let app = TestApp::spawn().await;
+    let user = create_user(&app.state, UserRole::User).await;
+    let (device, token) = add_device(&app.state, user.id, "one").await;
+    let (mut client, _) = join(&app.base_url, &token, device, true).await;
+    client.drain().await;
+
+    let oversized = "x".repeat(4 * 1024 * 1024 + 1);
+    let _ = client.stream.send(WsMessage::Text(oversized.into())).await;
+
+    client.expect_closed().await;
+}
+
+#[tokio::test]
 async fn revoked_device_receives_logout_and_closes() {
     let app = TestApp::spawn().await;
     let user = create_user(&app.state, UserRole::User).await;
