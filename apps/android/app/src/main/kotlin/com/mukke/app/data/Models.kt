@@ -116,6 +116,9 @@ data class Play(
 data class User(val id: String, val username: String, val role: String)
 
 @Serializable
+data class MeResponse(val user: User)
+
+@Serializable
 data class Device(
     val id: String,
     val name: String,

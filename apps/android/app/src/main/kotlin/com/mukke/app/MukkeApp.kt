@@ -168,6 +168,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                     else -> {
                         connect.receive(message)
                         ingest.receive(message)
+                        if (message is ServerMessage.Welcome) launch { refresh() }
                     }
                 }
             }
@@ -187,6 +188,14 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         scope.launch {
             playback.local.state.map { it.playing && it.eternalStatus == EternalStatus.READY }.distinctUntilChanged()
                 .collectLatest { looping -> if (looping) reportJumps() }
+        }
+    }
+
+    private suspend fun refresh() {
+        try {
+            session.refresh()
+        } catch (_: IOException) {
+        } catch (_: ApiException) {
         }
     }
 

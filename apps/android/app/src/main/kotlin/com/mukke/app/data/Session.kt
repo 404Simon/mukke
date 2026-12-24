@@ -28,6 +28,11 @@ class Session(
     suspend fun loginAsGuest(server: HttpUrl, pin: String) =
         start(server, api.exchange("POST", api.endpoint(server, "auth/guest"), GuestLoginRequest(pin, deviceName)))
 
+    suspend fun refresh() {
+        val user = api.get<MeResponse>(api.url("auth/me")).user
+        account.update { it?.copy(user = user) }
+    }
+
     suspend fun changePassword(current: String, new: String) =
         api.send("POST", api.url("auth/password"), PasswordChange(current, new))
 
