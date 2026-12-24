@@ -18,13 +18,12 @@ use crate::auth::extract::UserAuth;
 use crate::changes;
 use crate::error::ApiError;
 use crate::id::Id;
-use crate::time::now_ms;
+use crate::time::{DAY_MS, now_ms};
 
 mod fractional;
 
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 500;
-const DAY_MS: i64 = 86_400_000;
 
 #[derive(sqlx::FromRow)]
 struct ItemRow {

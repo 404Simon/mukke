@@ -199,10 +199,10 @@ private fun UserRow(user: User, state: AdminState, own: Boolean, resetPassword: 
     val context = LocalContext.current
     val role = Role.entries.first { it.value == user.role }
     val last = state.isLastAdmin(user)
-    val liked = state.storage?.let { "${Formatter.formatShortFileSize(context, it.likedBy(user))} liked" }
+    val used = state.storage?.let { "${Formatter.formatShortFileSize(context, it.usedBy(user))} used" }
     AdminRow(
         user.username,
-        joinFacts("You".takeIf { own }, role.label.takeIf { last }, liked),
+        joinFacts("You".takeIf { own }, role.label.takeIf { last }, used),
         "Last admin. Promote another admin first.".takeIf { last },
     ) {
         if (!last) {

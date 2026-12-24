@@ -11,6 +11,7 @@ use crate::app::AppState;
 use crate::auth::extract::AdminAuth;
 use crate::error::ApiError;
 use crate::id::Id;
+use crate::time::{DAY_MS, now_ms};
 
 pub mod artwork;
 pub mod hash;
@@ -19,6 +20,8 @@ pub mod matching;
 pub mod probe;
 pub mod scan;
 pub mod watcher;
+
+const RECENT_PLAYS_MS: i64 = 30 * DAY_MS;
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -70,6 +73,7 @@ async fn storage_usage(
         sqlx::query_scalar!(r#"SELECT COALESCE(SUM(size), 0) AS "bytes!: i64" FROM tracks"#)
             .fetch_one(&state.db.reader)
             .await?;
+    let recent = now_ms() - RECENT_PLAYS_MS;
     let users = sqlx::query_as!(
         UserStorage,
         r#"SELECT u.id AS "user_id!: Id", COALESCE(SUM(t.size), 0) AS "bytes!: i64"
@@ -80,9 +84,15 @@ async fn storage_usage(
              UNION
              SELECT l.user_id, t.id AS track_id FROM likes l
              JOIN tracks t ON t.album_id = l.item_id WHERE l.kind = 'album'
-           ) liked ON liked.user_id = u.id
-           LEFT JOIN tracks t ON t.id = liked.track_id
-           GROUP BY u.id"#
+             UNION
+             SELECT p.owner_id, i.track_id FROM playlist_items i
+             JOIN playlists p ON p.id = i.playlist_id
+             UNION
+             SELECT user_id, track_id FROM plays WHERE started_at >= ?
+           ) used ON used.user_id = u.id
+           LEFT JOIN tracks t ON t.id = used.track_id
+           GROUP BY u.id"#,
+        recent
     )
     .fetch_all(&state.db.reader)
     .await?;

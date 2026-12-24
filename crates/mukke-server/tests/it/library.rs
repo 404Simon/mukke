@@ -7,6 +7,7 @@ use common::{TestApp, fixture};
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
 use mukke_api::library::{ScanStatus, StorageUsage};
+use mukke_server::time::{DAY_MS, now_ms};
 use reqwest::StatusCode;
 
 fn copy_tree(source: &Path, destination: &Path) {
@@ -480,6 +481,24 @@ async fn admins_can_delete_a_track_with_its_file() {
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
 }
 
+async fn storage_usage(client: &reqwest::Client, app: &TestApp) -> StorageUsage {
+    client
+        .get(app.url("/api/v1/admin/storage"))
+        .send()
+        .await
+        .expect("storage")
+        .json()
+        .await
+        .expect("storage json")
+}
+
+fn used(usage: &StorageUsage, user: Id) -> Option<i64> {
+    let mut users = usage.users.iter();
+    users
+        .find(|entry| entry.user_id == user)
+        .map(|entry| entry.bytes)
+}
+
 #[tokio::test]
 async fn storage_counts_every_liked_song_once_per_user() {
     let app = TestApp::spawn().await;
@@ -512,20 +531,7 @@ async fn storage_counts_every_liked_song_once_per_user() {
         assert!(response.status().is_success());
     }
 
-    let usage: StorageUsage = client
-        .get(app.url("/api/v1/admin/storage"))
-        .send()
-        .await
-        .expect("storage")
-        .json()
-        .await
-        .expect("storage json");
-    let used = |user: Id| {
-        let mut users = usage.users.iter();
-        users
-            .find(|entry| entry.user_id == user)
-            .map(|entry| entry.bytes)
-    };
+    let usage = storage_usage(&client, &app).await;
     let album_size: i64 = tracks
         .iter()
         .filter(|(_, in_album, _)| *in_album == album)
@@ -535,9 +541,9 @@ async fn storage_counts_every_liked_song_once_per_user() {
         usage.bytes,
         tracks.iter().map(|(.., size)| size).sum::<i64>()
     );
-    assert_eq!(used(alice.id), Some(album_size));
-    assert_eq!(used(bob.id), Some(album_size + other_size));
-    assert_eq!(used(idle.id), Some(0));
+    assert_eq!(used(&usage, alice.id), Some(album_size));
+    assert_eq!(used(&usage, bob.id), Some(album_size + other_size));
+    assert_eq!(used(&usage, idle.id), Some(0));
 
     let refused = app
         .client(&alice_token)
@@ -546,4 +552,64 @@ async fn storage_counts_every_liked_song_once_per_user() {
         .await
         .expect("refused");
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn storage_counts_own_playlists_and_recent_plays() {
+    let app = TestApp::spawn().await;
+    let (client, _) = admin(&app).await;
+    copy_tree(&fixture("The Testers"), &app.state.paths.music);
+    start_scan(&client, &app, true).await;
+    let (alice, _) = app.create_user(UserRole::User).await;
+    let (bob, _) = app.create_user(UserRole::User).await;
+    let tracks: Vec<(Id, i64)> = sqlx::query_as("SELECT id, size FROM tracks ORDER BY id LIMIT 2")
+        .fetch_all(&app.state.db.reader)
+        .await
+        .expect("tracks");
+    let [(listed, listed_size), (played, played_size)] = tracks[..] else {
+        panic!("two tracks expected");
+    };
+    let playlist = Id::new();
+    let now = now_ms();
+    let mut writer = app.state.db.writer.lock().await;
+    sqlx::query(
+        "INSERT INTO playlists (id, owner_id, name, created_at, updated_at) VALUES (?, ?, 'Mix', 0, 0)",
+    )
+    .bind(playlist)
+    .bind(alice.id)
+    .execute(&mut *writer)
+    .await
+    .expect("playlist");
+    sqlx::query(
+        "INSERT INTO playlist_items (id, playlist_id, track_id, position, added_at) VALUES (?, ?, ?, 'a', 0)",
+    )
+    .bind(Id::new())
+    .bind(playlist)
+    .bind(listed)
+    .execute(&mut *writer)
+    .await
+    .expect("playlist item");
+    for (user, track, days_ago) in [
+        (alice.id, listed, 1),
+        (alice.id, played, 29),
+        (bob.id, listed, 31),
+        (bob.id, played, 1),
+        (bob.id, played, 2),
+    ] {
+        sqlx::query(
+            "INSERT INTO plays (id, user_id, track_id, started_at, played_ms, completed) VALUES (?, ?, ?, ?, 1000, 1)",
+        )
+        .bind(Id::new())
+        .bind(user)
+        .bind(track)
+        .bind(now - days_ago * DAY_MS)
+        .execute(&mut *writer)
+        .await
+        .expect("play");
+    }
+    drop(writer);
+
+    let usage = storage_usage(&client, &app).await;
+    assert_eq!(used(&usage, alice.id), Some(listed_size + played_size));
+    assert_eq!(used(&usage, bob.id), Some(played_size));
 }

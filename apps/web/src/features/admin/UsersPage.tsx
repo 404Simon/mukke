@@ -365,7 +365,7 @@ export function UsersPage() {
                     </p>
                     <p className="text-sm text-muted-foreground tabular">
                       {user.role}
-                      {storage !== null && ` · ${formatBytes(storageOf(storage, user))} liked`}
+                      {storage !== null && ` · ${formatBytes(storageOf(storage, user))} used`}
                     </p>
                     {lastAdmin && (
                       <p className="text-sm text-muted-foreground">
