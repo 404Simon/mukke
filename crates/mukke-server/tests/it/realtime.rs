@@ -803,6 +803,32 @@ async fn revoked_device_receives_logout_and_closes() {
 }
 
 #[tokio::test]
+async fn device_revoked_before_hello_cannot_join() {
+    let app = TestApp::spawn().await;
+    let user = create_user(&app.state, UserRole::User).await;
+    let (d1, t1) = add_device(&app.state, user.id, "one").await;
+    let (d2, t2) = add_device(&app.state, user.id, "two").await;
+    let mut late = open_socket(&app.base_url, &t2).await;
+
+    let response = app
+        .client(&t1)
+        .delete(app.url(&format!("/api/v1/auth/devices/{d2}")))
+        .send()
+        .await
+        .expect("delete device");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    late.send(ClientMessage::Hello {
+        device_id: d1,
+        client: DeviceClient::Web,
+        can_play: true,
+    })
+    .await;
+
+    assert!(matches!(late.recv().await, ServerMessage::Logout));
+    late.expect_closed().await;
+}
+
+#[tokio::test]
 async fn bus_events_are_forwarded_by_audience() {
     let app = TestApp::spawn().await;
     let admin = create_user(&app.state, UserRole::Admin).await;
