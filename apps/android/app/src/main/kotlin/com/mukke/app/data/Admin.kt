@@ -1,8 +1,10 @@
 package com.mukke.app.data
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.Serializable
 
 private const val ADMIN = "admin"
@@ -87,15 +89,9 @@ class Admin(private val api: Api) {
         if (message is ServerMessage.Scan) current.update { it.copy(scan = message.status) }
     }
 
-    suspend fun load() {
-        val users = api.get<List<User>>(url("users")).sortedBy { it.username.lowercase() }
-        current.update { it.copy(users = users) }
-        loadPins()
-        val scan = api.get<ScanStatus>(url("scan"))
-        current.update { it.copy(scan = scan) }
-        val storage = api.get<StorageUsage>(url("storage"))
-        current.update { it.copy(storage = storage) }
-    }
+    suspend fun load() = supervisorScope {
+        listOf(async { loadUsers() }, async { loadPins() }, async { loadScan() }, async { loadStorage() })
+    }.forEach { it.await() }
 
     suspend fun createUser(username: String, password: String, role: String) =
         store(api.exchange("POST", url("users"), CreateUser(username, password, role)))
@@ -133,9 +129,24 @@ class Admin(private val api: Api) {
         current.value = AdminState()
     }
 
+    private suspend fun loadUsers() {
+        val users = api.get<List<User>>(url("users")).sortedBy { it.username.lowercase() }
+        current.update { it.copy(users = users) }
+    }
+
     private suspend fun loadPins() {
         val pins = api.get<List<GuestPin>>(url("guest-pins"))
         current.update { it.copy(pins = pins) }
+    }
+
+    private suspend fun loadScan() {
+        val scan = api.get<ScanStatus>(url("scan"))
+        current.update { it.copy(scan = scan) }
+    }
+
+    private suspend fun loadStorage() {
+        val storage = api.get<StorageUsage>(url("storage"))
+        current.update { it.copy(storage = storage) }
     }
 
     private fun store(user: User) = current.update { it.with(user) }
