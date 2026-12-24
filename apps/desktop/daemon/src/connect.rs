@@ -1,7 +1,7 @@
 use mukke_api::Id;
 use mukke_api::realtime::{
-    ClientMessage, EternalMode, OnlineDevice, Queue, QueueItem, QueueOp, RepeatMode, ServerMessage,
-    Session, TransportCommand,
+    ClientMessage, EternalJump, EternalMode, OnlineDevice, Queue, QueueItem, QueueOp, RepeatMode,
+    ServerMessage, Session, TransportCommand,
 };
 use mukke_desktop_core::protocol::EternalStatus;
 
@@ -42,6 +42,7 @@ pub struct Connect {
     last_op: Option<QueueOp>,
     pending: Modes,
     pending_until: i64,
+    heard_jump: Option<EternalJump>,
     outbox: Vec<ClientMessage>,
 }
 
@@ -58,12 +59,17 @@ impl Connect {
             last_op: None,
             pending: Modes::default(),
             pending_until: 0,
+            heard_jump: None,
             outbox: Vec::new(),
         }
     }
 
     pub fn take_outbox(&mut self) -> Vec<ClientMessage> {
         std::mem::take(&mut self.outbox)
+    }
+
+    pub fn take_jump(&mut self) -> Option<EternalJump> {
+        self.heard_jump.take()
     }
 
     pub fn own_id(&self) -> Id {
@@ -182,7 +188,11 @@ impl Connect {
         }
         let was_active = self.is_active();
         let session = self.with_pending(update, now);
+        let last_jump = self.session.as_ref().and_then(|known| known.eternal.jump);
         self.session = Some(session.clone());
+        if self.is_remote() && session.eternal.jump != last_jump {
+            self.heard_jump = session.eternal.jump;
+        }
         if self.is_active() {
             self.reconcile(&session, engine, now);
         } else if was_active {
@@ -269,6 +279,10 @@ impl Connect {
     }
 
     pub fn send_state(&mut self, engine: &impl Engine) {
+        self.send_jump(engine, None);
+    }
+
+    pub fn send_jump(&mut self, engine: &impl Engine, jump: Option<EternalJump>) {
         if !self.is_active() {
             return;
         }
@@ -278,7 +292,10 @@ impl Connect {
             playing: state.playing,
             volume: state.volume,
             track_id: state.track_id(),
-            eternal: EternalMode::new(state.eternal != EternalStatus::Off),
+            eternal: EternalMode {
+                enabled: state.eternal != EternalStatus::Off,
+                jump,
+            },
         });
     }
 
