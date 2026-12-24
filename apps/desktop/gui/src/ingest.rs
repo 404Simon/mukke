@@ -128,9 +128,10 @@ pub fn open(s: &mut State, tx: &mut Tx) {
     tx.focus_when_shown(SEARCH_FIELD, false);
 }
 
-pub fn find(s: &mut State, query: &str, tx: &mut Tx) {
+pub fn find(s: &mut State, query: &str, kind: IngestKind, tx: &mut Tx) {
     open(s, tx);
     s.ingest.query = TextEdit::new(query);
+    s.ingest.kind = kind;
     s.ingest.typed_at = Some(tx.clock() - SEARCH_DELAY);
     tx.request_poll();
 }

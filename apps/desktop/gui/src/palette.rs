@@ -1,6 +1,7 @@
 use std::rc::Rc;
 
 use mukke_api::Id;
+use mukke_api::ingest::IngestKind;
 use mukke_desktop_core::library::Hit;
 use mukke_desktop_core::text::{matches, tokenize};
 use rune::{
@@ -206,16 +207,21 @@ impl CommandPalette {
             lines.extend(commands);
         }
         if !query.is_empty() && !s.is_guest() {
-            let wanted = query.to_owned();
             lines.push(Line::Header("Add music"));
-            lines.push(Line::Choice(Box::new(Choice {
-                title: format!("Find and download “{query}”"),
-                subtitle: String::new(),
-                icon: badge(p, Icon::Download),
-                shortcut: None,
-                run: Rc::new(move |s, tx| ingest::find(s, &wanted, tx)),
-                menu: None,
-            })));
+            for (noun, icon, kind) in [
+                ("song", Icon::Music, IngestKind::Song),
+                ("album", Icon::Albums, IngestKind::Album),
+            ] {
+                let wanted = query.to_owned();
+                lines.push(Line::Choice(Box::new(Choice {
+                    title: format!("Download {noun} “{query}”"),
+                    subtitle: String::new(),
+                    icon: badge(p, icon),
+                    shortcut: None,
+                    run: Rc::new(move |s, tx| ingest::find(s, &wanted, kind, tx)),
+                    menu: None,
+                })));
+            }
         }
         lines
     }
