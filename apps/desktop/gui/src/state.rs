@@ -169,6 +169,9 @@ impl State {
                         artwork.forget_unfinished();
                     }
                     self.load_page(tx);
+                    if self.account.is_some() && !self.is_guest() {
+                        ingest::load(self);
+                    }
                     self.now_playing.forget_failures();
                     self.load_now_playing();
                 }

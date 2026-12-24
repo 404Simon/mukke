@@ -1,6 +1,7 @@
 use mukke_desktop_core::protocol::Theme;
 use rune::{
-    Cursor, Cx, Drag, El, PayloadHover, Phase, PointerButton, ScrollSpec, Tx, col, el, row, text,
+    Color, Cursor, Cx, Drag, El, PayloadHover, Phase, PointerButton, ScrollSpec, Tx, col, el, row,
+    text,
 };
 
 use crate::cards::{Item, playlist_artwork};
@@ -10,7 +11,9 @@ use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::pages::playlist;
 use crate::state::{Daemon, Panel, Route, State};
-use crate::theme::{self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster};
+use crate::theme::{
+    self, CONTROL, GUTTER, ICON, Palette, RADIUS, RADIUS_PAGE, TOPBAR, poster, tabular,
+};
 use crate::tracks::DraggedTracks;
 use crate::widgets::{Button, Variant, cover, icon_button, keycap, pill, pressable, spinner};
 use crate::{login, now_playing, pages, player_bar};
@@ -244,6 +247,30 @@ fn is_open(s: &State, route: Route) -> bool {
         )
 }
 
+fn destination_icon(s: &State, p: &Palette, item: &Destination, ink: Color) -> El {
+    let icon = item.icon.draw(ICON).color(ink).group_color(p.foreground);
+    let active = match item.route {
+        Route::AddMusic => s.ingest.active_jobs(),
+        _ => 0,
+    };
+    let count = (active > 0).then(|| {
+        row()
+            .h(16.0)
+            .min_w(16.0)
+            .px(4.0)
+            .center()
+            .radius(8.0)
+            .fill(p.like)
+            .absolute(ICON - 8.0, -6.0)
+            .child(
+                text(active.min(99).to_string())
+                    .font(tabular(theme::BADGE))
+                    .color(p.background),
+            )
+    });
+    el().size(ICON, ICON).child(icon).children(count)
+}
+
 fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
     let current = is_open(s, item.route);
     let ink = if current {
@@ -265,7 +292,7 @@ fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
         .radius(RADIUS)
         .fill(p.wash(if current { 0.1 } else { 0.0 }));
     pressable(element, true)
-        .child(item.icon.draw(ICON).color(ink).group_color(p.foreground))
+        .child(destination_icon(s, p, item, ink))
         .child(
             text(item.label)
                 .font(theme::SMALL_STRONG)
@@ -435,7 +462,7 @@ fn navigation_rail(s: &State, p: &Palette) -> El {
                 .radius(12.0)
                 .fill(p.wash(if current { 0.1 } else { 0.0 }));
             pressable(element, true)
-                .child(item.icon.draw(ICON).color(ink))
+                .child(destination_icon(s, p, item, ink))
                 .child(
                     text(item.label)
                         .font(rune::tok::TextStyle {

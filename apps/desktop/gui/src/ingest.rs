@@ -96,6 +96,10 @@ impl Ingest {
         self.jobs.retain(|job| job.id != id);
     }
 
+    pub fn active_jobs(&self) -> usize {
+        self.jobs.iter().filter(|job| is_active(job)).count()
+    }
+
     pub fn search_due(&self) -> Option<f64> {
         self.typed_at.map(|at| at + SEARCH_DELAY)
     }

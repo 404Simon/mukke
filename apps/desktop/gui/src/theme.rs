@@ -24,6 +24,7 @@ pub const SMALL_MEDIUM: TextStyle = figtree(14.0, 500.0, 20.0);
 pub const SMALL_STRONG: TextStyle = figtree(14.0, 600.0, 20.0);
 pub const TINY: TextStyle = figtree(12.0, 500.0, 16.0);
 pub const TINY_STRONG: TextStyle = figtree(12.0, 600.0, 16.0);
+pub const BADGE: TextStyle = figtree(10.0, 700.0, 12.0);
 pub const LYRICS: TextStyle = figtree(30.0, 700.0, 37.5);
 pub const LYRICS_SMALL: TextStyle = figtree(20.0, 700.0, 25.0);
 
