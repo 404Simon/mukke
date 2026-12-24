@@ -66,16 +66,16 @@ fn retry_after(queue: &VecDeque<Instant>, now: Instant) -> u64 {
 }
 
 fn client_ip(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
-    if state.config.is_trusted_proxy(peer.ip()) {
-        for value in headers.get_all("x-forwarded-for") {
-            if let Ok(text) = value.to_str()
-                && let Some(ip) = text
-                    .split(',')
-                    .find_map(|part| part.trim().parse::<IpAddr>().ok())
-            {
-                return ip;
-            }
-        }
+    if !state.config.is_trusted_proxy(peer.ip()) {
+        return peer.ip();
     }
-    peer.ip()
+    headers
+        .get_all("x-forwarded-for")
+        .iter()
+        .rev()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.rsplit(','))
+        .filter_map(|part| part.trim().parse::<IpAddr>().ok())
+        .find(|ip| !state.config.is_trusted_proxy(*ip))
+        .unwrap_or_else(|| peer.ip())
 }
