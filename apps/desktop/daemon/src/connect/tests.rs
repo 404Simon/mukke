@@ -445,3 +445,44 @@ fn remote_commands_drive_the_active_laptop() {
     assert!((bench.engine.state.volume - 0.5).abs() < f64::EPSILON);
     assert!(!bench.engine.state.playing);
 }
+
+const JUMP: EternalJump = EternalJump { from: 40, to: 8 };
+
+fn jumped(session: Session, version: i64) -> Session {
+    Session {
+        version,
+        eternal: EternalMode {
+            enabled: true,
+            jump: Some(JUMP),
+        },
+        ..session
+    }
+}
+
+#[test]
+fn other_devices_hear_about_a_jump_on_the_laptop() {
+    let mut bench = Bench::new();
+    bench.active_with(&tracks::<1>());
+    bench.connect.send_jump(&bench.engine, Some(JUMP));
+    assert!(matches!(
+        bench.connect.take_outbox()[..],
+        [ClientMessage::State { eternal, .. }] if eternal.jump == Some(JUMP)
+    ));
+}
+
+#[test]
+fn a_jump_on_another_device_is_heard_once() {
+    let mut bench = Bench::new();
+    let tracks = tracks::<1>();
+    let playing = Session {
+        active_device_id: Some(bench.phone),
+        ..session(&tracks)
+    };
+    bench.welcome(playing.clone());
+    let session = jumped(playing.clone(), 2);
+    bench.receive(ServerMessage::Session { session });
+    assert_eq!(bench.connect.take_jump(), Some(JUMP));
+    let session = jumped(playing, 3);
+    bench.receive(ServerMessage::Session { session });
+    assert_eq!(bench.connect.take_jump(), None);
+}

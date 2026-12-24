@@ -10,8 +10,8 @@ use mukke_api::auth::MeResponse;
 use mukke_api::entities::{LikeKind, Track, User};
 use mukke_api::playlists::PlayReport;
 use mukke_api::realtime::{
-    ClientMessage, EnqueueMode, EternalMode, QueueOp, RepeatMode, ServerMessage, Session,
-    TransportCommand,
+    ClientMessage, EnqueueMode, EternalJump, EternalMode, QueueOp, RepeatMode, ServerMessage,
+    Session, TransportCommand,
 };
 use mukke_api::similar::{RadioRequest, SimilarityStatus, TrackIds};
 use mukke_desktop_core::library::{Library, LibraryData};
@@ -354,6 +354,12 @@ impl Daemon {
             self.save_session();
         }
         self.autoplay();
+        if let Some(jump) = self.connect.take_jump() {
+            self.publish(&Event::Beat(Beat {
+                index: jump.to,
+                jumped_from: Some(jump.from),
+            }));
+        }
         for message in self.connect.take_outbox() {
             self.send(message);
         }
@@ -1193,9 +1199,7 @@ impl Daemon {
                 playing: false,
                 shuffle: state.shuffle,
                 repeat: state.repeat,
-                eternal: EternalMode {
-                    enabled: state.eternal != EternalStatus::Off,
-                },
+                eternal: EternalMode::new(state.eternal != EternalStatus::Off),
                 volume: state.volume,
             },
         );
@@ -1227,9 +1231,15 @@ impl Daemon {
     }
 
     fn publish_beat(&mut self, key: Id, beat: Beat) {
-        if self.player.is_current(key) {
-            self.publish(&Event::Beat(beat));
+        if !self.player.is_current(key) {
+            return;
         }
+        if let Some(from) = beat.jumped_from {
+            let to = beat.index;
+            self.connect
+                .send_jump(&self.player, Some(EternalJump { from, to }));
+        }
+        self.publish(&Event::Beat(beat));
     }
 
     fn say(&mut self, message: &str) {

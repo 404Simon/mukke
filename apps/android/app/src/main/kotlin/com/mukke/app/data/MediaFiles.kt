@@ -29,6 +29,9 @@ class MediaFiles(private val directory: File, private val api: Api) {
 
     suspend fun eternal(track: Track) = read(fetchEternal(track)).decodeToString()
 
+    suspend fun eternalMap(track: Track): EternalTrack =
+        eternal(track).let { withContext(Dispatchers.Default) { AppJson.decodeFromString(it) } }
+
     suspend fun <T> withAudio(track: Track, use: suspend (File) -> T): T = withContext(Dispatchers.IO) {
         val stored = audio(track)
         if (stored.exists()) return@withContext use(stored)

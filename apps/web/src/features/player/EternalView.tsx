@@ -1,7 +1,10 @@
 import { Infinity as InfinityIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
+  findBeatIndex,
+  HttpAudioApi,
   player,
+  readAudioPreferences,
   type EternalBeat,
   type EternalGraph,
   type PreparedTrack,
@@ -9,6 +12,7 @@ import {
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
 import { Spinner } from "../../ui/spinner";
+import { useConnectUi } from "../connect/state";
 import { usePlayerSelector } from "./player-hooks";
 
 type BeatMapMode = "ring" | "timeline";
@@ -217,8 +221,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
     };
 
     const readBeat = (): number => {
-      const rawBeat = player.getState().eternal.beat;
-      return rawBeat !== undefined && rawBeat >= 0 && rawBeat < beats.length ? rawBeat : 0;
+      return player.getState().eternal.beat ?? findBeatIndex(beats, player.position().positionMs / 1000);
     };
 
     const syncJumps = (now: number): string => {
@@ -242,10 +245,7 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
       context.drawImage(staticCanvas, 0, 0, width, height);
       const padding = 18;
       const count = beats.length;
-      const state = player.getState();
-      const rawBeat = state.eternal.beat;
-      const currentBeat =
-        rawBeat !== undefined && rawBeat >= 0 && rawBeat < count ? rawBeat : 0;
+      const currentBeat = readBeat();
       const currentPoint = beatPosition(mode, currentBeat, count, width, height, padding);
 
       const currentBranches = graph.branches[currentBeat] ?? [];
@@ -440,11 +440,33 @@ function BeatMap({ prepared }: { prepared: PreparedTrack }) {
   );
 }
 
+type RemoteMap = { trackId: string; prepared: PreparedTrack | null };
+
+function useRemoteMap(trackId: string | null): RemoteMap | null {
+  const [map, setMap] = useState<RemoteMap | null>(null);
+  useEffect(() => {
+    if (trackId === null) return;
+    const abort = new AbortController();
+    const threshold = readAudioPreferences().eternalThreshold ?? undefined;
+    new HttpAudioApi()
+      .fetchEternal(trackId, threshold, abort.signal)
+      .then((prepared) => setMap({ trackId, prepared }))
+      .catch(() => {
+        if (!abort.signal.aborted) setMap({ trackId, prepared: null });
+      });
+    return () => abort.abort();
+  }, [trackId]);
+  return map?.trackId === trackId ? map : null;
+}
+
 export function EternalView() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const enabled = usePlayerSelector((state) => state.eternal.enabled);
   const status = usePlayerSelector((state) => state.eternal.status);
-  const prepared = usePlayerSelector((state) => state.eternal.prepared);
+  const local = usePlayerSelector((state) => state.eternal.prepared);
+  const elsewhere = useConnectUi((state) => state.activeDeviceId !== state.selfDeviceId);
+  const remote = useRemoteMap(elsewhere && enabled ? trackId : null);
+  const prepared = elsewhere ? remote?.prepared : local;
 
   if (trackId === null) {
     return (
@@ -473,7 +495,7 @@ export function EternalView() {
       </div>
     );
   }
-  if (status === "unavailable") {
+  if (status === "unavailable" || prepared === null) {
     return (
       <div data-testid="eternal-panel" className={"grid h-full place-items-center"}>
         <EmptyState

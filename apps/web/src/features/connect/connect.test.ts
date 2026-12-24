@@ -255,6 +255,27 @@ describe("mode changes", () => {
   });
 });
 
+describe("eternal jumps", () => {
+  test("a jump on another device reaches the player state", () => {
+    const transport = new FakeTransport();
+    const controller = makeController(transport);
+    const jump = { from: 40, to: 8 };
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ activeDeviceId: "phone", playing: true, eternal: { enabled: true } }),
+      devices: [],
+      serverSeq: 0,
+    });
+    expect(controller.getState().eternal.lastJump).toBeUndefined();
+    transport.emit({
+      t: "session",
+      session: session({ version: 5, activeDeviceId: "phone", playing: true, eternal: { enabled: true, jump } }),
+    });
+    expect(controller.getState().eternal.lastJump).toEqual(jump);
+  });
+});
+
 describe("closed socket", () => {
   test("a queue action wakes the socket and replays on welcome with the new base", () => {
     const transport = new FakeTransport();

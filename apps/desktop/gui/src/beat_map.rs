@@ -26,6 +26,7 @@ pub enum Mode {
 pub struct Map {
     tempo: f32,
     beats: usize,
+    ends: Vec<f64>,
     transitions: usize,
     branches: Vec<Vec<usize>>,
 }
@@ -46,9 +47,22 @@ impl Map {
         Self {
             tempo: track.analysis.tempo,
             beats: track.analysis.beats.len(),
+            ends: track
+                .analysis
+                .beats
+                .iter()
+                .map(|beat| beat.start + beat.duration)
+                .collect(),
             transitions: branches.iter().map(Vec::len).sum(),
             branches,
         }
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    fn beat_at(&self, position_ms: i64) -> usize {
+        let seconds = position_ms as f64 / 1000.0;
+        let beat = self.ends.partition_point(|end| *end <= seconds);
+        beat.min(self.beats.saturating_sub(1))
     }
 }
 
@@ -187,7 +201,10 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
         );
     };
     let mode = s.now_playing.mode;
-    let current = s.beat.map_or(0, |beat| beat.index);
+    let current = match s.beat {
+        Some(beat) if !s.is_remote() => beat.index,
+        _ => map.beat_at(s.position_ms()),
+    };
     let choice = |label: &str, value: Mode| {
         Button::new(label)
             .variant(if mode == value {
@@ -314,4 +331,33 @@ fn overlay(
         .fill(circle(at, 11.0), tint.alpha(0.18))
         .fill(circle(at, 4.5), tint)
         .stroke(circle(at, 6.5), 1.5, ink.alpha(0.8))
+}
+
+#[cfg(test)]
+mod tests {
+    use mukke_api::media::{EternalAnalysis, EternalBeat, EternalGraph};
+
+    use super::*;
+
+    #[test]
+    fn a_position_belongs_to_the_beat_that_plays() {
+        let beat = |start: f64| EternalBeat {
+            start,
+            duration: 0.5,
+        };
+        let map = Map::new(EternalTrack {
+            analysis: EternalAnalysis {
+                duration: 2.0,
+                tempo: 120.0,
+                beats: vec![beat(0.25), beat(0.75), beat(1.25)],
+            },
+            graph: EternalGraph {
+                branches: Vec::new(),
+                threshold: 0.0,
+                last_branch_point: 0,
+            },
+        });
+        let beats = [0, 749, 750, 1300, 9000].map(|position| map.beat_at(position));
+        assert_eq!(beats, [0, 0, 1, 2, 2]);
+    }
 }

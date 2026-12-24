@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,9 +26,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Infinity
 import com.composables.icons.lucide.Lucide
+import com.mukke.app.data.ApiException
 import com.mukke.app.data.EternalTrack
+import com.mukke.app.data.Track
 import com.mukke.app.player.Beat
 import com.mukke.app.player.EternalStatus
+import com.mukke.app.player.after
+import com.mukke.app.player.beatAt
+import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -48,9 +54,9 @@ fun EternalToggle() {
 }
 
 @Composable
-fun BeatMap() {
+fun BeatMap(track: Track) {
     val player = LocalUi.current.app.playback
-    val remote = LocalConnect.current.remote
+    val isRemote = LocalConnect.current.remote != null
     val playback = LocalPlayback.current
     when {
         !playback.eternal.enabled -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -61,26 +67,51 @@ fun BeatMap() {
             )
             Pill("Turn on eternal mode", { player.setEternal(true) })
         }
-        remote != null -> EmptyState(Lucide.Infinity, "Eternal mode", "${remote.name} is looping this track.")
+        isRemote -> RemoteRing(track)
         playback.eternalStatus == EternalStatus.UNAVAILABLE -> EmptyState(
             Lucide.Infinity,
             "Eternal mode is unavailable",
             if (LocalOnline.current) "Tracks over 15 minutes and some files can't be looped."
             else "The jumps for this track aren't on this device yet.",
         )
-        else -> player.local.eternalMap?.let { Ring(it) } ?: Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spinner()
-            Text("Finding jumps", style = Strong)
-        }
+        else -> player.local.eternalMap?.let { map -> Ring(map) { player.local.eternalBeat } } ?: FindingJumps()
     }
 }
 
 @Composable
-private fun Ring(track: EternalTrack) {
-    val local = LocalUi.current.app.playback.local
+private fun FindingJumps() = Column(
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    Spinner()
+    Text("Finding jumps", style = Strong)
+}
+
+@Composable
+private fun RemoteRing(track: Track) {
+    val app = LocalUi.current.app
+    var failed by remember(track.id) { mutableStateOf(false) }
+    val map by produceState<EternalTrack?>(null, track.id) {
+        value = null
+        try {
+            value = app.files.eternalMap(track)
+        } catch (_: IOException) {
+            failed = true
+        } catch (_: ApiException) {
+            failed = true
+        }
+    }
+    val connect = app.playback.connect
+    when {
+        failed -> EmptyState(Lucide.Infinity, "Couldn't load the beat map", "Try again when the server can be reached.")
+        else -> map?.let { map ->
+            Ring(map) { map.beatAt(connect.positionMs)?.after(connect.state.value.eternal.jump) }
+        } ?: FindingJumps()
+    }
+}
+
+@Composable
+private fun Ring(track: EternalTrack, beatNow: () -> Beat?) {
     val palette = LocalPalette.current
     val count = track.analysis.beats.size
     val branches = track.graph.branches
@@ -88,8 +119,8 @@ private fun Ring(track: EternalTrack) {
     val jumps = remember(track) { mutableStateListOf<Beat>() }
     LaunchedEffect(track) {
         while (true) {
-            val beat = local.eternalBeat
-            if (beat !== current) {
+            val beat = beatNow()
+            if (beat != current) {
                 current = beat
                 if (beat?.jumpedFrom != null) jumps += beat
                 if (jumps.size > RECENT_JUMPS) jumps.removeAt(0)

@@ -3,6 +3,7 @@ package com.mukke.app
 import com.mukke.app.data.AppJson
 import com.mukke.app.data.ClientMessage
 import com.mukke.app.data.Eternal
+import com.mukke.app.data.EternalJump
 import com.mukke.app.data.OnlineDevice
 import com.mukke.app.data.PlaybackSession
 import com.mukke.app.data.QueueOp
@@ -12,11 +13,13 @@ import com.mukke.app.data.SessionItem
 import com.mukke.app.data.SessionQueue
 import com.mukke.app.data.Track
 import com.mukke.app.data.TransportCommand
+import com.mukke.app.player.Beat
 import com.mukke.app.player.Connect
 import com.mukke.app.player.Engine
 import com.mukke.app.player.PlaybackState
 import com.mukke.app.player.QueueItem
 import com.mukke.app.player.Volume
+import com.mukke.app.player.after
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,6 +177,24 @@ class ConnectTest {
         connect.setEternal(true)
         connect.receive(ServerMessage.Session(session(listOf("a"), version = 9, active = PHONE, positionMs = 5)))
         assertTrue(engine.state.value.eternal.enabled)
+    }
+
+    @Test
+    fun `other devices hear about a jump on the phone`() {
+        activeWith("a")
+        val jump = EternalJump(40, 8)
+        connect.sendState(jump)
+        assertEquals(jump, (sent.last() as ClientMessage.State).eternal.jump)
+        connect.sendState()
+        assertEquals(null, (sent.last() as ClientMessage.State).eternal.jump)
+    }
+
+    @Test
+    fun `a jump on another device marks the beat it lands on`() {
+        val beat = Beat(8, null, 4_000, 4_000, 500)
+        assertEquals(40, beat.after(EternalJump(40, 8)).jumpedFrom)
+        assertEquals(beat, beat.after(EternalJump(40, 9)))
+        assertEquals(beat, beat.after(null))
     }
 
     @Test

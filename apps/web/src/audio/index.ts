@@ -13,6 +13,7 @@ export type {
   EternalBeat,
   EternalBranch,
   EternalGraph,
+  EternalJump,
   EternalOptions,
   EternalState,
   EternalStatus,

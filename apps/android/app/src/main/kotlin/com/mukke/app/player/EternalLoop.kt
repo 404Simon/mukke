@@ -1,6 +1,7 @@
 package com.mukke.app.player
 
 import com.mukke.app.data.AppJson
+import com.mukke.app.data.EternalJump
 import com.mukke.app.data.EternalTrack
 import com.mukke.app.data.MediaFiles
 import com.mukke.app.data.Track
@@ -52,3 +53,5 @@ fun EternalTrack.beatAt(positionMs: Long): Beat? {
     val startMs = (beat.start * 1000).toLong()
     return Beat(index, null, startMs, startMs, (beat.duration * 1000).toLong())
 }
+
+fun Beat.after(jump: EternalJump?) = if (index == jump?.to) copy(jumpedFrom = jump.from) else this

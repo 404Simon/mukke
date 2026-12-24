@@ -157,6 +157,6 @@ export function withModes(
     ...session,
     shuffle: patch.shuffle ?? session.shuffle,
     repeat: patch.repeat ?? session.repeat,
-    eternal: { enabled: patch.eternalEnabled ?? session.eternal.enabled },
+    eternal: { ...session.eternal, enabled: patch.eternalEnabled ?? session.eternal.enabled },
   };
 }

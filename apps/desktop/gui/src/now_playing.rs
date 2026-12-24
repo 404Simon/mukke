@@ -159,7 +159,7 @@ impl NowPlaying {
 }
 
 impl State {
-    fn shows(&self, panel: Panel) -> bool {
+    pub fn shows(&self, panel: Panel) -> bool {
         if self.now_playing_open {
             self.now_playing.tab == panel
         } else {

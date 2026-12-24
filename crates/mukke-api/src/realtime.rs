@@ -14,6 +14,23 @@ pub enum RepeatMode {
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, ToSchema)]
 pub struct EternalMode {
     pub enabled: bool,
+    #[serde(default)]
+    pub jump: Option<EternalJump>,
+}
+
+impl EternalMode {
+    pub fn new(enabled: bool) -> Self {
+        Self {
+            enabled,
+            jump: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct EternalJump {
+    pub from: usize,
+    pub to: usize,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]

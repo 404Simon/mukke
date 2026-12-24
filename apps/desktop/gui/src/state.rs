@@ -29,6 +29,7 @@ use crate::tone::Tone;
 
 const TOAST_SECONDS: f64 = 4.0;
 const TICK_SECONDS: f64 = 0.25;
+const BEAT_TICK_SECONDS: f64 = 0.05;
 const REFRESH_SECONDS: f64 = 5.0;
 const HISTORY_LIMIT: usize = 50;
 
@@ -372,6 +373,12 @@ impl State {
             .is_some_and(|playback| playback.playing)
     }
 
+    pub fn is_remote(&self) -> bool {
+        self.playback
+            .as_ref()
+            .is_some_and(|playback| playback.remote_device().is_some())
+    }
+
     pub fn position_ms(&self) -> i64 {
         self.playback
             .as_ref()
@@ -525,7 +532,13 @@ impl State {
         changed |= self.follow_lyrics(tx);
         if self.is_playing() {
             if self.next_tick <= now {
-                self.next_tick = now + TICK_SECONDS;
+                let follows_beats = self.is_remote() && self.shows(Panel::BeatMap);
+                self.next_tick = now
+                    + if follows_beats {
+                        BEAT_TICK_SECONDS
+                    } else {
+                        TICK_SECONDS
+                    };
                 changed = true;
             }
             tx.wake_at(self.next_tick);

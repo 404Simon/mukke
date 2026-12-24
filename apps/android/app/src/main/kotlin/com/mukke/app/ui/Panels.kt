@@ -47,6 +47,6 @@ fun PanelContent(panel: Panel, track: Track, modifier: Modifier = Modifier) = Bo
         Panel.LYRICS -> LyricsView(track)
         Panel.QUEUE -> Queue()
         Panel.SIMILAR -> SimilarList(track)
-        Panel.BEATS -> BeatMap()
+        Panel.BEATS -> BeatMap(track)
     }
 }

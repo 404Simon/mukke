@@ -1,4 +1,5 @@
 import type {
+  EternalJump,
   EternalOptions,
   PlayerController,
   PlayerState,
@@ -352,7 +353,7 @@ export class SessionController implements PlayerController {
     return false;
   }
 
-  private sendState(): void {
+  private sendState(jump?: EternalJump): void {
     if (!this.active || this.disposed || this.starting) return;
     const state = this.engine.getState();
     const position = this.engine.position();
@@ -362,7 +363,7 @@ export class SessionController implements PlayerController {
       playing: state.playing,
       volume: state.volume,
       trackId: state.trackId,
-      eternal: { enabled: state.eternal.enabled },
+      eternal: { enabled: state.eternal.enabled, jump },
     });
   }
 
@@ -400,7 +401,11 @@ export class SessionController implements PlayerController {
       volume: this.session.volume,
       shuffle: this.session.shuffle,
       repeat: this.session.repeat,
-      eternal: { enabled: this.session.eternal.enabled, status: "off" },
+      eternal: {
+        enabled: this.session.eternal.enabled,
+        status: "off",
+        lastJump: this.session.eternal.jump ?? undefined,
+      },
       error: null,
     };
   }
@@ -436,7 +441,11 @@ export class SessionController implements PlayerController {
     const engineState = this.engine.getState();
     const signature = engineSignature(engineState);
     if (signature === this.engineSignatureValue) {
-      if (this.active) this.state = { ...this.state, eternal: engineState.eternal };
+      if (!this.active) return;
+      const { lastJump } = engineState.eternal;
+      const jumped = lastJump !== undefined && lastJump !== this.state.eternal.lastJump;
+      this.state = { ...this.state, eternal: engineState.eternal };
+      if (jumped) this.sendState(lastJump);
       return;
     }
     this.engineSignatureValue = signature;
