@@ -1,6 +1,5 @@
 package com.mukke.app.data
 
-import android.os.Build
 import java.io.IOException
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl
@@ -9,9 +8,10 @@ import okhttp3.Request
 class Session(
     private val api: Api,
     private val account: Stored<Account?>,
+    private val settings: Stored<Settings>,
     private val wipe: suspend () -> Unit,
 ) {
-    private val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".replaceFirstChar(Char::uppercase)
+    private val deviceName get() = settings.value.deviceName
 
     suspend fun connect(address: String): HttpUrl {
         val server = parseServerAddress(address) ?: throw IOException("That is not a valid address")
@@ -27,6 +27,18 @@ class Session(
 
     suspend fun loginAsGuest(server: HttpUrl, pin: String) =
         start(server, api.exchange("POST", api.endpoint(server, "auth/guest"), GuestLoginRequest(pin, deviceName)))
+
+    suspend fun refresh() {
+        val user = api.get<MeResponse>(api.url("auth/me")).user
+        account.update { it?.copy(user = user) }
+    }
+
+    suspend fun changePassword(current: String, new: String) =
+        api.send("POST", api.url("auth/password"), PasswordChange(current, new))
+
+    suspend fun devices(): List<Device> = api.get(api.url("auth/devices"))
+
+    suspend fun logout(device: Device) = api.send("DELETE", api.url("auth/devices/${device.id}"))
 
     suspend fun logout() {
         try {

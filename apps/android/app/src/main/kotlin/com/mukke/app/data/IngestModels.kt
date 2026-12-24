@@ -99,7 +99,7 @@ data class CreateIngestJob(val source: IngestSource, val playlistId: String?, va
 data object RetryIngestJob
 
 @Serializable
-data class IngestJobsPage(val items: List<IngestJob>)
+data class IngestJobsPage(val items: List<IngestJob>, val nextCursor: String? = null)
 
 @Serializable
 data class IngestAlbumTrack(

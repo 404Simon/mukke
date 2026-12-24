@@ -113,7 +113,24 @@ data class Play(
 )
 
 @Serializable
-data class User(val id: String, val username: String, val role: String)
+data class User(val id: String, val username: String, val role: String) {
+    val isAdmin get() = role == "admin"
+}
+
+@Serializable
+data class MeResponse(val user: User)
+
+@Serializable
+data class Device(
+    val id: String,
+    val name: String,
+    val client: String,
+    val lastSeenAt: Long,
+    val current: Boolean,
+)
+
+@Serializable
+data class PasswordChange(val currentPassword: String, val newPassword: String)
 
 @Serializable
 data class Account(val server: String, val user: User, val token: String?) {
@@ -149,10 +166,19 @@ data class SyncResponse(
 )
 
 @Serializable
-data class HistoryPage(val items: List<HistoryItem>)
+data class HistoryPage(val items: List<HistoryItem>, val nextCursor: String? = null)
 
 @Serializable
-data class HistoryItem(val trackId: String)
+data class HistoryItem(
+    val id: String,
+    val trackId: String,
+    val startedAt: Long,
+    val playedMs: Long,
+    val completed: Boolean,
+)
+
+@Serializable
+data class TopStat(val id: String, val plays: Int, val playedMs: Long)
 
 @Serializable
 data class LyricLine(val text: String, val timeMs: Long? = null)
@@ -161,7 +187,7 @@ data class LyricLine(val text: String, val timeMs: Long? = null)
 data class Lyrics(val lines: List<LyricLine>, val synced: Boolean)
 
 @Serializable
-data class PlaylistBody(val name: String)
+data class PlaylistBody(val name: String, val description: String)
 
 @Serializable
 data class AddItemsBody(val trackIds: List<String>)

@@ -3,6 +3,7 @@ package com.mukke.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,9 +37,11 @@ import com.mukke.app.player.after
 import com.mukke.app.player.beatAt
 import java.io.IOException
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlinx.coroutines.delay
 
 private const val FRAME_MS = 50L
@@ -128,40 +132,57 @@ private fun Ring(track: EternalTrack, beatNow: () -> Beat?) {
             delay(FRAME_MS)
         }
     }
+    var timeline by rememberSaveable { mutableStateOf(false) }
+    val shape = if (timeline) 2f else 1f
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.weight(1f, fill = false).aspectRatio(1f)) {
-            drawCircle(palette.foreground.copy(alpha = 0.2f), size.minDimension / 2 - 8.dp.toPx(), style = Stroke(1.dp.toPx()))
+        Canvas(Modifier.weight(1f, fill = false).aspectRatio(shape)) {
+            val outline = palette.foreground.copy(alpha = 0.2f)
+            if (timeline) drawLine(outline, beatAt(0, count, true), beatAt(count, count, true), 1.dp.toPx())
+            else drawCircle(outline, size.minDimension / 2 - 8.dp.toPx(), style = Stroke(1.dp.toPx()))
             branches.forEachIndexed { source, targets ->
-                targets.forEach { drawJump(source, it.destination, count, palette.foreground.copy(alpha = 0.12f), 1.dp.toPx()) }
+                targets.forEach { drawJump(source, it.destination, count, timeline, palette.foreground.copy(alpha = 0.12f), 1.dp.toPx()) }
             }
             jumps.forEachIndexed { age, jump ->
                 val alpha = (age + 1f) / jumps.size
-                drawJump(jump.jumpedFrom ?: 0, jump.index, count, palette.tint.copy(alpha = alpha), 2.5.dp.toPx())
+                drawJump(jump.jumpedFrom ?: 0, jump.index, count, timeline, palette.tint.copy(alpha = alpha), 2.5.dp.toPx())
             }
-            current?.let { drawCircle(palette.tint, 7.dp.toPx(), beatAt(it.index, count)) }
+            current?.let { drawCircle(palette.tint, 7.dp.toPx(), beatAt(it.index, count, timeline)) }
         }
         Text(
             joinFacts("${track.analysis.tempo.roundToInt()} BPM", formatCount(count, "beat"), formatCount(branches.sumOf { it.size }, "jump")),
             color = palette.mutedForeground,
             style = Small,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Pill("Ring", { timeline = false }, style = if (timeline) ButtonStyle.GHOST else ButtonStyle.OUTLINE)
+            Pill("Timeline", { timeline = true }, style = if (timeline) ButtonStyle.OUTLINE else ButtonStyle.GHOST)
+        }
     }
 }
 
-private fun DrawScope.beatAt(index: Int, count: Int): Offset {
+private fun DrawScope.beatAt(index: Int, count: Int, timeline: Boolean): Offset {
+    if (timeline) {
+        val margin = 8.dp.toPx()
+        return Offset(margin + (size.width - 2 * margin) * index / count, size.height - margin)
+    }
     val angle = 2 * PI * index / count - PI / 2
     val radius = size.minDimension / 2 - 8.dp.toPx()
     return center + Offset((cos(angle) * radius).toFloat(), (sin(angle) * radius).toFloat())
 }
 
-private fun DrawScope.drawJump(from: Int, to: Int, count: Int, color: Color, width: Float) {
-    val start = beatAt(from, count)
-    val end = beatAt(to, count)
-    val control = (start + end) / 2f * (1 - CENTRE_PULL) + center * CENTRE_PULL
+private fun DrawScope.drawJump(from: Int, to: Int, count: Int, timeline: Boolean, color: Color, width: Float) {
+    val start = beatAt(from, count, timeline)
+    val end = beatAt(to, count, timeline)
+    val control = if (timeline) {
+        val span = abs(end.x - start.x) / size.width
+        Offset((start.x + end.x) / 2, size.height * (1 - 2 * sqrt(span)))
+    } else {
+        (start + end) / 2f * (1 - CENTRE_PULL) + center * CENTRE_PULL
+    }
     val path = Path().apply {
         moveTo(start.x, start.y)
         quadraticTo(control.x, control.y, end.x, end.y)

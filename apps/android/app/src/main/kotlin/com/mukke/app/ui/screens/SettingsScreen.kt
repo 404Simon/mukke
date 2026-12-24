@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ShieldCheck
 import com.mukke.app.data.ReplayGainMode
 import com.mukke.app.data.Theme
+import com.mukke.app.ui.AdminRoute
 import com.mukke.app.ui.Body
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.LevelSlider
@@ -38,6 +40,7 @@ import com.mukke.app.ui.wide
 import kotlin.math.roundToInt
 
 private const val MAX_CROSSFADE_SECONDS = 12
+private val THRESHOLDS = listOf(null) + (10..100 step 10)
 
 @Composable
 fun SettingsScreen() {
@@ -68,6 +71,11 @@ fun SettingsScreen() {
                 if (LocalSimilarity.current) {
                     Setting("Autoplay", "Keep playing similar songs when the queue ends.") {
                         Toggle(settings.autoplay) { on -> ui.app.settings.update { it.copy(autoplay = on) } }
+                    }
+                }
+                Setting("Eternal threshold", "How different two beats may be to jump. Used for the next track.") {
+                    Picker(settings.eternalThreshold, THRESHOLDS, { it?.let { "$it %" } ?: "Auto" }) { threshold ->
+                        ui.app.settings.update { it.copy(eternalThreshold = threshold) }
                     }
                 }
                 val seconds = settings.crossfadeSeconds
@@ -105,8 +113,22 @@ fun SettingsScreen() {
                         ) { ui.app.attempt { ui.app.session.logout() } }
                     }, icon = Lucide.LogOut, style = ButtonStyle.OUTLINE)
                 }
+                if (!guest) PasswordSetting()
+                Setting("Device name", "${settings.deviceName}. Used at the next login.") {
+                    Pill("Rename", {
+                        ui.prompt = Prompt.Name("Device name", settings.deviceName) { name ->
+                            ui.app.settings.update { it.copy(deviceName = name) }
+                        }
+                    }, style = ButtonStyle.OUTLINE)
+                }
+                if (account?.user?.isAdmin == true) {
+                    Setting("Admin", "Users, guest PINs and library scans.") {
+                        Pill("Open", { ui.open(AdminRoute) }, icon = Lucide.ShieldCheck, style = ButtonStyle.OUTLINE)
+                    }
+                }
             }
         }
+        if (!guest) wide { DeviceSettings() }
     }
 }
 
@@ -124,7 +146,7 @@ private fun Toggle(on: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Setting(title: String, description: String, control: @Composable () -> Unit) {
+fun Setting(title: String, description: String, control: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 8.dp),
         Arrangement.spacedBy(16.dp),

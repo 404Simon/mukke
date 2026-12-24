@@ -63,9 +63,9 @@ fun Page(
     title: String,
     columns: GridCells = GridCells.Adaptive(160.dp),
     root: Boolean = false,
+    refresh: suspend () -> Unit = LocalUi.current.app.repository::sync,
     content: LazyGridScope.() -> Unit,
 ) {
-    val ui = LocalUi.current
     val palette = LocalPalette.current
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -75,7 +75,7 @@ fun Page(
         onRefresh = {
             scope.launch {
                 refreshing = true
-                ui.app.repository.sync()
+                refresh()
                 refreshing = false
             }
         },

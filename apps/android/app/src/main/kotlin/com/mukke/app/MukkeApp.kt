@@ -11,6 +11,7 @@ import coil3.SingletonImageLoader
 import coil3.map.Mapper
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.mukke.app.data.Account
+import com.mukke.app.data.Admin
 import com.mukke.app.data.Api
 import com.mukke.app.data.ApiException
 import com.mukke.app.data.ClientMessage
@@ -84,12 +85,13 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     val settings by lazy { Stored(preferences, "settings", Settings.serializer(), Settings()) }
     val history by lazy { Stored(preferences, "history", ListSerializer(String.serializer()), emptyList()) }
     val api by lazy { Api(account) }
-    val files by lazy { MediaFiles(filesDir.resolve("media"), api) }
+    val files by lazy { MediaFiles(filesDir.resolve("media"), api, settings) }
     val repository by lazy { LibraryRepository(api, database, account, history, scope) }
     val downloads by lazy {
         Downloads(this, database, files, repository.library, account, settings, api.online, scope)
     }
     val ingest by lazy { Ingest(api, contentResolver) }
+    val admin by lazy { Admin(api) }
     val similar by lazy { Similar(api, repository.library, account, scope) }
     val discover by lazy { Discover(api) }
     val visible = MutableStateFlow(false)
@@ -103,7 +105,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         val connect = Connect(deviceId.value, local, SystemVolume(this), System::currentTimeMillis) { socket.send(it) }
         Playback(local, connect, scope) { messages.tryEmit(it) }
     }
-    val session by lazy { Session(api, account, ::wipe) }
+    val session by lazy { Session(api, account, settings, ::wipe) }
     val tones by lazy { Tones(this) }
     private val deviceId by lazy {
         Stored(preferences, "device", String.serializer(), UUID.randomUUID().toString()).also { it.update { id -> id } }
@@ -168,6 +170,8 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
                     else -> {
                         connect.receive(message)
                         ingest.receive(message)
+                        admin.receive(message)
+                        if (message is ServerMessage.Welcome) launch { refresh() }
                     }
                 }
             }
@@ -187,6 +191,15 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         scope.launch {
             playback.local.state.map { it.playing && it.eternalStatus == EternalStatus.READY }.distinctUntilChanged()
                 .collectLatest { looping -> if (looping) reportJumps() }
+        }
+    }
+
+    private suspend fun refresh() {
+        try {
+            session.refresh()
+            if (account.value?.isGuest == false) ingest.load()
+        } catch (_: IOException) {
+        } catch (_: ApiException) {
         }
     }
 
@@ -211,6 +224,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     private suspend fun wipe() {
         playback.local.clear()
         ingest.clear()
+        admin.clear()
         downloads.clear()
         repository.clear()
         SingletonImageLoader.get(this).run {

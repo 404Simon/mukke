@@ -100,6 +100,8 @@ fun AddMusicScreen() {
     val ingest = ui.app.ingest
     val playlists = LocalLibrary.current.playlists
     val jobs by ingest.jobs.collectAsStateWithLifecycle()
+    val nextCursor by ingest.nextCursor.collectAsStateWithLifecycle()
+    val upload by ingest.uploadProgress.collectAsStateWithLifecycle()
     val field = rememberTextFieldState()
     val query = field.text.trim().toString()
     val isLink = LINK.matches(query)
@@ -179,6 +181,7 @@ fun AddMusicScreen() {
                 }
             }
         }
+        upload?.let { progress -> wide("upload") { UploadProgress(progress) } }
         val (active, finished) = jobs.partition(IngestJob::isActive)
         if (jobs.isEmpty() && query.isEmpty()) {
             wide {
@@ -200,6 +203,9 @@ fun AddMusicScreen() {
                 }
             }
             items(finished.sortedByDescending(IngestJob::createdAt), IngestJob::id, { GridItemSpan(maxLineSpan) }) { JobCard(it) }
+            if (nextCursor != null) {
+                wide("more") { Pill("Show more", { ui.app.attempt { ingest.loadMore() } }, style = ButtonStyle.OUTLINE) }
+            }
         }
     }
     preview?.let { album ->
@@ -287,6 +293,25 @@ private fun AlbumPreview(album: IngestResult, close: () -> Unit, add: () -> Unit
 }
 
 @Composable
+private fun Progress(progress: Float) = LinearProgressIndicator(
+    { progress },
+    Modifier.fillMaxWidth(),
+    LocalPalette.current.primary,
+    LocalPalette.current.foreground.copy(alpha = 0.15f),
+    drawStopIndicator = {},
+)
+
+@Composable
+private fun UploadProgress(progress: Float) = Column(
+    Modifier.padding(bottom = 8.dp).background(LocalPalette.current.foreground.copy(alpha = 0.06f), RoundedCornerShape(12.dp))
+        .fillMaxWidth().padding(16.dp),
+    Arrangement.spacedBy(8.dp),
+) {
+    Line("Uploading ${(progress * 100).toInt()} %")
+    Progress(progress)
+}
+
+@Composable
 private fun JobCard(job: IngestJob) {
     val ui = LocalUi.current
     val ingest = ui.app.ingest
@@ -315,13 +340,7 @@ private fun JobCard(job: IngestJob) {
             )
         }
         if (job.isActive) {
-            LinearProgressIndicator(
-                { job.progress.coerceIn(0f, 1f) },
-                Modifier.fillMaxWidth(),
-                palette.primary,
-                palette.foreground.copy(alpha = 0.15f),
-                drawStopIndicator = {},
-            )
+            Progress(job.progress.coerceIn(0f, 1f))
             return@Column
         }
         (job.error ?: job.items.firstNotNullOfOrNull { it.error })?.let { Text(it, style = Small) }

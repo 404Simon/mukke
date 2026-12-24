@@ -1,6 +1,7 @@
 package com.mukke.app.data
 
 import android.content.SharedPreferences
+import android.os.Build
 import androidx.core.content.edit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,4 +38,6 @@ data class Settings(
     val downloadOnWifiOnly: Boolean = true,
     val crossfadeSeconds: Int = 0,
     val autoplay: Boolean = true,
+    val eternalThreshold: Int? = null,
+    val deviceName: String = "${Build.MANUFACTURER} ${Build.MODEL}".replaceFirstChar(Char::uppercase),
 )

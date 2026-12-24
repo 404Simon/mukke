@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -31,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CircleArrowDown
 import com.composables.icons.lucide.Ellipsis
 import com.composables.icons.lucide.Lucide
+import com.mukke.app.data.HistoryItem
+import com.mukke.app.data.Library
 import com.mukke.app.data.LikeKind
 import com.mukke.app.data.Pin
 import com.mukke.app.data.PinKind
@@ -49,6 +52,14 @@ fun LazyGridScope.playlistRows(entries: List<PlaylistEntry>, label: String) {
     }
 }
 
+fun LazyGridScope.playRows(plays: List<HistoryItem>, library: Library) =
+    items(plays, HistoryItem::id, { GridItemSpan(maxLineSpan) }) { play ->
+        val track = library.tracks[play.trackId] ?: return@items
+        val skipped = "skipped after ${formatDuration(play.playedMs)}".takeUnless { play.completed }
+        val note = joinFacts(formatTime(play.startedAt), skipped)
+        TrackRow(track, 0, listOf(track), "History", Modifier.animateItem(), note = note)
+    }
+
 @Composable
 private fun TrackRow(
     track: Track,
@@ -58,6 +69,7 @@ private fun TrackRow(
     modifier: Modifier,
     number: Int? = null,
     entry: PlaylistEntry? = null,
+    note: String? = null,
 ) {
     val ui = LocalUi.current
     val library = LocalLibrary.current
@@ -107,7 +119,7 @@ private fun TrackRow(
                 )
                 Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(5.dp), Alignment.CenterVertically) {
                     if (ready) Icon(Lucide.CircleArrowDown, "Downloaded", Modifier.size(14.dp), palette.tint)
-                    Line(artists, muted = true)
+                    Line(joinFacts(note, artists), muted = true)
                 }
             }
             if (LocalWide.current) {
