@@ -481,6 +481,24 @@ async fn admins_can_delete_a_track_with_its_file() {
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
 }
 
+async fn storage_usage(client: &reqwest::Client, app: &TestApp) -> StorageUsage {
+    client
+        .get(app.url("/api/v1/admin/storage"))
+        .send()
+        .await
+        .expect("storage")
+        .json()
+        .await
+        .expect("storage json")
+}
+
+fn used(usage: &StorageUsage, user: Id) -> Option<i64> {
+    let mut users = usage.users.iter();
+    users
+        .find(|entry| entry.user_id == user)
+        .map(|entry| entry.bytes)
+}
+
 #[tokio::test]
 async fn storage_counts_every_liked_song_once_per_user() {
     let app = TestApp::spawn().await;
@@ -513,20 +531,7 @@ async fn storage_counts_every_liked_song_once_per_user() {
         assert!(response.status().is_success());
     }
 
-    let usage: StorageUsage = client
-        .get(app.url("/api/v1/admin/storage"))
-        .send()
-        .await
-        .expect("storage")
-        .json()
-        .await
-        .expect("storage json");
-    let used = |user: Id| {
-        let mut users = usage.users.iter();
-        users
-            .find(|entry| entry.user_id == user)
-            .map(|entry| entry.bytes)
-    };
+    let usage = storage_usage(&client, &app).await;
     let album_size: i64 = tracks
         .iter()
         .filter(|(_, in_album, _)| *in_album == album)
@@ -536,9 +541,9 @@ async fn storage_counts_every_liked_song_once_per_user() {
         usage.bytes,
         tracks.iter().map(|(.., size)| size).sum::<i64>()
     );
-    assert_eq!(used(alice.id), Some(album_size));
-    assert_eq!(used(bob.id), Some(album_size + other_size));
-    assert_eq!(used(idle.id), Some(0));
+    assert_eq!(used(&usage, alice.id), Some(album_size));
+    assert_eq!(used(&usage, bob.id), Some(album_size + other_size));
+    assert_eq!(used(&usage, idle.id), Some(0));
 
     let refused = app
         .client(&alice_token)
@@ -604,20 +609,7 @@ async fn storage_counts_own_playlists_and_recent_plays() {
     }
     drop(writer);
 
-    let usage: StorageUsage = client
-        .get(app.url("/api/v1/admin/storage"))
-        .send()
-        .await
-        .expect("storage")
-        .json()
-        .await
-        .expect("storage json");
-    let used = |user: Id| {
-        let mut users = usage.users.iter();
-        users
-            .find(|entry| entry.user_id == user)
-            .map(|entry| entry.bytes)
-    };
-    assert_eq!(used(alice.id), Some(listed_size + played_size));
-    assert_eq!(used(bob.id), Some(played_size));
+    let usage = storage_usage(&client, &app).await;
+    assert_eq!(used(&usage, alice.id), Some(listed_size + played_size));
+    assert_eq!(used(&usage, bob.id), Some(played_size));
 }
