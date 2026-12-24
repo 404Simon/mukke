@@ -26,12 +26,14 @@ export type RepeatMode = "off" | "all" | "one";
 
 export type EternalStatus = "off" | "loading" | "ready" | "unavailable";
 
+export type EternalJump = components["schemas"]["EternalJump"];
+
 export interface EternalState {
   enabled: boolean;
   status: EternalStatus;
   prepared?: PreparedTrack;
   beat?: number;
-  lastJump?: { from: number; to: number };
+  lastJump?: EternalJump;
 }
 
 export interface PlayerState {
