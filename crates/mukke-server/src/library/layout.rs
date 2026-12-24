@@ -30,7 +30,7 @@ pub fn sanitize_segment(raw: &str) -> String {
         .filter(|ch| !ch.is_control())
         .map(|ch| if ch == '/' { '⧸' } else { ch })
         .collect();
-    let trimmed = replaced.trim().trim_end_matches(['.', ' ']);
+    let trimmed = replaced.trim().trim_matches(['.', ' ']);
     let truncated = truncate_bytes(trimmed, MAX_SEGMENT_BYTES);
     if truncated.is_empty() {
         "Unknown".to_owned()
@@ -141,6 +141,8 @@ mod tests {
         assert_eq!(sanitize_segment("Die Ärzte"), "Die Ärzte");
         assert_eq!(sanitize_segment("AC/DC"), "AC⧸DC");
         assert_eq!(sanitize_segment("Name... "), "Name");
+        assert_eq!(sanitize_segment("...But Seriously"), "But Seriously");
+        assert_eq!(sanitize_segment(" .38 Special"), "38 Special");
         assert_eq!(sanitize_segment("a\u{0007}b"), "ab");
         assert_eq!(sanitize_segment(""), "Unknown");
     }
