@@ -31,6 +31,10 @@ class Session(
     suspend fun changePassword(current: String, new: String) =
         api.send("POST", api.url("auth/password"), PasswordChange(current, new))
 
+    suspend fun devices(): List<Device> = api.get(api.url("auth/devices"))
+
+    suspend fun logout(device: Device) = api.send("DELETE", api.url("auth/devices/${device.id}"))
+
     suspend fun logout() {
         try {
             withTimeoutOrNull(LOGOUT_TIMEOUT_MS) { api.send("POST", api.url("auth/logout")) }

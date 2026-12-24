@@ -1,5 +1,9 @@
 package com.mukke.app.ui
 
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 fun formatDuration(ms: Long): String {
@@ -23,3 +27,8 @@ fun formatLongDuration(ms: Long): String {
 fun formatCount(count: Int, singular: String) = "$count $singular${if (count == 1) "" else "s"}"
 
 fun joinFacts(vararg facts: Any?) = facts.filterNotNull().joinToString(" · ")
+
+private fun localTime(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+
+fun formatDateTime(ms: Long): String =
+    localTime(ms).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))

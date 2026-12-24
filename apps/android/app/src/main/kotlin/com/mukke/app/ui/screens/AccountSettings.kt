@@ -1,17 +1,25 @@
 package com.mukke.app.ui.screens
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.ImeAction
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Lucide
+import com.mukke.app.data.Device
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.FormDialog
+import com.mukke.app.ui.LocalOnline
 import com.mukke.app.ui.LocalUi
 import com.mukke.app.ui.PasswordField
 import com.mukke.app.ui.Pill
+import com.mukke.app.ui.SectionTitle
+import com.mukke.app.ui.formatDateTime
 
 @Composable
 fun PasswordSetting() {
@@ -41,5 +49,29 @@ private fun ChangePassword(close: () -> Unit) {
     ) { done ->
         PasswordField(current, "Current password")
         PasswordField(new, "New password", action = ImeAction.Done, onAction = done)
+    }
+}
+
+@Composable
+fun DeviceSettings() {
+    val app = LocalUi.current.app
+    val online = LocalOnline.current
+    var devices by remember { mutableStateOf(emptyList<Device>()) }
+    LaunchedEffect(online) { if (online) app.attempt { devices = app.session.devices() } }
+    if (devices.isEmpty()) return
+    Column {
+        SectionTitle("Devices")
+        devices.forEach { device ->
+            val seen = if (device.current) "This device" else "Last seen ${formatDateTime(device.lastSeenAt)}"
+            Setting(device.name, "${device.client.replaceFirstChar(Char::uppercase)} · $seen") {
+                if (device.current) return@Setting
+                Pill("Log out", {
+                    app.attempt {
+                        app.session.logout(device)
+                        devices = devices - device
+                    }
+                }, icon = Lucide.LogOut, style = ButtonStyle.OUTLINE)
+            }
+        }
     }
 }

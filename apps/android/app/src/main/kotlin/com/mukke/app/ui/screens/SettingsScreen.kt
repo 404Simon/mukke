@@ -108,6 +108,7 @@ fun SettingsScreen() {
                 if (!guest) PasswordSetting()
             }
         }
+        if (!guest) wide { DeviceSettings() }
     }
 }
 

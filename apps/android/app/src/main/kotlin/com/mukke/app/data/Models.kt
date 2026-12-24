@@ -116,6 +116,15 @@ data class Play(
 data class User(val id: String, val username: String, val role: String)
 
 @Serializable
+data class Device(
+    val id: String,
+    val name: String,
+    val client: String,
+    val lastSeenAt: Long,
+    val current: Boolean,
+)
+
+@Serializable
 data class PasswordChange(val currentPassword: String, val newPassword: String)
 
 @Serializable
