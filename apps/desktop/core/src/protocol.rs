@@ -151,6 +151,7 @@ pub struct Settings {
     pub cache_megabytes: u64,
     pub sidebar_width: f32,
     pub sidebar_collapsed: bool,
+    pub ingest_playlist: Option<Id>,
     pub keys: KeySettings,
 }
 
@@ -166,6 +167,7 @@ impl Default for Settings {
             cache_megabytes: 2048,
             sidebar_width: 264.0,
             sidebar_collapsed: false,
+            ingest_playlist: None,
             keys: KeySettings::default(),
         }
     }

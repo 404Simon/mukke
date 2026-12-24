@@ -45,7 +45,6 @@ pub struct Ingest {
     results: Vec<IngestSearchResult>,
     error: Option<String>,
     queued: Vec<String>,
-    playlist: Option<Id>,
     jobs: Vec<IngestJob>,
     loaded: bool,
     uploads: Vec<Upload>,
@@ -64,7 +63,6 @@ impl Default for Ingest {
             results: Vec::new(),
             error: None,
             queued: Vec::new(),
-            playlist: None,
             jobs: Vec::new(),
             loaded: false,
             uploads: Vec::new(),
@@ -190,8 +188,13 @@ fn encode(text: &str) -> String {
         .collect()
 }
 
+fn target_playlist(s: &State) -> Option<Id> {
+    let chosen = s.settings.ingest_playlist?;
+    s.library.playlist(chosen).map(|playlist| playlist.id)
+}
+
 fn start(s: &mut State, source: IngestSource, key: String) {
-    let playlist_id = s.ingest.playlist;
+    let playlist_id = target_playlist(s);
     let job = CreateIngestJob {
         source,
         playlist_id,
@@ -275,7 +278,7 @@ pub fn download_album(s: &mut State) {
 }
 
 fn upload(s: &mut State, paths: Vec<PathBuf>) {
-    let playlist_id = s.ingest.playlist;
+    let playlist_id = target_playlist(s);
     for path in paths {
         let name = path
             .file_name()
@@ -334,20 +337,18 @@ pub fn drop_zone(page: El) -> El {
 }
 
 fn playlist_select(s: &State, p: &Palette) -> El {
-    let chosen = s
-        .ingest
-        .playlist
+    let chosen = target_playlist(s)
         .and_then(|id| s.library.playlist(id))
         .map_or("Library only", |playlist| playlist.name.as_str());
     select(p, "ingest-playlist", "Playlist", chosen).on_press(|s: &mut State| {
-        let now = s.ingest.playlist;
+        let now = target_playlist(s);
         let mut entries = vec![Entry::choice("Library only", now.is_none(), |s, _| {
-            s.ingest.playlist = None;
+            s.save_settings(|settings| settings.ingest_playlist = None);
         })];
         entries.extend(s.library.playlists().into_iter().map(|playlist| {
             let id = playlist.id;
             Entry::choice(playlist.name.clone(), now == Some(id), move |s, _| {
-                s.ingest.playlist = Some(id);
+                s.save_settings(|settings| settings.ingest_playlist = Some(id));
             })
         }));
         let anchor = Anchor::Below("ingest-playlist".to_owned());
