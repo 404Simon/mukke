@@ -598,6 +598,7 @@ impl YtDlp for CliYtDlp {
                 OsString::from("--no-playlist"),
                 OsString::from("--ignore-no-formats-error"),
                 OsString::from("--no-warnings"),
+                OsString::from("--"),
                 OsString::from(url),
             ];
             let output = run_cli(&self.program, &args, cancel).await?;
@@ -615,6 +616,7 @@ impl YtDlp for CliYtDlp {
                 OsString::from("--dump-json"),
                 OsString::from("--flat-playlist"),
                 OsString::from("--no-warnings"),
+                OsString::from("--"),
                 OsString::from(url),
             ];
             let output = run_cli(&self.program, &args, cancel).await?;
@@ -637,6 +639,7 @@ impl YtDlp for CliYtDlp {
                 OsString::from("--continue"),
                 OsString::from("-o"),
                 OsString::from(template),
+                OsString::from("--"),
                 OsString::from(url),
             ];
             run_cli(&self.program, &args, cancel).await?;
