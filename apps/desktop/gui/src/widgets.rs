@@ -383,7 +383,7 @@ pub fn select(p: &Palette, key: &str, label: &str, value: &str) -> El {
 }
 
 pub fn switch(p: &Palette, key: &str, label: &str, on: bool) -> El {
-    let (width, height) = (CONTROL * 1.1, CONTROL * 0.6);
+    let (width, height) = (CONTROL * 1.2, CONTROL * 2.0 / 3.0);
     let knob = height - 4.0;
     let element = el()
         .key(key)

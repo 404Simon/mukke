@@ -189,6 +189,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
         lines = lines.child(hoverable(
             text(format!("Because you like {}", reason.title))
                 .key(format!("because-{id}"))
+                .py(2.0)
                 .font(theme::SMALL)
                 .color(p.muted_foreground)
                 .group_color(p.foreground)

@@ -113,6 +113,7 @@ fn track_info(s: &State, p: &Palette, with_like: bool) -> El {
                 .child(
                     text(track.title.clone())
                         .key("bar-title")
+                        .min_h(24.0)
                         .font(theme::BODY_STRONG)
                         .color(p.foreground)
                         .cursor(Cursor::Pointer)

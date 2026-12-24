@@ -303,6 +303,7 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
                 "Add a description",
                 |s| &mut s.edit_playlist().description,
             )
+            .min_h(24.0)
             .mt(4.0),
         );
     let meta = vec![

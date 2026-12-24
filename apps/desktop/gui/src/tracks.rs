@@ -391,6 +391,7 @@ fn album_link(s: &State, p: &Palette, track: &Track, key: &str) -> El {
     let link = text(s.library.album_title(track).to_owned())
         .key(format!("{key}-album"))
         .role("link")
+        .py(2.0)
         .font(theme::SMALL)
         .color(p.muted_foreground)
         .group_color(p.foreground)

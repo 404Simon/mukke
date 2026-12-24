@@ -83,6 +83,7 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
         text(s.library.artist_name(artist).to_owned())
             .key("album-artist")
             .role("link")
+            .min_h(24.0)
             .font(theme::BODY_STRONG)
             .color(p.foreground)
             .cursor(Cursor::Pointer)
