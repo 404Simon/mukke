@@ -38,7 +38,7 @@ pub(super) fn runtime(state: &AppState) -> Arc<IngestRuntime> {
     map.entry(state.paths.data.clone())
         .or_insert_with(|| {
             Arc::new(IngestRuntime {
-                clients: Clients::new(&state.paths.data, state.config.lastfm_api_key.clone()),
+                clients: Clients::new(&state.paths.data),
                 cancellations: Mutex::new(HashMap::new()),
                 notify: tokio::sync::Notify::new(),
                 soundcloud: tokio::sync::Notify::new(),

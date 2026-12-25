@@ -27,7 +27,7 @@ use crate::similar::analyser::Analyser;
 use crate::similar::index::Index;
 use crate::similar::random::Random;
 use crate::time::now_ms;
-use search::{Pick, Search, find, preview_key, preview_path};
+use search::{Pick, Search, preview_key, preview_path};
 use taste::Taste;
 
 const REFRESH_AFTER_MS: i64 = 24 * 60 * 60 * 1000;
@@ -197,32 +197,12 @@ async fn refresh(
         model: &model,
     };
     let picks = search.run(run.user_id, &mut Random::new()).await?;
-    let picks = resolve(state, picks).await;
     store(state, run, &picks).await?;
     drop(searching);
     if let Ok(_idle) = workers.previews.try_write() {
         drop_unused_previews(state).await?;
     }
     Ok(())
-}
-
-async fn resolve(state: &AppState, picks: Vec<Pick>) -> Vec<Pick> {
-    let clients = ingest::clients(state);
-    let mut resolved = Vec::new();
-    for mut pick in picks {
-        if pick.song.source_id.is_empty() {
-            let Ok(Some(song)) = find(&clients, &pick.song.title, &pick.song.artists).await else {
-                continue;
-            };
-            pick.song.source_id = song.source_id;
-            pick.song.album = song.album;
-            pick.song.year = song.year;
-            pick.song.duration_ms = song.duration_ms;
-            pick.song.thumbnail_url = song.thumbnail_url;
-        }
-        resolved.push(pick);
-    }
-    resolved
 }
 
 async fn store(state: &AppState, run: &Run, picks: &[Pick]) -> anyhow::Result<()> {

@@ -11,7 +11,6 @@ services:
       MUKKE_ADMIN_USERNAME: ${MUKKE_ADMIN_USERNAME:?}
       MUKKE_ADMIN_PASSWORD: ${MUKKE_ADMIN_PASSWORD:?}
       MUKKE_ANALYSER_URL: ${MUKKE_ANALYSER_URL:-}
-      MUKKE_LASTFM_API_KEY: ${MUKKE_LASTFM_API_KEY:-}
     volumes:
       - ./data:/data
       - ./music:/music

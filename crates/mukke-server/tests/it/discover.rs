@@ -7,7 +7,7 @@ use mukke_server::config::Config;
 use mukke_server::ingest::{ClientConfig, configure_clients_for_test};
 use reqwest::StatusCode;
 use serde_json::json;
-use wiremock::matchers::{method, path, path_regex, query_param};
+use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use crate::common::fakes::Fakes;
@@ -21,8 +21,8 @@ const RADIO: &str = r#"#!/usr/bin/env bash
 set -euo pipefail
 song() { echo "{\"kind\":\"song\",\"sourceId\":\"$1\",\"title\":\"$2\",\"artists\":[\"$3\"],\"album\":null,\"year\":null,\"durationMs\":200000,\"trackCount\":null,\"thumbnailUrl\":null}"; }
 case "$1" in
-  songs) echo "[$(song seed Morning 'The Testers'),$(song listeners 'Found by listeners' Crowd)]" ;;
-  radio) echo "[$(song close 'Close call' Newcomer),$(song far 'Far out' Stranger),$(song owned Noon 'The Testers'),$(song mute 'No preview' Silent),$(song broken 'Too much' Breaker)]" ;;
+  songs) echo "[$(song seed Morning 'The Testers'),$(song owned Noon 'The Testers')]" ;;
+  radio) echo "[$(song close 'Close call' Newcomer),$(song kindred 'Kindred' Crowd),$(song far 'Far out' Stranger),$(song owned Noon 'The Testers'),$(song mute 'No preview' Silent),$(song broken 'Too much' Breaker)]" ;;
 esac
 "#;
 
@@ -32,7 +32,7 @@ fn deezer(uri: &str, request: &Request) -> ResponseTemplate {
     let songs = [
         ("Close Call", "Newcomer", "close"),
         ("Far Out", "Stranger", "far"),
-        ("Found by listeners", "Crowd", "close"),
+        ("Kindred", "Crowd", "close"),
         ("Too much", "Breaker", "broken"),
     ];
     let found: Vec<_> = songs
@@ -81,14 +81,6 @@ async fn catalogs() -> MockServer {
             .mount(&server)
             .await;
     }
-    Mock::given(method("GET"))
-        .and(path_regex("^/2.0/$"))
-        .and(query_param("api_key", "secret"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-            "similartracks": { "track": [{ "name": "Found by listeners", "artist": { "name": "Crowd" } }] }
-        })))
-        .mount(&server)
-        .await;
     server
 }
 
@@ -139,7 +131,6 @@ async fn discovery() -> Discovery {
     let app = TestApp::spawn_with(false, |config| {
         let clients = ClientConfig {
             deezer_url: catalogs.uri(),
-            lastfm_url: catalogs.uri(),
             bin_dir: Some(fakes.bin_dir().to_path_buf()),
             ..ClientConfig::default()
         };
@@ -150,7 +141,6 @@ async fn discovery() -> Discovery {
         }
         Config {
             analyser_url: Some(analyser.uri()),
-            lastfm_api_key: Some("secret".to_owned()),
             ..config
         }
     })
@@ -183,7 +173,7 @@ async fn new_music_is_suggested_only_when_it_sounds_close() {
     let found = wait_for(client, app, DISCOVER).await;
     let mut titles: Vec<&str> = found.items.iter().map(|song| song.title.as_str()).collect();
     titles.sort_unstable();
-    assert_eq!(titles, ["Close call", "Found by listeners"]);
+    assert_eq!(titles, ["Close call", "Kindred"]);
     assert!(found.items.iter().all(|song| song.because == liked));
 
     let preview = client
@@ -214,26 +204,24 @@ async fn one_song_finds_new_music_without_being_liked() {
     let untouched = look_at(client, app, &list(seed)).await;
     assert!(!untouched.working && untouched.refreshed_at.is_none());
 
-    let shared = "Found by listeners";
-    for (id, expected) in [(seed, vec!["Close call", shared]), (other, vec![shared])] {
+    for id in [seed, other] {
         refresh(client, app, &list(id)).await;
         let found = wait_for(client, app, &list(id)).await;
         let mut titles: Vec<&str> = found.items.iter().map(|song| song.title.as_str()).collect();
         titles.sort_unstable();
-        assert_eq!(titles, expected);
+        assert_eq!(titles, ["Close call", "Kindred"]);
         assert!(found.items.iter().all(|song| song.because == id));
     }
     refresh(client, app, DISCOVER).await;
     assert_eq!(wait_for(client, app, DISCOVER).await.items.len(), 0);
 
-    let found = look_at(client, app, &list(seed)).await.items;
-    let dismissed = found.iter().find(|song| song.title == shared);
-    let id = dismissed.expect("shared suggestion").id;
-    answer(client.delete(app.url(&format!("{DISCOVER}/{id}")))).await;
-    let left = look_at(client, app, &list(seed)).await.items;
-    assert_eq!(left.len(), 1);
-    assert_eq!(left[0].title, "Close call");
-    assert_eq!(look_at(client, app, &list(other)).await.items.len(), 0);
+    let dismissed = look_at(client, app, &list(seed)).await.items[0].clone();
+    answer(client.delete(app.url(&format!("{DISCOVER}/{}", dismissed.id)))).await;
+    for id in [seed, other] {
+        let left = look_at(client, app, &list(id)).await.items;
+        assert_eq!(left.len(), 1);
+        assert_ne!(left[0].title, dismissed.title);
+    }
 
     let missing = client.post(app.url(&format!("{}/refresh", list(Id::new()))));
     let status = missing.send().await.expect("answer").status();
