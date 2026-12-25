@@ -3,10 +3,11 @@ use crate::common;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use common::{TestApp, fixture};
+use common::{TestApp, copy_fixture, fixture};
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
 use mukke_api::library::{ScanStatus, StorageUsage};
+use mukke_server::library::scan;
 use mukke_server::time::{DAY_MS, now_ms};
 use reqwest::StatusCode;
 
@@ -392,6 +393,20 @@ async fn deleting_every_track_prunes_album_and_artist() {
     .await
     .expect("pruned changes");
     assert_eq!(deletes, 3);
+}
+
+#[tokio::test]
+async fn reading_music_does_not_start_a_scan() {
+    let song = "The Testers/First Light (2024)/01 - Morning.mp3";
+    let app = TestApp::spawn_with(false, |config| {
+        copy_fixture(song, &config.music_dir.join(song));
+        config
+    })
+    .await;
+    let scanned = scan::status(&app.state).await.finished_at;
+    std::fs::read(app.state.paths.music.join(song)).expect("read song");
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    assert_eq!(scan::status(&app.state).await.finished_at, scanned);
 }
 
 #[tokio::test]
