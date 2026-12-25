@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0](https://github.com/404Simon/mukke/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### Features
+
+* **android:** find similar songs from the menu ([f2b350a](https://github.com/404Simon/mukke/commit/f2b350a06f5394b51778063d60b3a4def6b49b47))
+* count playlists and plays in user storage ([1a58c96](https://github.com/404Simon/mukke/commit/1a58c9683072a3ac09b8dfda9f9ffc7105f21647))
+* **desktop:** find similar songs from the menu ([c6ac462](https://github.com/404Simon/mukke/commit/c6ac462cacd26e9d76a7cd8088583528dff04857))
+* find similar and new songs with Taste::of_song ([99a65b2](https://github.com/404Simon/mukke/commit/99a65b28dcea66d1a35214b72408b87f882d2c69))
+* **server:** count playlists and plays in storage_usage ([72e66f6](https://github.com/404Simon/mukke/commit/72e66f64595acd627e007da1d30ecf8400f67b41))
+* **server:** discover new music for one song ([11ab669](https://github.com/404Simon/mukke/commit/11ab66927b68f194a91d6a5dfe51647d2d9e4cdc))
+* **web:** find similar songs from the song menu ([275c18e](https://github.com/404Simon/mukke/commit/275c18e0bdb01ddee5d527e325547693cea8a9ad))
+
+
+### Bug Fixes
+
+* **android:** load admin sections independently ([4b4bbeb](https://github.com/404Simon/mukke/commit/4b4bbebe94b268103dd8cc4b8d0c3e19a731b571))
+* **android:** show admin data as Admin.load fetches it ([11de9f4](https://github.com/404Simon/mukke/commit/11de9f479f51eb8f6708be55ba10957af95c218d))
+* **android:** show admin data as it loads ([c10db78](https://github.com/404Simon/mukke/commit/c10db78b428369cd5293ebb500e018aedf3ea436))
+* **server:** ignore reads in watcher::start ([2195a41](https://github.com/404Simon/mukke/commit/2195a41ea37f86b9de6ef7a7a91a780fc3faa254))
+* **server:** stop rescanning when music is read ([ddaaac1](https://github.com/404Simon/mukke/commit/ddaaac1d4671508dba146db19aa49ab07258e22d))
+
 ## [0.3.0](https://github.com/404Simon/mukke/compare/v0.2.2...v0.3.0) (2026-12-24)
 
 
