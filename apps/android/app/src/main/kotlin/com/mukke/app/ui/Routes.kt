@@ -52,3 +52,6 @@ data class ArtistRoute(val id: String, val hero: String? = null)
 
 @Serializable
 data class PlaylistRoute(val id: String, val hero: String? = null)
+
+@Serializable
+data class SimilarRoute(val id: String)

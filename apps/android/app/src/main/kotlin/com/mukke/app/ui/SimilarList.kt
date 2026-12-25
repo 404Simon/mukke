@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -23,19 +24,25 @@ import com.mukke.app.data.Track
 import java.io.IOException
 
 @Composable
-fun SimilarList(track: Track) {
-    val ui = LocalUi.current
-    val library = LocalLibrary.current
-    val similar by produceState<List<Track>?>(null, track.id) {
+fun rememberSimilar(track: Track): State<List<Track>?> {
+    val similar = LocalUi.current.app.similar
+    return produceState(null, track.id) {
         value = null
         value = try {
-            ui.app.similar.closest(track)
+            similar.closest(track)
         } catch (_: IOException) {
             emptyList()
         } catch (_: ApiException) {
             emptyList()
         }
     }
+}
+
+@Composable
+fun SimilarList(track: Track) {
+    val ui = LocalUi.current
+    val library = LocalLibrary.current
+    val similar by rememberSimilar(track)
     val found = similar ?: return Spinner()
     if (found.isEmpty()) {
         return EmptyState(Lucide.AudioLines, "Nothing close enough", "Songs that really sound like this one appear here.")

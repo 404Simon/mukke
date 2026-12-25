@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.AudioLines
 import com.composables.icons.lucide.CircleArrowDown
 import com.composables.icons.lucide.CircleX
 import com.composables.icons.lucide.Disc3
@@ -105,7 +106,11 @@ private fun TrackActions(menu: TrackMenu, choosePlaylist: () -> Unit) {
     Action(Lucide.Play, "Play", onClick = menu.play)
     Action(Lucide.ListStart, "Play next") { playback.enqueue(menu.tracks, next = true) }
     Action(Lucide.ListEnd, "Add to queue") { playback.enqueue(menu.tracks, next = false) }
-    if (LocalSimilarity.current) Action(Lucide.Radio, "Start radio") { ui.startRadio(menu.tracks, menu.title) }
+    val track = menu.tracks.singleOrNull().takeIf { menu.pin?.kind == PinKind.TRACK }
+    if (LocalSimilarity.current) {
+        Action(Lucide.Radio, "Start radio") { ui.startRadio(menu.tracks, menu.title) }
+        track?.let { Action(Lucide.AudioLines, "Find similar songs") { ui.open(SimilarRoute(it.id)) } }
+    }
     if (!guest) {
         Action(Lucide.ListPlus, "Add to playlist", closes = false, onClick = choosePlaylist)
         menu.like?.let { (kind, id) ->
@@ -121,7 +126,7 @@ private fun TrackActions(menu: TrackMenu, choosePlaylist: () -> Unit) {
         }
     }
     menu.entry?.let { PlaylistActions(it) }
-    val track = menu.tracks.singleOrNull().takeIf { menu.pin?.kind == PinKind.TRACK } ?: return
+    if (track == null) return
     HorizontalDivider()
     Action(Lucide.Disc3, "Go to album") { ui.open(AlbumRoute(track.albumId)) }
     track.artistIds.mapNotNull(library.artists::get).forEach { artist ->
