@@ -1,0 +1,80 @@
+# Deployment
+
+## Server
+
+You need Docker with Compose, and a reverse proxy that serves HTTPS and shares a Docker network with mukke.
+
+1. Create a folder with two subfolders. The container runs as user 1000 and must own both:
+
+   ```sh
+   mkdir -p mukke/data mukke/music && cd mukke
+   sudo chown 1000:1000 data music
+   ```
+
+2. Copy [compose.yml](../docker/compose.yml) into the folder. If your proxy's network is not called `pangolin`, change the name in both places.
+
+3. Write the settings to `.env`, with your own domain:
+
+   ```sh
+   cat > .env <<END
+   MUKKE_PUBLIC_URL=https://music.example.org
+   MUKKE_ADMIN_USERNAME=admin
+   MUKKE_ADMIN_PASSWORD=$(openssl rand -hex 16)
+   END
+   chmod 600 .env
+   ```
+
+4. Start mukke:
+
+   ```sh
+   docker compose up -d
+   ```
+
+5. Point your proxy at `http://mukke:4747`, open your domain and log in with the username and password from `.env`. Login needs HTTPS.
+
+The server reads the admin login only while the database has no users. Changing `.env` later does not change the password.
+
+## Update
+
+```sh
+docker compose pull && docker compose up -d
+```
+
+The `latest` tag is the newest release and `edge` is the newest commit on `main`. Tags such as `0.4` and `0.4.0` pin a version.
+
+## Back up
+
+Back up `music` and `data/backup/mukke.db`. The server writes that database copy every night at 03:30.
+
+## Similar songs
+
+Radios, autoplay, similar songs and Discover need the analyser, a second container that listens to every track once. It uses an NVIDIA GPU with at least 4 GB through the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Without a GPU, remove `deploy` from the service. It then takes about 15 seconds per track.
+
+```sh
+mkdir models && sudo chown 1000:1000 models
+cat >> .env <<END
+COMPOSE_PROFILES=similar
+MUKKE_ANALYSER_URL=http://analyser:8000
+END
+docker compose up -d
+```
+
+The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/MuQ-MuLan-large) model. Its license allows non-commercial use only.
+
+Discover suggests new songs once a day based on likes and plays. Candidates come from YouTube Music, and mukke listens to a preview of each one before suggesting it.
+
+## Linux desktop app
+
+`mukke` plays music in the background and `mukke-desktop` is its window. Closing the window does not stop the music.
+
+With Nix, run `nix profile install github:404Simon/mukke`. Otherwise download the archive from the [latest release](https://github.com/404Simon/mukke/releases/latest). It needs ALSA, Vulkan and PipeWire or PulseAudio. In the unpacked folder, run:
+
+```sh
+install -Dt ~/.local/bin mukke mukke-desktop
+install -Dm644 -t ~/.local/share/applications mukke.desktop
+install -Dm644 -t ~/.local/share/icons/hicolor/scalable/apps mukke.svg
+install -Dm644 -t ~/.config/systemd/user mukke.service
+systemctl --user enable --now mukke
+```
+
+The service is optional. Both programs start the player when it isn't running.
