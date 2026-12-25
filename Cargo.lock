@@ -799,7 +799,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-jni"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "eternal-walk",
  "jni",
@@ -807,7 +807,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-walk"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "eternal-core",
  "serde",
@@ -817,7 +817,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-wasm"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "eternal-core",
  "serde",
@@ -1999,7 +1999,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-api"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "getrandom 0.3.4",
  "serde",
@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-server"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "argon2",
