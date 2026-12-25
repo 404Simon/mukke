@@ -284,11 +284,14 @@ fn answer(path: &str, music: &Music) -> Option<Value> {
             "profile": "someone", "error": null, "imported": 3, "waiting": 0,
             "failed": [{"title": "Lost song", "url": "https://soundcloud.com/x", "error": "gone"}],
         }),
-        "suggestions" => json!({"working": false, "items": [
-            {"id": Id::new(), "title": "New song", "artists": ["Somebody"], "because": first, "thumbnailUrl": null},
-        ]}),
         "ingest/jobs" => {
             json!({"items": [job("running", 0.4), job("failed", 1.0), job("done", 1.0)], "nextCursor": "more"})
+        }
+        _ if resource.ends_with("/similar") => json!({"trackIds": [second]}),
+        _ if resource.ends_with("suggestions") => {
+            json!({"working": false, "refreshedAt": 1, "items": [
+                {"id": Id::new(), "title": "New song", "artists": ["Somebody"], "because": first, "thumbnailUrl": null},
+            ]})
         }
         _ => return None,
     })
@@ -306,6 +309,7 @@ fn routes(music: &Music) -> Vec<Route> {
     vec![
         Route::Home,
         Route::Discover,
+        Route::Similar(music.tracks[0]),
         Route::Albums,
         Route::Album(music.album),
         Route::Artists,

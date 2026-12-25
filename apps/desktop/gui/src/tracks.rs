@@ -626,6 +626,13 @@ pub fn track_entries(
         entries.push(Entry::new(Icon::Radio, "Start radio", move |s, _| {
             start_radio(s, seeds.clone(), &title);
         }));
+        if let [id] = ids[..] {
+            entries.push(Entry::new(
+                Icon::AudioLines,
+                "Find similar songs",
+                move |s, tx| s.open(Route::Similar(id), tx),
+            ));
+        }
     }
     entries.push(Entry::Separator);
     if !s.is_guest() {

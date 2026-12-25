@@ -9,6 +9,7 @@ mod home;
 pub mod playlist;
 mod search;
 mod settings;
+mod similar;
 mod tracks;
 
 use std::cell::RefCell;
@@ -24,6 +25,7 @@ use crate::icons::Icon;
 use crate::ingest;
 use crate::link::Link;
 use crate::menu::Entry;
+use crate::now_playing::Keyed;
 use crate::shell::{Frame, page_title_bar};
 use crate::state::{Route, State};
 use crate::theme::Palette;
@@ -66,6 +68,7 @@ pub struct Pages {
     pub home: home::Home,
     pub history: history::History,
     pub discover: discover::Discover,
+    pub similar: Keyed<Vec<Id>>,
     pub settings: settings::SettingsPage,
     pub admin: admin::Admin,
     pub playlist: playlist::Editing,
@@ -92,6 +95,7 @@ impl Default for Pages {
             home: home::Home::default(),
             history: history::History::default(),
             discover: discover::Discover::default(),
+            similar: Keyed::default(),
             settings: settings::SettingsPage::default(),
             admin: admin::Admin::default(),
             playlist: playlist::Editing::default(),
@@ -155,7 +159,7 @@ impl Pages {
 
     pub fn needs_refresh(&self, route: Route) -> bool {
         match route {
-            Route::Discover => self.discover.is_working(),
+            Route::Discover | Route::Similar(_) => self.discover.is_working(),
             Route::Settings => self.settings.is_importing(),
             _ => false,
         }
@@ -163,7 +167,8 @@ impl Pages {
 
     pub fn refresh(route: Route, link: Option<&Link>) {
         match (route, link) {
-            (Route::Discover, Some(link)) => discover::fetch(link),
+            (Route::Discover, Some(link)) => discover::fetch(link, None),
+            (Route::Similar(id), Some(link)) => discover::fetch(link, Some(id)),
             (Route::Settings, Some(link)) => settings::fetch_soundcloud(link),
             _ => {}
         }
@@ -272,6 +277,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> El {
         Route::Search => search::view(s, p, frame),
         Route::History => history::view(s, p, frame),
         Route::Discover => discover::view(s, p, frame),
+        Route::Similar(id) => similar::view(s, p, id, frame),
         Route::AddMusic => ingest::view(s, p, frame),
         Route::Settings => settings::view(s, p, frame),
         Route::Admin(tab) => admin::view(s, p, tab, frame),
@@ -321,7 +327,8 @@ impl State {
         match self.route {
             Route::Home => home::load(self),
             Route::History => history::load(self),
-            Route::Discover => discover::load(self),
+            Route::Discover => discover::load(self, None),
+            Route::Similar(id) => similar::load(self, id),
             Route::AddMusic => ingest::load(self),
             Route::Settings => settings::load(self),
             Route::Admin(tab) => admin::load(self, tab),

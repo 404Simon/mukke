@@ -41,6 +41,7 @@ pub enum Route {
     Album(Id),
     Artists,
     Artist(Id),
+    Similar(Id),
     Tracks,
     Playlists,
     Playlist(Id),

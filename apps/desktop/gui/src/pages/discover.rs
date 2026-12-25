@@ -17,6 +17,7 @@ use crate::widgets::{
 
 #[derive(Default)]
 pub struct Discover {
+    seed: Option<Id>,
     suggestions: Option<Suggestions>,
     error: Option<String>,
 }
@@ -29,21 +30,41 @@ impl Discover {
     }
 }
 
-pub fn load(s: &mut State) {
-    fetch(s.link());
+fn list_path(seed: Option<Id>) -> String {
+    seed.map_or_else(
+        || "suggestions".to_owned(),
+        |id| format!("tracks/{id}/suggestions"),
+    )
 }
 
-pub fn fetch(link: &Link) {
+pub fn load(s: &mut State, seed: Option<Id>) {
+    if s.pages.discover.seed != seed {
+        s.pages.discover = Discover {
+            seed,
+            ..Discover::default()
+        };
+    }
+    fetch(s.link(), seed);
+}
+
+pub fn fetch(link: &Link, seed: Option<Id>) {
     link.call(
         Method::Get,
-        "suggestions",
+        list_path(seed),
         None,
-        |s: &mut State, result: Result<Suggestions, String>, _| {
+        move |s: &mut State, result: Result<Suggestions, String>, _| {
             let discover = &mut s.pages.discover;
+            if discover.seed != seed {
+                return;
+            }
             match result {
                 Ok(suggestions) => {
+                    let searched = suggestions.working || suggestions.refreshed_at.is_some();
                     discover.suggestions = Some(suggestions);
                     discover.error = None;
+                    if seed.is_some() && !searched {
+                        refresh(s);
+                    }
                 }
                 Err(error) => discover.error = Some(error),
             }
@@ -71,59 +92,66 @@ fn answer(s: &mut State, id: Id, method: Method, path: String, done: Option<&'st
             }
             Err(message) => {
                 s.toast(message, tx);
-                load(s);
+                load(s, s.pages.discover.seed);
             }
         },
     );
 }
 
 fn refresh(s: &mut State) {
+    let seed = s.pages.discover.seed;
     s.link().call(
         Method::Post,
-        "suggestions/refresh",
+        format!("{}/refresh", list_path(seed)),
         None,
-        |s: &mut State, result: Result<Value, String>, tx| match result {
-            Ok(_) => load(s),
+        move |s: &mut State, result: Result<Value, String>, tx| match result {
+            Ok(_) => fetch(s.link(), seed),
             Err(message) => s.toast(message, tx),
         },
     );
 }
 
 pub fn view(s: &State, p: &Palette, _: Frame) -> Page {
+    let header = page_header(
+        p,
+        "Discover",
+        Some("New songs that sound like the ones you love.".to_owned()),
+        vec![find_more(s, p)],
+    );
+    let content = list(s, p, "Like or play more songs so mukke learns what fits.");
+    Page::plain(p, "Discover", vec![header, content])
+}
+
+pub fn find_more(s: &State, p: &Palette) -> El {
     let discover = &s.pages.discover;
     let working = discover.is_working();
-    let find = Button::new(if working { "Listening" } else { "Find more" })
+    Button::new(if working { "Listening" } else { "Find more" })
         .icon(Icon::Refresh)
         .variant(Variant::Outline)
         .busy(working)
         .enabled(discover.suggestions.is_some())
         .build(p, "find-more")
-        .on_press(|s: &mut State| refresh(s));
-    let header = page_header(
-        p,
-        "Discover",
-        Some("New songs that sound like the ones you love.".to_owned()),
-        vec![find],
-    );
-    let content = match (&discover.error, &discover.suggestions) {
+        .on_press(|s: &mut State| refresh(s))
+}
+
+pub fn list(s: &State, p: &Palette, empty_hint: &str) -> El {
+    let discover = &s.pages.discover;
+    match (&discover.error, &discover.suggestions) {
         (Some(error), _) => {
             let retry = Button::new("Try again")
                 .build(p, "discover-retry")
-                .on_press(|s: &mut State| load(s));
+                .on_press(|s: &mut State| load(s, s.pages.discover.seed));
             empty_state(p, None, "Couldn't load suggestions", error, Some(retry))
         }
         (None, None) => centered_spinner(p),
         (None, Some(suggestions)) if suggestions.items.is_empty() => {
-            let (title, description) = if working {
+            let (title, description) = if discover.is_working() {
                 (
                     "Listening to new music",
                     "This takes a few minutes. You can leave this page.",
                 )
             } else {
-                (
-                    "Nothing close enough",
-                    "Like or play more songs so mukke learns what fits.",
-                )
+                ("Nothing close enough", empty_hint)
             };
             empty_state(p, Some(Icon::Discover), title, description, None)
         }
@@ -133,8 +161,7 @@ pub fn view(s: &State, p: &Palette, _: Frame) -> Page {
                 .iter()
                 .map(|suggestion| suggestion_row(s, p, suggestion)),
         ),
-    };
-    Page::plain(p, "Discover", vec![header, content])
+    }
 }
 
 fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
@@ -184,7 +211,8 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
                 .color(p.foreground)
                 .truncate(),
         );
-    if let Some(reason) = s.library.track(suggestion.because) {
+    let because = Some(suggestion.because).filter(|id| s.pages.discover.seed != Some(*id));
+    if let Some(reason) = because.and_then(|id| s.library.track(id)) {
         let album = reason.album_id;
         lines = lines.child(hoverable(
             text(format!("Because you like {}", reason.title))
