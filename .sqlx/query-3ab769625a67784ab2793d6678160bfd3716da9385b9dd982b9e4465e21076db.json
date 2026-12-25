@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT finished_at AS \"finished_at!: i64\" FROM suggestion_runs WHERE user_id = ?",
+  "query": "SELECT finished_at AS \"finished_at!: i64\" FROM suggestion_runs\n           WHERE user_id = ? AND seed_id IS ?",
   "describe": {
     "columns": [
       {
@@ -10,11 +10,11 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       false
     ]
   },
-  "hash": "ae1157819983a8b3e479b1a5ff305139fde1dc9d3697f985c29d5537714bc3e0"
+  "hash": "3ab769625a67784ab2793d6678160bfd3716da9385b9dd982b9e4465e21076db"
 }

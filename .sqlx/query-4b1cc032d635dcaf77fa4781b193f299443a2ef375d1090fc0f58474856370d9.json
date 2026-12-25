@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO suggestion_runs (user_id, seed_id, finished_at)\n         SELECT ?, id, 0 FROM tracks WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "4b1cc032d635dcaf77fa4781b193f299443a2ef375d1090fc0f58474856370d9"
+}

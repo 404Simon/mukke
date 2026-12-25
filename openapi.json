@@ -1800,6 +1800,58 @@
         }
       }
     },
+    "/api/v1/tracks/{id}/suggestions": {
+      "get": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "song_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "New music close to one song, never searched when neither refreshed nor working",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Suggestions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tracks/{id}/suggestions/refresh": {
+      "post": {
+        "tags": [
+          "discover"
+        ],
+        "operationId": "refresh_song_suggestions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "404": {}
+        }
+      }
+    },
     "/api/v1/version": {
       "get": {
         "tags": [

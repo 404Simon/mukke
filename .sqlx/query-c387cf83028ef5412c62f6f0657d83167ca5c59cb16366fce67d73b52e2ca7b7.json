@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT user_id AS \"user_id!: Id\", seed_id AS \"seed_id: Id\" FROM suggestion_runs\n           WHERE seed_id IS NOT NULL AND finished_at = 0 ORDER BY rowid",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "seed_id: Id",
+        "ordinal": 1,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "c387cf83028ef5412c62f6f0657d83167ca5c59cb16366fce67d73b52e2ca7b7"
+}
