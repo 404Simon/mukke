@@ -824,12 +824,25 @@ fn beats_wav(seconds: usize) -> Vec<u8> {
     wav
 }
 
+async fn spawn_with_beats(seconds: usize) -> (TestApp, TrackFixture) {
+    let relative = "tracks/beats.wav";
+    let beats = beats_wav(seconds);
+    let app = TestApp::spawn_with(false, |config| {
+        let path = config.music_dir.join(relative);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("music parent");
+        std::fs::write(path, &beats).expect("write track");
+        config
+    })
+    .await;
+    let track = insert_track_bytes(&app, relative, "wav", &beats).await;
+    (app, track)
+}
+
 #[tokio::test]
 async fn eternal_is_analysed_once_and_cached() {
-    let app = TestApp::spawn().await;
+    let (app, track) = spawn_with_beats(60).await;
     let guest = app.create_guest().await;
     let client = app.client(&guest);
-    let track = insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(60)).await;
     let url = app.url(&format!("/api/v1/media/tracks/{}/eternal", track.id));
     let response = client.get(&url).send().await.expect("eternal");
     assert_eq!(response.status(), StatusCode::OK);
@@ -860,10 +873,9 @@ async fn eternal_is_analysed_once_and_cached() {
 
 #[tokio::test]
 async fn nearly_equal_thresholds_share_one_analysis() {
-    let app = TestApp::spawn().await;
+    let (app, track) = spawn_with_beats(10).await;
     let guest = app.create_guest().await;
     let client = app.client(&guest);
-    let track = insert_track_bytes(&app, "tracks/beats.wav", "wav", &beats_wav(10)).await;
     let mut etags = Vec::new();
     for threshold in ["0.5", "0.5001"] {
         let url = format!(
