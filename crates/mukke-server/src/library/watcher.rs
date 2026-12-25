@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::Context;
-use notify::{RecursiveMode, Watcher as _};
+use notify::{EventKind, RecursiveMode, Watcher as _};
 use tokio::sync::mpsc;
 
 use crate::app::AppState;
@@ -55,6 +55,9 @@ pub fn start(state: &AppState) -> anyhow::Result<Watcher> {
             let Ok(event) = result else {
                 return;
             };
+            if matches!(event.kind, EventKind::Access(_)) {
+                return;
+            }
             for path in event.paths {
                 if let Some(root) = scope_root(&watched_dir, &path) {
                     let _ = tx.send(root);
