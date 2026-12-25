@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use mukke_api::Id;
-use mukke_api::ingest::{IngestKind, IngestSearchResult};
+use mukke_api::ingest::IngestSearchResult;
 
 use crate::app::AppState;
 use crate::ingest::{self, Clients};
@@ -109,25 +109,10 @@ impl Search<'_> {
         seed: &Song,
     ) -> anyhow::Result<Vec<(f32, IngestSearchResult)>> {
         let (title, artists) = self.describe(seed.id).await?;
-        let mut related = Vec::new();
-        if let Some(source) = find(clients, &title, &artists).await? {
-            related = by_rank(clients.ytmusic.radio(&source.source_id).await?);
-        }
-        let artist = artists.first().map_or("", String::as_str);
-        let listeners = clients.catalogs.similar_on_lastfm(artist, &title).await?;
-        let listeners = listeners.into_iter().map(|track| IngestSearchResult {
-            kind: IngestKind::Song,
-            source_id: String::new(),
-            title: track.name,
-            artists: vec![track.artist.name],
-            album: None,
-            year: None,
-            duration_ms: None,
-            track_count: None,
-            thumbnail_url: None,
-            in_library: None,
-        });
-        related.extend(by_rank(listeners.collect()));
+        let Some(source) = find(clients, &title, &artists).await? else {
+            return Ok(Vec::new());
+        };
+        let mut related = by_rank(clients.ytmusic.radio(&source.source_id).await?);
         related.retain(|(_, song)| {
             song.duration_ms
                 .is_none_or(|length| LENGTH_MS.contains(&length))
@@ -352,7 +337,7 @@ pub fn preview_path(directory: &Path, key: &str) -> PathBuf {
     directory.join(format!("{key}.mp3"))
 }
 
-pub async fn find(
+async fn find(
     clients: &Clients,
     title: &str,
     artists: &[String],

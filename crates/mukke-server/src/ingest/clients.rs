@@ -24,7 +24,6 @@ pub struct ClientConfig {
     pub cover_art_url: String,
     pub lrclib_url: String,
     pub deezer_url: String,
-    pub lastfm_url: String,
     pub bin_dir: Option<PathBuf>,
 }
 
@@ -35,7 +34,6 @@ impl Default for ClientConfig {
             cover_art_url: "https://coverartarchive.org".to_owned(),
             lrclib_url: "https://lrclib.net".to_owned(),
             deezer_url: "https://api.deezer.com".to_owned(),
-            lastfm_url: "https://ws.audioscrobbler.com".to_owned(),
             bin_dir: None,
         }
     }
@@ -304,8 +302,6 @@ const CATALOG_TIMEOUT: Duration = Duration::from_secs(20);
 pub struct Catalogs {
     http: reqwest::Client,
     deezer_url: String,
-    lastfm_url: String,
-    lastfm_key: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -324,23 +320,6 @@ pub struct DeezerTrack {
 #[derive(Deserialize)]
 pub struct DeezerArtist {
     pub name: String,
-}
-
-#[derive(Deserialize)]
-struct LastfmSimilar {
-    similartracks: LastfmTracks,
-}
-
-#[derive(Deserialize)]
-struct LastfmTracks {
-    #[serde(default)]
-    track: Vec<LastfmTrack>,
-}
-
-#[derive(Deserialize)]
-pub struct LastfmTrack {
-    pub name: String,
-    pub artist: DeezerArtist,
 }
 
 impl Catalogs {
@@ -363,35 +342,6 @@ impl Catalogs {
         let request = self.http.get(url).timeout(CATALOG_TIMEOUT);
         let response = request.send().await?.error_for_status()?;
         Ok(response.bytes().await?.to_vec())
-    }
-
-    pub async fn similar_on_lastfm(
-        &self,
-        artist: &str,
-        title: &str,
-    ) -> anyhow::Result<Vec<LastfmTrack>> {
-        let Some(key) = &self.lastfm_key else {
-            return Ok(Vec::new());
-        };
-        let response = self
-            .http
-            .get(format!("{}/2.0/", self.lastfm_url))
-            .query(&[
-                ("method", "track.getsimilar"),
-                ("artist", artist),
-                ("track", title),
-                ("autocorrect", "1"),
-                ("limit", "40"),
-                ("format", "json"),
-                ("api_key", key),
-            ])
-            .timeout(CATALOG_TIMEOUT)
-            .send()
-            .await?;
-        let body = response.text().await?;
-        Ok(serde_json::from_str::<LastfmSimilar>(&body)
-            .map(|found| found.similartracks.track)
-            .unwrap_or_default())
     }
 }
 
@@ -427,7 +377,7 @@ pub struct Clients {
 }
 
 impl Clients {
-    pub fn new(data_dir: &Path, lastfm_key: Option<String>) -> Self {
+    pub fn new(data_dir: &Path) -> Self {
         let config = take_config(data_dir);
         let http = reqwest::Client::builder().build().expect("http client");
         let program = |name: &str| {
@@ -459,8 +409,6 @@ impl Clients {
             catalogs: std::sync::Arc::new(Catalogs {
                 http,
                 deezer_url: config.deezer_url,
-                lastfm_url: config.lastfm_url,
-                lastfm_key,
             }),
             rsgain: std::sync::Arc::new(CliRsGain {
                 program: program("rsgain"),

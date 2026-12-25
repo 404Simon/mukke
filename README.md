@@ -103,7 +103,7 @@ docker compose up -d
 
 The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/MuQ-MuLan-large) model. Its license allows non-commercial use only.
 
-The analyser also powers Discover, which suggests new songs once a day based on likes and plays. Candidates come from YouTube Music, and mukke listens to a preview of each one before suggesting it. *Find similar songs* in a song's menu runs the same search for that song. For more candidates, create a [Last.fm API key](https://www.last.fm/api/account/create) and set it as `MUKKE_LASTFM_API_KEY` in `.env`.
+The analyser also powers Discover, which suggests new songs once a day based on likes and plays. Candidates come from YouTube Music, and mukke listens to a preview of each one before suggesting it. *Find similar songs* in a song's menu runs the same search for that song.
 
 ## Develop
 
