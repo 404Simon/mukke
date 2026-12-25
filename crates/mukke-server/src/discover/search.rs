@@ -17,7 +17,6 @@ const SEEDS: usize = 14;
 const CHECKED: usize = 240;
 const KEPT: usize = 30;
 const PER_ARTIST: usize = 2;
-const PER_FAVOURITE: usize = 4;
 const CLOSE: f32 = 0.7;
 const PRIOR_WEIGHT: f32 = 0.15;
 const LENGTH_MS: std::ops::RangeInclusive<i64> = 60_000..=12 * 60 * 1000;
@@ -78,7 +77,7 @@ impl Search<'_> {
             }
         }
         picks.sort_by(|a: &Pick, b| b.score.total_cmp(&a.score));
-        let picks = vary(picks);
+        let picks = vary(picks, self.taste.picks_per_favourite);
         for pick in &picks {
             let key = preview_key(&pick.song);
             if !tokio::fs::try_exists(preview_path(&self.state.paths.previews(), &key)).await? {
@@ -301,7 +300,7 @@ fn by_rank(songs: Vec<IngestSearchResult>) -> Vec<(f32, IngestSearchResult)> {
         .collect()
 }
 
-fn vary(ranked: Vec<Pick>) -> Vec<Pick> {
+fn vary(ranked: Vec<Pick>, per_favourite: usize) -> Vec<Pick> {
     let mut artists: HashMap<String, usize> = HashMap::new();
     let mut favourites: HashMap<Id, usize> = HashMap::new();
     let mut kept = Vec::new();
@@ -313,7 +312,7 @@ fn vary(ranked: Vec<Pick>) -> Vec<Pick> {
             .map_or_else(String::new, |name| normalize_name(name));
         let by_artist = artists.entry(artist).or_default();
         let by_favourite = favourites.entry(pick.because).or_default();
-        if kept.len() < KEPT && *by_artist < PER_ARTIST && *by_favourite < PER_FAVOURITE {
+        if kept.len() < KEPT && *by_artist < PER_ARTIST && *by_favourite < per_favourite {
             *by_artist += 1;
             *by_favourite += 1;
             kept.push(pick);

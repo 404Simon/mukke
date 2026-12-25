@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use mukke_api::Id;
 use mukke_api::discover::Suggestions;
 use mukke_api::entities::UserRole;
 use mukke_server::config::Config;
@@ -13,6 +14,7 @@ use crate::common::fakes::Fakes;
 use crate::common::{TestApp, copy_fixture};
 use crate::similar::{analysed, fake_analyser, place, track};
 
+const DISCOVER: &str = "/api/v1/suggestions";
 const BREAKS_ANALYSER: i16 = 32_000;
 
 const RADIO: &str = r#"#!/usr/bin/env bash
@@ -90,16 +92,20 @@ async fn catalogs() -> MockServer {
     server
 }
 
-async fn wait_for(client: &reqwest::Client, app: &TestApp) -> Suggestions {
+async fn look_at(client: &reqwest::Client, app: &TestApp, list: &str) -> Suggestions {
+    client
+        .get(app.url(list))
+        .send()
+        .await
+        .expect("suggestions")
+        .json()
+        .await
+        .expect("suggestions")
+}
+
+async fn wait_for(client: &reqwest::Client, app: &TestApp, list: &str) -> Suggestions {
     for _ in 0..600 {
-        let found: Suggestions = client
-            .get(app.url("/api/v1/suggestions"))
-            .send()
-            .await
-            .expect("suggestions")
-            .json()
-            .await
-            .expect("suggestions");
+        let found = look_at(client, app, list).await;
         if !found.working {
             return found;
         }
@@ -108,8 +114,14 @@ async fn wait_for(client: &reqwest::Client, app: &TestApp) -> Suggestions {
     panic!("discovery never finished");
 }
 
-#[tokio::test]
-async fn new_music_is_suggested_only_when_it_sounds_close() {
+struct Discovery {
+    app: TestApp,
+    client: reqwest::Client,
+    _servers: [MockServer; 2],
+    _fakes: Fakes,
+}
+
+async fn discovery() -> Discovery {
     let (analyser, catalogs, fakes) = (
         fake_analyser().await,
         catalogs().await,
@@ -148,16 +160,27 @@ async fn new_music_is_suggested_only_when_it_sounds_close() {
     while analysed(&app, &client).await < 2 {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let liked = track(&app, "Morning").await;
-    place(&app, liked, [1.0, 0.0]).await;
+    Discovery {
+        app,
+        client,
+        _servers: [analyser, catalogs],
+        _fakes: fakes,
+    }
+}
+
+#[tokio::test]
+async fn new_music_is_suggested_only_when_it_sounds_close() {
+    let Discovery { app, client, .. } = &discovery().await;
+    let liked = track(app, "Morning").await;
+    place(app, liked, [1.0, 0.0]).await;
     client
         .put(app.url(&format!("/api/v1/likes/track/{liked}")))
         .send()
         .await
         .expect("like");
-    refresh(&client, &app).await;
+    refresh(client, app, DISCOVER).await;
 
-    let found = wait_for(&client, &app).await;
+    let found = wait_for(client, app, DISCOVER).await;
     let mut titles: Vec<&str> = found.items.iter().map(|song| song.title.as_str()).collect();
     titles.sort_unstable();
     assert_eq!(titles, ["Close call", "Found by listeners"]);
@@ -176,12 +199,49 @@ async fn new_music_is_suggested_only_when_it_sounds_close() {
 
     answer(client.post(app.url(&format!("/api/v1/suggestions/{}/add", found.items[0].id)))).await;
     answer(client.delete(app.url(&format!("/api/v1/suggestions/{}", found.items[1].id)))).await;
-    refresh(&client, &app).await;
-    assert_eq!(wait_for(&client, &app).await.items.len(), 0);
+    refresh(client, app, DISCOVER).await;
+    assert_eq!(wait_for(client, app, DISCOVER).await.items.len(), 0);
 }
 
-async fn refresh(client: &reqwest::Client, app: &TestApp) {
-    answer(client.post(app.url("/api/v1/suggestions/refresh"))).await;
+#[tokio::test]
+async fn one_song_finds_new_music_without_being_liked() {
+    let Discovery { app, client, .. } = &discovery().await;
+    let (seed, other) = (track(app, "Morning").await, track(app, "Noon").await);
+    place(app, seed, [1.0, 0.0]).await;
+    place(app, other, [1.0, 0.0]).await;
+    let list = |id: Id| format!("/api/v1/tracks/{id}/suggestions");
+
+    let untouched = look_at(client, app, &list(seed)).await;
+    assert!(!untouched.working && untouched.refreshed_at.is_none());
+
+    let shared = "Found by listeners";
+    for (id, expected) in [(seed, vec!["Close call", shared]), (other, vec![shared])] {
+        refresh(client, app, &list(id)).await;
+        let found = wait_for(client, app, &list(id)).await;
+        let mut titles: Vec<&str> = found.items.iter().map(|song| song.title.as_str()).collect();
+        titles.sort_unstable();
+        assert_eq!(titles, expected);
+        assert!(found.items.iter().all(|song| song.because == id));
+    }
+    refresh(client, app, DISCOVER).await;
+    assert_eq!(wait_for(client, app, DISCOVER).await.items.len(), 0);
+
+    let found = look_at(client, app, &list(seed)).await.items;
+    let dismissed = found.iter().find(|song| song.title == shared);
+    let id = dismissed.expect("shared suggestion").id;
+    answer(client.delete(app.url(&format!("{DISCOVER}/{id}")))).await;
+    let left = look_at(client, app, &list(seed)).await.items;
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].title, "Close call");
+    assert_eq!(look_at(client, app, &list(other)).await.items.len(), 0);
+
+    let missing = client.post(app.url(&format!("{}/refresh", list(Id::new()))));
+    let status = missing.send().await.expect("answer").status();
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+async fn refresh(client: &reqwest::Client, app: &TestApp, list: &str) {
+    answer(client.post(app.url(&format!("{list}/refresh")))).await;
 }
 
 async fn answer(request: reqwest::RequestBuilder) {

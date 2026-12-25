@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!: Id\", title AS \"title!: String\", artists AS \"artists!: String\",\n                  album AS \"album: String\", year AS \"year: i64\", duration_ms AS \"duration_ms: i64\",\n                  thumbnail_url AS \"thumbnail_url: String\", because AS \"because!: Id\"\n           FROM suggestions WHERE user_id = ? AND status = 'new' ORDER BY position",
+  "query": "SELECT id AS \"id!: Id\", title AS \"title!: String\", artists AS \"artists!: String\",\n                  album AS \"album: String\", year AS \"year: i64\", duration_ms AS \"duration_ms: i64\",\n                  thumbnail_url AS \"thumbnail_url: String\", because AS \"because!: Id\"\n           FROM suggestions WHERE user_id = ? AND seed_id IS ? AND status = 'new'\n           ORDER BY position",
   "describe": {
     "columns": [
       {
@@ -45,7 +45,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 2
     },
     "nullable": [
       true,
@@ -58,5 +58,5 @@
       false
     ]
   },
-  "hash": "ddb94035bbf2674ed42c55f69bd897b49e7b3a92accae562c39bac8e7b317e70"
+  "hash": "62d4a8a8dd9898c344a907da853bb2d8a399d502b89fa7ac44d7010e9012eb27"
 }

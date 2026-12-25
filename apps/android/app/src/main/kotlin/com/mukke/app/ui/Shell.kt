@@ -105,6 +105,7 @@ import com.mukke.app.ui.screens.PlaylistScreen
 import com.mukke.app.ui.screens.PlaylistsScreen
 import com.mukke.app.ui.screens.SearchScreen
 import com.mukke.app.ui.screens.SettingsScreen
+import com.mukke.app.ui.screens.SimilarScreen
 import com.mukke.app.ui.screens.TracksScreen
 import kotlinx.coroutines.launch
 
@@ -229,6 +230,7 @@ private fun Pages(nav: NavHostController, tabs: List<Tab>) = SharedTransitionLay
             page<PlaylistsRoute> { PlaylistsScreen() }
             page<LikedRoute> { LikedScreen() }
             page<DiscoverRoute> { DiscoverScreen() }
+            page<SimilarRoute> { SimilarScreen(it.id) }
             page<HistoryRoute> { HistoryScreen() }
             page<AddMusicRoute> { AddMusicScreen() }
             page<SettingsRoute> { SettingsScreen() }

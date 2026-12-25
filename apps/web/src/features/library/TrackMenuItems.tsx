@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { Disc3, Heart, ListEnd, ListStart, Play, Radio, UserRound } from "lucide-react";
+import { AudioLines, Disc3, Heart, ListEnd, ListStart, Play, Radio, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { useSession } from "../../data/session";
 import { store, useEntityVersion } from "../../data/store";
@@ -42,6 +42,12 @@ export function TrackMenuItems({
         <ContextMenuItem onClick={() => void startRadio(trackIds, track?.title ?? "Selection")}>
           <Radio className="size-(--icon)" />
           Start radio
+        </ContextMenuItem>
+      )}
+      {similarity && track !== undefined && trackIds.length === 1 && (
+        <ContextMenuItem onClick={() => router.history.push(`/similar/${track.id}`)}>
+          <AudioLines className="size-(--icon)" />
+          Find similar songs
         </ContextMenuItem>
       )}
       <ContextMenuSeparator />

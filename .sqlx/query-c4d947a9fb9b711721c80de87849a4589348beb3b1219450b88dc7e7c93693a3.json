@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM suggestions WHERE user_id = ? AND seed_id IS ? AND status = 'new'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "c4d947a9fb9b711721c80de87849a4589348beb3b1219450b88dc7e7c93693a3"
+}

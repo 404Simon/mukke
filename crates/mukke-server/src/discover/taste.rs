@@ -11,6 +11,7 @@ const DAY_MS: f32 = 24.0 * 60.0 * 60.0 * 1000.0;
 const HALF_LIFE_DAYS: f32 = 45.0;
 const LIKE_WEIGHT: f32 = 2.0;
 const SAME_TASTE: f32 = 0.6;
+const PICKS_PER_FAVOURITE: usize = 4;
 
 pub struct Favourite<'a> {
     pub song: &'a Song,
@@ -19,6 +20,7 @@ pub struct Favourite<'a> {
 
 pub struct Taste<'a> {
     pub favourites: Vec<Favourite<'a>>,
+    pub picks_per_favourite: usize,
 }
 
 impl<'a> Taste<'a> {
@@ -61,7 +63,18 @@ impl<'a> Taste<'a> {
             })
             .collect();
         favourites.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-        Self { favourites }
+        Self {
+            favourites,
+            picks_per_favourite: PICKS_PER_FAVOURITE,
+        }
+    }
+
+    pub fn of_song(index: &'a Index, id: Id) -> Self {
+        let favourite = index.find(id).map(|song| Favourite { song, weight: 1.0 });
+        Self {
+            favourites: favourite.into_iter().collect(),
+            picks_per_favourite: usize::MAX,
+        }
     }
 
     fn groups(&self) -> Vec<Vec<&Favourite<'a>>> {

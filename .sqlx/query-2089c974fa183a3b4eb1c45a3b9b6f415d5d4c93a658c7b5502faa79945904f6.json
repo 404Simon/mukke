@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "UPDATE suggestions SET status = ? WHERE id = ? AND user_id = ?\n           RETURNING source_id AS \"source_id!: String\", preview AS \"preview!: String\"",
+  "query": "UPDATE suggestions SET status = ?\n           WHERE user_id = ?\n             AND preview = (SELECT preview FROM suggestions WHERE id = ? AND user_id = ?)\n           RETURNING source_id AS \"source_id!: String\", preview AS \"preview!: String\"",
   "describe": {
     "columns": [
       {
@@ -15,12 +15,12 @@
       }
     ],
     "parameters": {
-      "Right": 3
+      "Right": 4
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "78a31a140f665aed7c6966c6ddebedf95270b024d297c0250486de07d05e6db8"
+  "hash": "2089c974fa183a3b4eb1c45a3b9b6f415d5d4c93a658c7b5502faa79945904f6"
 }

@@ -83,7 +83,7 @@ private fun PlayActions(tracks: List<Track>, label: String) {
 }
 
 @Composable
-private fun Missing(title: String) = Page(title) {
+internal fun Missing(title: String) = Page(title) {
     wide { PageHeader(title) }
     wide { EmptyState(Lucide.Disc3, "$title not found", "It may have been removed from the library.") }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR IGNORE INTO suggestions\n               (id, user_id, seed_id, source_id, title, artists, album, year, duration_ms, thumbnail_url,\n                preview, because, position, created_at)\n             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 14
+    },
+    "nullable": []
+  },
+  "hash": "35109fca1b15c5b8c17fbc9c77e72326ac7123e1e4496483dea5af4d08e1d3a2"
+}

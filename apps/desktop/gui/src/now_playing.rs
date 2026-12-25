@@ -11,6 +11,7 @@ use rune::{Align, Cursor, El, ScrollSpec, SurfaceFit, Tx, WheelEvent, col, el, r
 use crate::artwork::Cover;
 use crate::beat_map::{self, Mode};
 use crate::icons::Icon;
+use crate::link::Link;
 use crate::menu::with_menu;
 use crate::player_bar::{
     credits, device_button, eternal_button, repeat_button, seek_stacked, shuffle_button, transport,
@@ -49,7 +50,7 @@ impl<T> Default for Keyed<T> {
 }
 
 impl<T> Keyed<T> {
-    fn begin(&mut self, id: Id) -> bool {
+    pub fn begin(&mut self, id: Id) -> bool {
         if self.0.as_ref().is_some_and(|(known, _)| *known == id) {
             return false;
         }
@@ -57,7 +58,7 @@ impl<T> Keyed<T> {
         true
     }
 
-    fn finish(&mut self, id: Id, result: Result<T, String>) {
+    pub fn finish(&mut self, id: Id, result: Result<T, String>) {
         if let Some((known, load)) = &mut self.0
             && *known == id
         {
@@ -210,15 +211,7 @@ impl State {
                 });
         }
         if self.shows(Panel::Similar) && self.now_playing.similar.begin(id) {
-            self.link().call(
-                Method::Get,
-                format!("tracks/{id}/similar"),
-                None,
-                move |s: &mut State, found: Result<TrackIds, String>, _| {
-                    let result = found.map(|found| found.track_ids);
-                    s.now_playing.similar.finish(id, result);
-                },
-            );
+            fetch_similar(self.link(), id, |s| &mut s.now_playing.similar);
         }
         let wants_map = self.shows(Panel::BeatMap) && self.eternal() == EternalStatus::Ready;
         if wants_map && self.now_playing.map.begin(id) {
@@ -576,6 +569,17 @@ fn lyrics(s: &State, p: &Palette, width: f32, height: f32) -> El {
         );
     }
     view
+}
+
+pub fn fetch_similar(link: &Link, id: Id, target: fn(&mut State) -> &mut Keyed<Vec<Id>>) {
+    link.call(
+        Method::Get,
+        format!("tracks/{id}/similar"),
+        None,
+        move |s: &mut State, found: Result<TrackIds, String>, _| {
+            target(s).finish(id, found.map(|found| found.track_ids));
+        },
+    );
 }
 
 fn similar(s: &State, p: &Palette, width: f32, height: f32) -> El {

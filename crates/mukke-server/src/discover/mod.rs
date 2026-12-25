@@ -13,7 +13,7 @@ use mukke_api::Id;
 use mukke_api::discover::{Suggestion, Suggestions};
 use mukke_api::ingest::{CreateIngestJob, IngestJob, IngestKind, IngestSource};
 use sqlx::Connection;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, RwLock};
 use tokio::time::sleep;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
@@ -32,60 +32,103 @@ use taste::Taste;
 
 const REFRESH_AFTER_MS: i64 = 24 * 60 * 60 * 1000;
 const ACTIVE_WITHIN_MS: i64 = 14 * REFRESH_AFTER_MS;
+const SONG_RESULTS_EXPIRE_MS: i64 = 7 * REFRESH_AFTER_MS;
 const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(suggestions))
         .routes(routes!(refresh_suggestions))
+        .routes(routes!(song_suggestions))
+        .routes(routes!(refresh_song_suggestions))
         .routes(routes!(add_suggestion))
         .routes(routes!(dismiss_suggestion))
         .routes(routes!(preview_suggestion))
 }
 
-fn wake_up(state: &AppState) -> Arc<Notify> {
-    static WAKE: OnceLock<Mutex<HashMap<std::path::PathBuf, Arc<Notify>>>> = OnceLock::new();
-    let mut wake = WAKE
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .expect("discover lock");
-    Arc::clone(wake.entry(state.paths.data.clone()).or_default())
+#[derive(Clone, Copy)]
+enum Queue {
+    Users,
+    Songs,
+}
+
+#[derive(Default)]
+struct Workers {
+    users: Notify,
+    songs: Notify,
+    previews: RwLock<()>,
+}
+
+impl Workers {
+    fn of(state: &AppState) -> Arc<Self> {
+        static WORKERS: OnceLock<Mutex<HashMap<std::path::PathBuf, Arc<Workers>>>> =
+            OnceLock::new();
+        let mut workers = WORKERS
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .expect("discover lock");
+        Arc::clone(workers.entry(state.paths.data.clone()).or_default())
+    }
+
+    fn wake(&self, queue: Queue) -> &Notify {
+        match queue {
+            Queue::Users => &self.users,
+            Queue::Songs => &self.songs,
+        }
+    }
+}
+
+struct Run {
+    user_id: Id,
+    seed_id: Option<Id>,
 }
 
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     tokio::fs::create_dir_all(state.paths.previews()).await?;
     if let Some(url) = &state.config.analyser_url {
-        tokio::spawn(work(state.clone(), Analyser::new(url)));
+        for queue in [Queue::Users, Queue::Songs] {
+            tokio::spawn(work(state.clone(), Analyser::new(url), queue));
+        }
     }
     Ok(())
 }
 
-async fn work(state: AppState, analyser: Analyser) {
-    let wake = wake_up(&state);
+async fn work(state: AppState, analyser: Analyser, queue: Queue) {
+    let workers = Workers::of(&state);
     loop {
-        match due_users(&state).await {
-            Ok(users) => {
-                for user_id in users {
-                    if let Err(error) = refresh(&state, &analyser, user_id).await {
+        match due(&state, queue).await {
+            Ok(runs) => {
+                for run in runs {
+                    if let Err(error) = refresh(&state, &analyser, &workers, &run).await {
                         tracing::warn!(%error, "looking for new music failed");
                     }
                 }
             }
-            Err(error) => tracing::warn!(%error, "listing users to discover music for failed"),
+            Err(error) => tracing::warn!(%error, "listing searches for new music failed"),
         }
         tokio::select! {
-            () = wake.notified() => {}
+            () = workers.wake(queue).notified() => {}
             () = sleep(CHECK_INTERVAL) => {}
         }
     }
 }
 
-async fn due_users(state: &AppState) -> anyhow::Result<Vec<Id>> {
+async fn due(state: &AppState, queue: Queue) -> anyhow::Result<Vec<Run>> {
+    match queue {
+        Queue::Users => due_users(state).await,
+        Queue::Songs => {
+            expire_song_results(state).await?;
+            due_songs(state).await
+        }
+    }
+}
+
+async fn due_users(state: &AppState) -> anyhow::Result<Vec<Run>> {
     let now = now_ms();
     let (overdue, active) = (now - REFRESH_AFTER_MS, now - ACTIVE_WITHIN_MS);
-    Ok(sqlx::query_scalar!(
+    let users = sqlx::query_scalar!(
         r#"SELECT u.id AS "id!: Id" FROM users u
-           LEFT JOIN suggestion_runs r ON r.user_id = u.id
+           LEFT JOIN suggestion_runs r ON r.user_id = u.id AND r.seed_id IS NULL
            WHERE COALESCE(r.finished_at, 0) < ?
              AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id AND d.last_seen_at > ?)
              AND EXISTS (SELECT 1 FROM track_embeddings)"#,
@@ -93,13 +136,59 @@ async fn due_users(state: &AppState) -> anyhow::Result<Vec<Id>> {
         active
     )
     .fetch_all(&state.db.reader)
+    .await?;
+    let run = |user_id| Run {
+        user_id,
+        seed_id: None,
+    };
+    Ok(users.into_iter().map(run).collect())
+}
+
+async fn due_songs(state: &AppState) -> anyhow::Result<Vec<Run>> {
+    Ok(sqlx::query_as!(
+        Run,
+        r#"SELECT user_id AS "user_id!: Id", seed_id AS "seed_id: Id" FROM suggestion_runs
+           WHERE seed_id IS NOT NULL AND finished_at = 0 ORDER BY rowid"#
+    )
+    .fetch_all(&state.db.reader)
     .await?)
 }
 
-async fn refresh(state: &AppState, analyser: &Analyser, user_id: Id) -> anyhow::Result<()> {
+async fn expire_song_results(state: &AppState) -> anyhow::Result<()> {
+    let expired = now_ms() - SONG_RESULTS_EXPIRE_MS;
+    let mut writer = state.db.writer.lock().await;
+    let mut tx = writer.begin().await?;
+    sqlx::query!(
+        "DELETE FROM suggestions
+         WHERE seed_id IS NOT NULL AND status = 'new' AND created_at < ?",
+        expired
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM suggestion_runs
+         WHERE seed_id IS NOT NULL AND finished_at > 0 AND finished_at < ?",
+        expired
+    )
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn refresh(
+    state: &AppState,
+    analyser: &Analyser,
+    workers: &Workers,
+    run: &Run,
+) -> anyhow::Result<()> {
+    let searching = workers.previews.read().await;
     let model = analyser.model().await?;
     let index = Index::load(state).await?;
-    let taste = Taste::load(state, &index, user_id).await?;
+    let taste = match run.seed_id {
+        Some(seed) => Taste::of_song(&index, seed),
+        None => Taste::load(state, &index, run.user_id).await?,
+    };
     let search = Search {
         state,
         analyser,
@@ -107,10 +196,14 @@ async fn refresh(state: &AppState, analyser: &Analyser, user_id: Id) -> anyhow::
         taste: &taste,
         model: &model,
     };
-    let picks = search.run(user_id, &mut Random::new()).await?;
+    let picks = search.run(run.user_id, &mut Random::new()).await?;
     let picks = resolve(state, picks).await;
-    store(state, user_id, &picks).await?;
-    drop_unused_previews(state).await
+    store(state, run, &picks).await?;
+    drop(searching);
+    if let Ok(_idle) = workers.previews.try_write() {
+        drop_unused_previews(state).await?;
+    }
+    Ok(())
 }
 
 async fn resolve(state: &AppState, picks: Vec<Pick>) -> Vec<Pick> {
@@ -132,13 +225,14 @@ async fn resolve(state: &AppState, picks: Vec<Pick>) -> Vec<Pick> {
     resolved
 }
 
-async fn store(state: &AppState, user_id: Id, picks: &[Pick]) -> anyhow::Result<()> {
+async fn store(state: &AppState, run: &Run, picks: &[Pick]) -> anyhow::Result<()> {
     let now = now_ms();
     let mut writer = state.db.writer.lock().await;
     let mut tx = writer.begin().await?;
     sqlx::query!(
-        "DELETE FROM suggestions WHERE user_id = ? AND status = 'new'",
-        user_id
+        "DELETE FROM suggestions WHERE user_id = ? AND seed_id IS ? AND status = 'new'",
+        run.user_id,
+        run.seed_id
     )
     .execute(&mut *tx)
     .await?;
@@ -149,11 +243,12 @@ async fn store(state: &AppState, user_id: Id, picks: &[Pick]) -> anyhow::Result<
         let preview = preview_key(song);
         sqlx::query!(
             "INSERT OR IGNORE INTO suggestions
-               (id, user_id, source_id, title, artists, album, year, duration_ms, thumbnail_url,
+               (id, user_id, seed_id, source_id, title, artists, album, year, duration_ms, thumbnail_url,
                 preview, because, position, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             id,
-            user_id,
+            run.user_id,
+            run.seed_id,
             song.source_id,
             song.title,
             artists,
@@ -170,8 +265,9 @@ async fn store(state: &AppState, user_id: Id, picks: &[Pick]) -> anyhow::Result<
         .await?;
     }
     sqlx::query!(
-        "INSERT OR REPLACE INTO suggestion_runs (user_id, finished_at) VALUES (?, ?)",
-        user_id,
+        "INSERT OR REPLACE INTO suggestion_runs (user_id, seed_id, finished_at) VALUES (?, ?, ?)",
+        run.user_id,
+        run.seed_id,
         now
     )
     .execute(&mut *tx)
@@ -210,19 +306,52 @@ async fn suggestions(
     auth: UserAuth,
 ) -> Result<Json<Suggestions>, ApiError> {
     let owner = user_id(&auth)?;
-    let refreshed_at = sqlx::query_scalar!(
-        r#"SELECT finished_at AS "finished_at!: i64" FROM suggestion_runs WHERE user_id = ?"#,
-        owner
+    let finished_at = last_run(&state, owner, None).await?.unwrap_or(0);
+    found(&state, owner, None, Some(finished_at)).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/tracks/{id}/suggestions",
+    params(("id" = Id, Path)),
+    responses((status = 200, description = "New music close to one song, never searched when neither refreshed nor working", body = Suggestions)),
+    tag = "discover"
+)]
+async fn song_suggestions(
+    State(state): State<AppState>,
+    auth: UserAuth,
+    Path(id): Path<Id>,
+) -> Result<Json<Suggestions>, ApiError> {
+    let owner = user_id(&auth)?;
+    let finished_at = last_run(&state, owner, Some(id)).await?;
+    found(&state, owner, Some(id), finished_at).await
+}
+
+async fn last_run(state: &AppState, owner: Id, seed: Option<Id>) -> Result<Option<i64>, ApiError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT finished_at AS "finished_at!: i64" FROM suggestion_runs
+           WHERE user_id = ? AND seed_id IS ?"#,
+        owner,
+        seed
     )
     .fetch_optional(&state.db.reader)
-    .await?
-    .filter(|finished_at| *finished_at > 0);
+    .await?)
+}
+
+async fn found(
+    state: &AppState,
+    owner: Id,
+    seed: Option<Id>,
+    finished_at: Option<i64>,
+) -> Result<Json<Suggestions>, ApiError> {
     let rows = sqlx::query!(
         r#"SELECT id AS "id!: Id", title AS "title!: String", artists AS "artists!: String",
                   album AS "album: String", year AS "year: i64", duration_ms AS "duration_ms: i64",
                   thumbnail_url AS "thumbnail_url: String", because AS "because!: Id"
-           FROM suggestions WHERE user_id = ? AND status = 'new' ORDER BY position"#,
-        owner
+           FROM suggestions WHERE user_id = ? AND seed_id IS ? AND status = 'new'
+           ORDER BY position"#,
+        owner,
+        seed
     )
     .fetch_all(&state.db.reader)
     .await?;
@@ -244,8 +373,8 @@ async fn suggestions(
         .map_err(|error| ApiError::internal(format!("stored artists: {error}")))?;
     Ok(Json(Suggestions {
         items,
-        refreshed_at,
-        working: refreshed_at.is_none(),
+        refreshed_at: finished_at.filter(|finished_at| *finished_at > 0),
+        working: finished_at == Some(0),
     }))
 }
 
@@ -268,7 +397,37 @@ async fn refresh_suggestions(
     .execute(&mut *writer)
     .await?;
     drop(writer);
-    wake_up(&state).notify_one();
+    Workers::of(&state).wake(Queue::Users).notify_one();
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    post,
+    path = "/tracks/{id}/suggestions/refresh",
+    params(("id" = Id, Path)),
+    responses((status = 204), (status = 404)),
+    tag = "discover"
+)]
+async fn refresh_song_suggestions(
+    State(state): State<AppState>,
+    auth: UserAuth,
+    Path(id): Path<Id>,
+) -> Result<StatusCode, ApiError> {
+    let owner = user_id(&auth)?;
+    let mut writer = state.db.writer.lock().await;
+    let queued = sqlx::query!(
+        "INSERT OR REPLACE INTO suggestion_runs (user_id, seed_id, finished_at)
+         SELECT ?, id, 0 FROM tracks WHERE id = ?",
+        owner,
+        id
+    )
+    .execute(&mut *writer)
+    .await?;
+    drop(writer);
+    if queued.rows_affected() == 0 {
+        return Err(ApiError::not_found("Track not found"));
+    }
+    Workers::of(&state).wake(Queue::Songs).notify_one();
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -281,9 +440,12 @@ async fn answer(state: &AppState, owner: Id, id: Id, status: &str) -> Result<Ans
     let mut writer = state.db.writer.lock().await;
     sqlx::query_as!(
         Answered,
-        r#"UPDATE suggestions SET status = ? WHERE id = ? AND user_id = ?
+        r#"UPDATE suggestions SET status = ?
+           WHERE user_id = ?
+             AND preview = (SELECT preview FROM suggestions WHERE id = ? AND user_id = ?)
            RETURNING source_id AS "source_id!: String", preview AS "preview!: String""#,
         status,
+        owner,
         id,
         owner
     )
