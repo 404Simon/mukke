@@ -33,7 +33,7 @@ class Socket(
     private val hello: ClientMessage.Hello,
     scope: CoroutineScope,
 ) {
-    private val client by lazy { api.http.newBuilder().pingInterval(PING_INTERVAL).build() }
+    private val client by lazy { api.http.newBuilder().pingInterval(PING_INTERVAL).followRedirects(false).build() }
     private val incoming = MutableSharedFlow<ServerMessage?>(extraBufferCapacity = 64)
     private var socket: WebSocket? = null
 
@@ -68,7 +68,7 @@ class Socket(
 
     private fun connection() = callbackFlow {
         val connecting = client.newWebSocket(
-            Request.Builder().url(api.url("ws")).build(),
+            api.admit(Request.Builder().url(api.url("ws")).build()),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     socket = webSocket

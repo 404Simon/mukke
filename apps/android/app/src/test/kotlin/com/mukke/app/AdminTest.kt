@@ -1,20 +1,18 @@
 package com.mukke.app
 
-import android.content.SharedPreferences
 import com.mukke.app.data.Account
 import com.mukke.app.data.Admin
 import com.mukke.app.data.AdminState
 import com.mukke.app.data.Api
 import com.mukke.app.data.ApiException
 import com.mukke.app.data.AppJson
+import com.mukke.app.data.Gateway
 import com.mukke.app.data.GuestPin
 import com.mukke.app.data.PinStatus
 import com.mukke.app.data.ServerMessage
 import com.mukke.app.data.StorageUsage
-import com.mukke.app.data.Stored
 import com.mukke.app.data.User
 import com.mukke.app.data.UserStorage
-import java.lang.reflect.Proxy
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.builtins.nullable
 import mockwebserver3.Dispatcher
@@ -91,11 +89,8 @@ class AdminTest {
             }
         }
         server.start()
-        val preferences = Proxy.newProxyInstance(
-            javaClass.classLoader, arrayOf(SharedPreferences::class.java),
-        ) { _, _, _ -> null } as SharedPreferences
         val account = Account(server.url("/").toString(), dev, "token")
-        val admin = Admin(Api(Stored(preferences, "account", Account.serializer().nullable, account)))
+        val admin = Admin(Api(stored(Account.serializer().nullable, account), stored(Gateway.serializer().nullable, null)))
         try {
             admin.load()
             fail("The missing $missing went unnoticed")

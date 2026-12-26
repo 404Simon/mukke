@@ -18,6 +18,7 @@ import com.mukke.app.data.ClientMessage
 import com.mukke.app.data.Discover
 import com.mukke.app.data.Downloads
 import com.mukke.app.data.EternalJump
+import com.mukke.app.data.Gateway
 import com.mukke.app.data.Ingest
 import com.mukke.app.data.LibraryRepository
 import com.mukke.app.data.MediaFiles
@@ -82,9 +83,10 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     val account by lazy { Stored(preferences, "account", Account.serializer().nullable, null) }
+    val gateway by lazy { Stored(preferences, "gateway", Gateway.serializer().nullable, null) }
     val settings by lazy { Stored(preferences, "settings", Settings.serializer(), Settings()) }
     val history by lazy { Stored(preferences, "history", ListSerializer(String.serializer()), emptyList()) }
-    val api by lazy { Api(account) }
+    val api by lazy { Api(account, gateway) }
     val files by lazy { MediaFiles(filesDir.resolve("media"), api, settings) }
     val repository by lazy { LibraryRepository(api, database, account, history, scope) }
     val downloads by lazy {
@@ -105,7 +107,7 @@ class MukkeApp : Application(), SingletonImageLoader.Factory {
         val connect = Connect(deviceId.value, local, SystemVolume(this), System::currentTimeMillis) { socket.send(it) }
         Playback(local, connect, scope) { messages.tryEmit(it) }
     }
-    val session by lazy { Session(api, account, settings, ::wipe) }
+    val session by lazy { Session(api, account, gateway, settings, ::wipe) }
     val tones by lazy { Tones(this) }
     private val deviceId by lazy {
         Stored(preferences, "device", String.serializer(), UUID.randomUUID().toString()).also { it.update { id -> id } }
