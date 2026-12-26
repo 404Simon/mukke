@@ -4,6 +4,10 @@ services:
     container_name: mukke
     restart: unless-stopped
     init: true
+    depends_on:
+      analyser:
+        condition: service_healthy
+        required: false
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
