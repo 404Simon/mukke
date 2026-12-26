@@ -18,6 +18,8 @@ RUN useradd --uid 1000 --create-home --shell /usr/sbin/nologin mukke \
     && install -d -o mukke -g mukke /models
 COPY --from=venv /opt/venv /opt/venv
 COPY tools/analyser/analyser.py /opt/
+ARG MUKKE_COMMIT=unknown
+ENV MUKKE_COMMIT=$MUKKE_COMMIT
 USER mukke
 VOLUME /models
 EXPOSE 8000

@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
+VERSION = "0.4.0"  # x-release-please-version
+COMMIT = os.environ.get("MUKKE_COMMIT", "unknown")
 MODEL = "muq-mulan-large"
 MODEL_URL = (
     "https://huggingface.co/YvanM/MuQ-MuLan-large-onnx/resolve/"
@@ -100,6 +102,7 @@ def handler(session: ort.InferenceSession) -> type[BaseHTTPRequestHandler]:
 
 
 def main() -> None:
+    print(f"mukke-analyser {VERSION} ({COMMIT})", flush=True)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     session = open_session(fetch_model())
     ThreadingHTTPServer(("", port), handler(session)).serve_forever()

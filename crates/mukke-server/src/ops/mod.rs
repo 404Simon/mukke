@@ -19,6 +19,11 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::error::ApiError;
 
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const COMMIT: &str = match option_env!("MUKKE_COMMIT") {
+    Some(commit) => commit,
+    None => "unknown",
+};
 static SHUTDOWN: OnceLock<watch::Sender<bool>> = OnceLock::new();
 static ACTIVE_INGEST: AtomicUsize = AtomicUsize::new(0);
 static INGEST_NOTIFY: Notify = Notify::const_new();
@@ -79,8 +84,8 @@ async fn metrics(
 #[allow(clippy::unused_async)]
 async fn version() -> Result<Json<VersionInfo>, ApiError> {
     Ok(Json(VersionInfo {
-        version: env!("CARGO_PKG_VERSION").to_owned(),
-        commit: option_env!("MUKKE_COMMIT").unwrap_or("unknown").to_owned(),
+        version: VERSION.to_owned(),
+        commit: COMMIT.to_owned(),
         eternal_core_version: eternal_core_version(),
     }))
 }
