@@ -43,7 +43,7 @@ let
         ./core
         ./daemon
         ./gui
-        ./linux/mukke.desktop
+        ./linux
         ../web/public/icon.svg
       ];
     };
@@ -85,6 +85,8 @@ craneLib.buildPackage (
     postInstall = ''
       install -Dm644 -t $out/share/applications linux/mukke.desktop
       install -Dm644 ../web/public/icon.svg $out/share/icons/hicolor/scalable/apps/mukke.svg
+      install -Dm644 -t $out/lib/systemd/user linux/mukke.service
+      substituteInPlace $out/lib/systemd/user/mukke.service --replace-fail 'ExecStart=mukke' "ExecStart=$out/bin/mukke"
       wrapProgram $out/bin/mukke-desktop --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [
           fontconfig

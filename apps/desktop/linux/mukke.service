@@ -2,7 +2,7 @@
 Description=mukke player
 
 [Service]
-ExecStart=%h/.local/bin/mukke daemon
+ExecStart=mukke daemon
 Restart=on-failure
 
 [Install]

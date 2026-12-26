@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,8 +18,9 @@ use mukke_api::similar::{RadioRequest, SimilarityStatus, TrackIds};
 use mukke_desktop_core::library::{Library, LibraryData};
 use mukke_desktop_core::protocol::{
     Account, Beat, Connection, Control, Downloads, EternalStatus, Event, Method, Pin, Playback,
-    Request, Response, Settings, Status,
+    Request, Response, Settings, Status, version,
 };
+use semver::Version;
 use serde_json::json;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::watch;
@@ -100,7 +102,9 @@ pub enum Input {
         ids: Vec<Id>,
         liked: bool,
     },
-    Quit,
+    Quit {
+        successor: Option<PathBuf>,
+    },
 }
 
 #[derive(PartialEq)]
@@ -169,7 +173,7 @@ impl Daemon {
         );
         player.set_library(Arc::clone(&library));
         if let Some(session) = store.load::<Session>(SESSION) {
-            player.load(&session, session.position_ms, false);
+            player.load(&session, session.position_ms, session.playing);
         }
         let mut daemon = Self {
             plays: store.load(PLAYS).unwrap_or_default(),
@@ -213,12 +217,13 @@ impl Daemon {
         mut self,
         mut inputs: UnboundedReceiver<Input>,
         playing: watch::Sender<Option<Playing>>,
-    ) {
+    ) -> Option<PathBuf> {
         let mut tick = tokio::time::interval(TICK);
         loop {
             tokio::select! {
                 input = inputs.recv() => match input {
-                    None | Some(Input::Quit) => break,
+                    None => return self.quit(None),
+                    Some(Input::Quit { successor }) => return self.quit(successor),
                     Some(input) => self.handle(input),
                 },
                 _ = tick.tick(), if self.player.state().playing || self.connect.is_remote() => {
@@ -226,15 +231,19 @@ impl Daemon {
                 }
             }
             while let Ok(input) = inputs.try_recv() {
-                if matches!(input, Input::Quit) {
-                    return self.save_session();
+                if let Input::Quit { successor } = input {
+                    return self.quit(successor);
                 }
                 self.handle(input);
             }
             self.settle();
             self.show_playing(&playing);
         }
-        self.save_session();
+    }
+
+    fn quit(&self, successor: Option<PathBuf>) -> Option<PathBuf> {
+        self.save_session(successor.is_some() && self.player.state().playing);
+        successor
     }
 
     fn show_playing(&self, playing: &watch::Sender<Option<Playing>>) {
@@ -319,7 +328,7 @@ impl Daemon {
                 self.store_likes(kind, &ids, liked);
                 self.say("The like could not be saved");
             }
-            Input::Quit => {}
+            Input::Quit { .. } => {}
         }
     }
 
@@ -327,7 +336,7 @@ impl Daemon {
         self.ticks += 1;
         if self.ticks.is_multiple_of(TICKS_BETWEEN_REPORTS) && self.player.state().playing {
             self.connect.send_state(&self.player);
-            self.save_session();
+            self.save_session(false);
         }
     }
 
@@ -351,7 +360,7 @@ impl Daemon {
         if self.signature.as_ref() != Some(&signature) {
             self.signature = Some(signature);
             self.connect.engine_changed(&self.player);
-            self.save_session();
+            self.save_session(false);
         }
         self.autoplay();
         if let Some(jump) = self.connect.take_jump() {
@@ -997,8 +1006,21 @@ impl Daemon {
         self.player.set_settings(settings);
     }
 
+    fn greet(&self, theirs: &Version, program: PathBuf, reply: Reply) {
+        match theirs.cmp(&version()) {
+            Ordering::Less => reply(Err("mukke was updated, restart the app".to_owned())),
+            Ordering::Equal => reply(Ok(Response::Done)),
+            Ordering::Greater => {
+                let _ = self.inputs.send(Input::Quit {
+                    successor: Some(program),
+                });
+            }
+        }
+    }
+
     fn answer(&mut self, request: Request, reply: Reply) {
         match request {
+            Request::Hello { version, program } => self.greet(&version, program, reply),
             Request::Subscribe => reply(Err("subscribe on a connection".to_owned())),
             Request::Status => self.answer_status(reply),
             Request::Library => {
@@ -1187,7 +1209,7 @@ impl Daemon {
         }
     }
 
-    fn save_session(&self) {
+    fn save_session(&self, playing: bool) {
         let state = self.player.state();
         self.store.save(
             SESSION,
@@ -1197,7 +1219,7 @@ impl Daemon {
                 queue: state.queue.clone(),
                 position_ms: self.player.position_ms(),
                 position_at: now_ms(),
-                playing: false,
+                playing,
                 shuffle: state.shuffle,
                 repeat: state.repeat,
                 eternal: EternalMode::new(state.eternal != EternalStatus::Off),

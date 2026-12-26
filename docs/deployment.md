@@ -72,10 +72,10 @@ Discover suggests new songs once a day based on likes and plays. Candidates come
 With Nix, run `nix profile install github:404Simon/mukke`. Otherwise download the archive from the [latest release](https://github.com/404Simon/mukke/releases/latest). It needs ALSA, Vulkan and PipeWire or PulseAudio. In the unpacked folder, run:
 
 ```sh
-install -Dt ~/.local/bin mukke mukke-desktop
-install -Dm644 -t ~/.local/share/applications mukke.desktop
-install -Dm644 -t ~/.local/share/icons/hicolor/scalable/apps mukke.svg
-install -Dm644 -t ~/.config/systemd/user mukke.service
+sudo install -Dt /usr/local/bin mukke mukke-desktop
+sudo install -Dm644 -t /usr/local/share/applications mukke.desktop
+sudo install -Dm644 -t /usr/local/share/icons/hicolor/scalable/apps mukke.svg
+sudo install -Dm644 -t /usr/local/lib/systemd/user mukke.service
 systemctl --user enable --now mukke
 ```
 

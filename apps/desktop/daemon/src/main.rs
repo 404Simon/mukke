@@ -14,7 +14,8 @@ mod time;
 mod timer;
 
 use std::io::ErrorKind;
-use std::process::ExitCode;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, ExitCode};
 
 use anyhow::Result;
 use clap::Parser;
@@ -76,10 +77,13 @@ fn run_daemon() -> Result<()> {
                 _ = terminated.recv() => {}
                 _ = tokio::signal::ctrl_c() => {}
             }
-            let _ = inputs.send(Input::Quit);
+            let _ = inputs.send(Input::Quit { successor: None });
         });
-        daemon.run(receiver, playing).await;
+        let successor = daemon.run(receiver, playing).await;
         std::fs::remove_file(paths::socket()?)?;
-        Ok(())
+        match successor {
+            Some(program) => Err(Command::new(program).arg("daemon").exec().into()),
+            None => Ok(()),
+        }
     })
 }

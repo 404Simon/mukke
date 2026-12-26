@@ -23,6 +23,7 @@ too_many_lines = "allow"
 anyhow = "1"
 mukke-api = { path = "../../crates/mukke-api" }
 mukke-desktop-core = { path = "core" }
+semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 
