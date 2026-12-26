@@ -1,0 +1,18 @@
+[package]
+name = "auto-dj"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+schema = ["dep:utoipa"]
+
+[dependencies]
+eternal-core.workspace = true
+realfft = "3"
+serde.workspace = true
+utoipa = { workspace = true, optional = true }
+
+[lints]
+workspace = true
