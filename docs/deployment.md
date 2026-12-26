@@ -69,14 +69,44 @@ Discover suggests new songs once a day based on likes and plays. Candidates come
 
 `mukke` plays music in the background and `mukke-desktop` is its window. Closing the window does not stop the music.
 
-With Nix, run `nix profile install github:404Simon/mukke`. Otherwise download the archive from the [latest release](https://github.com/404Simon/mukke/releases/latest). It needs ALSA, Vulkan and PipeWire or PulseAudio. In the unpacked folder, run:
+The packages are for x86_64. mukke updates together with your system.
+
+### Debian 12, Ubuntu 24.04 or newer
+
+```sh
+sudo curl -fsSLo /usr/share/keyrings/mukke-archive-keyring.gpg https://404simon.github.io/mukke/mukke-archive-keyring.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/mukke.sources https://404simon.github.io/mukke/mukke.sources
+sudo apt update && sudo apt install mukke
+```
+
+### Fedora 44 or newer
+
+```sh
+sudo dnf config-manager addrepo --from-repofile=https://404simon.github.io/mukke/mukke.repo
+sudo dnf install mukke
+```
+
+### Nix
+
+```sh
+nix profile install github:404Simon/mukke
+```
+
+### Other distributions
+
+Download the archive from the [latest release](https://github.com/404Simon/mukke/releases/latest). It needs ALSA, Vulkan and PipeWire or PulseAudio. In the unpacked folder, run:
 
 ```sh
 sudo install -Dt /usr/local/bin mukke mukke-desktop
 sudo install -Dm644 -t /usr/local/share/applications mukke.desktop
 sudo install -Dm644 -t /usr/local/share/icons/hicolor/scalable/apps mukke.svg
 sudo install -Dm644 -t /usr/local/lib/systemd/user mukke.service
-systemctl --user enable --now mukke
 ```
 
-The service is optional. Both programs start the player when it isn't running.
+### Start with your session
+
+Both programs start the player when it isn't running. To start it when you log in, run:
+
+```sh
+systemctl --user enable --now mukke
+```
