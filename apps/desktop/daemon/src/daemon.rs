@@ -453,7 +453,7 @@ impl Daemon {
         match command {
             TransportCommand::Play => self.player.resume(),
             TransportCommand::Pause => self.player.pause(),
-            TransportCommand::Next => self.player.next(),
+            TransportCommand::Next | TransportCommand::MixNow => self.player.next(),
             TransportCommand::Previous => self.player.previous(),
             TransportCommand::Seek { position_ms } => self.player.seek_to(position_ms),
             TransportCommand::SetVolume { volume } => self.player.set_volume(volume),
@@ -1223,6 +1223,7 @@ impl Daemon {
                 shuffle: state.shuffle,
                 repeat: state.repeat,
                 eternal: EternalMode::new(state.eternal != EternalStatus::Off),
+                auto_dj: false,
                 volume: state.volume,
             },
         );

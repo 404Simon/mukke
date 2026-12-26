@@ -60,6 +60,8 @@ pub struct Session {
     pub shuffle: bool,
     pub repeat: RepeatMode,
     pub eternal: EternalMode,
+    #[serde(default)]
+    pub auto_dj: bool,
     pub volume: f64,
 }
 
@@ -80,6 +82,7 @@ pub enum TransportCommand {
     Pause,
     Next,
     Previous,
+    MixNow,
     #[serde(rename_all = "camelCase")]
     Seek {
         position_ms: i64,
@@ -166,6 +169,7 @@ pub enum ClientMessage {
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
         eternal: Option<EternalMode>,
+        auto_dj: Option<bool>,
     },
     Blocked,
 }

@@ -375,6 +375,7 @@ async fn queue_ops_conflicts_modes_and_active_device_rules() {
         shuffle: Some(true),
         repeat: Some(RepeatMode::All),
         eternal: Some(EternalMode::new(true)),
+        auto_dj: None,
     })
     .await;
     let session = next_session(&mut a).await;
@@ -391,10 +392,13 @@ async fn queue_ops_conflicts_modes_and_active_device_rules() {
         shuffle: Some(false),
         repeat: None,
         eternal: None,
+        auto_dj: Some(true),
     })
     .await;
     let session = next_session(&mut a).await;
     assert!(!session.shuffle);
+    assert!(session.auto_dj);
+    assert!(!session.eternal.enabled, "auto DJ replaces eternal mode");
     assert_eq!(
         session.queue.items[usize::try_from(session.queue.index).expect("index")].id,
         current_item
@@ -745,6 +749,7 @@ async fn guest_restrictions_and_revocation() {
             shuffle: Some(true),
             repeat: None,
             eternal: None,
+            auto_dj: None,
         })
         .await;
     guest

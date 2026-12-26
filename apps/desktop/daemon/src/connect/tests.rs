@@ -185,6 +185,7 @@ fn session(tracks: &[Id]) -> Session {
         shuffle: false,
         repeat: RepeatMode::Off,
         eternal: EternalMode::default(),
+        auto_dj: false,
         volume: 1.0,
     }
 }

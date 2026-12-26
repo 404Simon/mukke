@@ -405,6 +405,7 @@ impl Connect {
             shuffle: change.shuffle,
             repeat: change.repeat,
             eternal: change.eternal.map(EternalMode::new),
+            auto_dj: None,
         });
         session.version += 1;
         change.apply(session);
@@ -444,7 +445,7 @@ fn obey(command: TransportCommand, engine: &mut impl Engine) {
     match command {
         TransportCommand::Play => engine.resume(),
         TransportCommand::Pause => engine.pause(),
-        TransportCommand::Next => engine.next(),
+        TransportCommand::Next | TransportCommand::MixNow => engine.next(),
         TransportCommand::Previous => engine.previous(),
         TransportCommand::Seek { position_ms } => engine.seek_to(position_ms),
         TransportCommand::SetVolume { volume } => engine.set_volume(volume),

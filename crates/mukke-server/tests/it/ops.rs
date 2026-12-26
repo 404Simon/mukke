@@ -206,6 +206,7 @@ async fn shutdown_persists_session_and_closes_socket() {
         shuffle: None,
         repeat: Some(RepeatMode::All),
         eternal: None,
+        auto_dj: None,
     })
     .expect("set mode");
     stream

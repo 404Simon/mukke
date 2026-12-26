@@ -157,6 +157,7 @@ fn a_restored_queue_opens_no_file_until_it_plays() {
         shuffle: false,
         repeat: RepeatMode::Off,
         eternal: mukke_api::realtime::EternalMode::default(),
+        auto_dj: false,
         volume: 0.5,
     };
     player.sound.commands.borrow_mut().clear();

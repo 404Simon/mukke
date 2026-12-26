@@ -390,6 +390,7 @@ fn initial_session(now: i64) -> Session {
         shuffle: false,
         repeat: RepeatMode::Off,
         eternal: EternalMode::default(),
+        auto_dj: false,
         volume: 1.0,
     }
 }
@@ -698,8 +699,10 @@ impl UserActor {
                     shuffle,
                     repeat,
                     eternal,
+                    auto_dj,
                 } => {
-                    self.handle_set_mode(shuffle, repeat, eternal).await;
+                    self.handle_set_mode(shuffle, repeat, eternal, auto_dj)
+                        .await;
                 }
                 ClientMessage::Blocked => self.handle_blocked(conn_id),
                 ClientMessage::Hello { .. } | ClientMessage::Ping { .. } => {}
@@ -1098,6 +1101,7 @@ impl UserActor {
         shuffle: Option<bool>,
         repeat: Option<RepeatMode>,
         eternal: Option<EternalMode>,
+        auto_dj: Option<bool>,
     ) {
         let mut changed = false;
         let mut shuffle_changed = false;
@@ -1126,6 +1130,14 @@ impl UserActor {
             && mode.enabled != session.eternal.enabled
         {
             session.eternal = mode;
+            session.auto_dj &= !mode.enabled;
+            changed = true;
+        }
+        if let Some(on) = auto_dj
+            && on != session.auto_dj
+        {
+            session.auto_dj = on;
+            session.eternal.enabled &= !on;
             changed = true;
         }
         if !changed {
