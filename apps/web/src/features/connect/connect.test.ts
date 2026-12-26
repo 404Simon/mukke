@@ -276,6 +276,37 @@ describe("eternal jumps", () => {
   });
 });
 
+describe("auto DJ on another device", () => {
+  function remote(): { transport: FakeTransport; controller: SessionController } {
+    const transport = new FakeTransport();
+    const controller = makeController(transport);
+    transport.emit({
+      t: "welcome",
+      serverTime: Date.now(),
+      session: session({ activeDeviceId: "phone", playing: true, eternal: { enabled: true } }),
+      devices: [],
+      serverSeq: 0,
+    });
+    return { transport, controller };
+  }
+
+  test("switching it on turns eternal mode off right away", () => {
+    const { transport, controller } = remote();
+    controller.dj.setEnabled(true);
+    expect(transport.sent).toContainEqual({ t: "setMode", autoDj: true, eternal: { enabled: false } });
+    expect(controller.getState().dj.enabled).toBe(true);
+    expect(controller.getState().eternal.enabled).toBe(false);
+    controller.setEternal(true);
+    expect(controller.getState().dj.enabled).toBe(false);
+  });
+
+  test("mixing now is sent to the device that plays", () => {
+    const { transport, controller } = remote();
+    controller.dj.mixNow();
+    expect(transport.sent).toContainEqual({ t: "command", cmd: { c: "mixNow" } });
+  });
+});
+
 describe("closed socket", () => {
   test("a queue action wakes the socket and replays on welcome with the new base", () => {
     const transport = new FakeTransport();

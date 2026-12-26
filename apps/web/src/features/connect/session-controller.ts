@@ -7,6 +7,7 @@ import type {
   ReplayGainMode,
   RepeatMode,
 } from "../../audio/types";
+import { DJ_OFF, type DjControls, type DjState } from "../../audio/dj/types";
 import { Engine, PLAYBACK_BLOCKED } from "../../audio/engine";
 import type {
   Id,
@@ -32,6 +33,7 @@ import {
   queueEqual,
   sessionTrackId,
   withModes,
+  type ModePatch,
 } from "./session-model";
 import { resetConnectUi, useConnectUi } from "./state";
 
@@ -63,8 +65,7 @@ const wsTransport: SessionTransport = {
 
 const PUBLISH_INTERVAL_MS = 10_000;
 const PENDING_MODE_MS = 5_000;
-
-type ModePatch = Parameters<typeof withModes>[1];
+const REMOTE_DJ: DjState = { ...DJ_OFF, enabled: true, status: "idle" };
 
 function toPlayerQueue(queue: Queue): PlayerQueue {
   return {
@@ -95,6 +96,7 @@ function engineSignature(state: PlayerState): string {
 }
 
 export class SessionController implements PlayerController {
+  readonly dj: DjControls;
   private readonly engine: Engine;
   private readonly transport: SessionTransport;
   private readonly selfDeviceId: Id;
@@ -119,6 +121,7 @@ export class SessionController implements PlayerController {
   constructor(options: SessionControllerOptions = {}) {
     this.transport = options.transport ?? wsTransport;
     this.engine = options.engine ?? new Engine({ active: false });
+    this.dj = this.createDjControls();
     this.selfDeviceId = this.transport.getDeviceId();
     this.session = emptySession(Date.now());
     this.state = this.computeState();
@@ -268,10 +271,34 @@ export class SessionController implements PlayerController {
 
   setEternal(on: boolean): void {
     if (this.session.eternal.enabled === on) return;
-    this.changeMode({ eternalEnabled: on });
+    this.changeMode(on ? { eternalEnabled: true, autoDj: false } : { eternalEnabled: false });
     if (this.active) {
       this.suppress(() => {
         this.engine.setEternal(on);
+      });
+      this.engineSignatureValue = engineSignature(this.engine.getState());
+    }
+    this.refreshState();
+  }
+
+  private createDjControls(): DjControls {
+    const { dj } = this.engine;
+    return {
+      ...dj,
+      setEnabled: (on) => this.setAutoDj(on),
+      mixNow: () => {
+        if (this.active) dj.mixNow();
+        else this.sendCommand({ c: "mixNow" });
+      },
+    };
+  }
+
+  private setAutoDj(on: boolean): void {
+    if (this.session.autoDj === on) return;
+    this.changeMode(on ? { autoDj: true, eternalEnabled: false } : { autoDj: false });
+    if (this.active) {
+      this.suppress(() => {
+        this.engine.dj.setEnabled(on);
       });
       this.engineSignatureValue = engineSignature(this.engine.getState());
     }
@@ -388,6 +415,7 @@ export class SessionController implements PlayerController {
         shuffle: engineState.shuffle,
         repeat: engineState.repeat,
         eternal: engineState.eternal,
+        dj: engineState.dj,
         error: engineState.error,
       };
     }
@@ -406,6 +434,7 @@ export class SessionController implements PlayerController {
         status: "off",
         lastJump: this.session.eternal.jump ?? undefined,
       },
+      dj: this.session.autoDj ? REMOTE_DJ : DJ_OFF,
       error: null,
     };
   }
@@ -444,7 +473,9 @@ export class SessionController implements PlayerController {
       if (!this.active) return;
       const { lastJump } = engineState.eternal;
       const jumped = lastJump !== undefined && lastJump !== this.state.eternal.lastJump;
-      this.state = { ...this.state, eternal: engineState.eternal };
+      const mixChanged = engineState.dj !== this.state.dj;
+      this.state = { ...this.state, eternal: engineState.eternal, dj: engineState.dj };
+      if (mixChanged) for (const listener of this.listeners) listener(this.state);
       if (jumped) this.sendState(lastJump);
       return;
     }
@@ -540,13 +571,14 @@ export class SessionController implements PlayerController {
   }
 
   private sendPendingModes(): void {
-    const { shuffle, repeat, eternalEnabled } = this.pendingModes;
-    if (shuffle === undefined && repeat === undefined && eternalEnabled === undefined) return;
+    const { shuffle, repeat, eternalEnabled, autoDj } = this.pendingModes;
+    if (Object.keys(this.pendingModes).length === 0) return;
     const frame = {
       t: "setMode" as const,
       ...(shuffle === undefined ? {} : { shuffle }),
       ...(repeat === undefined ? {} : { repeat }),
       ...(eternalEnabled === undefined ? {} : { eternal: { enabled: eternalEnabled } }),
+      ...(autoDj === undefined ? {} : { autoDj }),
     };
     if (this.transport.send(frame)) this.pendingUntil = Date.now() + PENDING_MODE_MS;
   }
@@ -558,6 +590,7 @@ export class SessionController implements PlayerController {
     if (pending.shuffle === session.shuffle) delete pending.shuffle;
     if (pending.repeat === session.repeat) delete pending.repeat;
     if (pending.eternalEnabled === session.eternal.enabled) delete pending.eternalEnabled;
+    if (pending.autoDj === session.autoDj) delete pending.autoDj;
     this.pendingModes = pending;
     return withModes(session, pending);
   }
@@ -607,6 +640,7 @@ export class SessionController implements PlayerController {
       this.engine.setQueue([], 0, null, false);
       this.engine.setActive(false);
       if (this.engine.getState().eternal.enabled) this.engine.setEternal(false);
+      this.engine.dj.setEnabled(false);
     });
     this.engineSignatureValue = engineSignature(this.engine.getState());
     if (this.session.activeDeviceId === this.selfDeviceId) {
@@ -656,6 +690,9 @@ export class SessionController implements PlayerController {
       case "setVolume":
         this.engine.setVolume(cmd.volume);
         break;
+      case "mixNow":
+        this.engine.dj.mixNow();
+        break;
     }
   }
 
@@ -667,6 +704,7 @@ export class SessionController implements PlayerController {
       if (engineState.eternal.enabled !== session.eternal.enabled) {
         this.engine.setEternal(session.eternal.enabled);
       }
+      this.engine.dj.setEnabled(session.autoDj ?? false);
       if (forceQueue || !queueEqual(engineState.queue, toPlayerQueue(session.queue))) {
         this.engine.setQueue(
           session.queue.items,
@@ -680,7 +718,7 @@ export class SessionController implements PlayerController {
   }
 
   private startEngine(positionMs: number, play: boolean): void {
-    const { queue, volume, shuffle, repeat, eternal } = this.session;
+    const { queue, volume, shuffle, repeat, eternal, autoDj } = this.session;
     this.starting = play && queue.items.length > 0;
     this.suppress(() => {
       this.engine.setActive(true);
@@ -689,6 +727,7 @@ export class SessionController implements PlayerController {
       this.engine.setRepeat(repeat);
       this.engine.load(toPlayerQueue(queue), positionMs, play);
       this.engine.setEternal(eternal.enabled);
+      this.engine.dj.setEnabled(autoDj ?? false);
     });
     this.engineSignatureValue = engineSignature(this.engine.getState());
     this.refreshState();

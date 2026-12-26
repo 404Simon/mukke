@@ -145,18 +145,24 @@ export function emptySession(nowMs: number): Session {
     shuffle: false,
     repeat: "off",
     eternal: { enabled: false },
+    autoDj: false,
     volume: 1,
   };
 }
 
-export function withModes(
-  session: Session,
-  patch: { shuffle?: boolean; repeat?: RepeatMode; eternalEnabled?: boolean },
-): Session {
+export interface ModePatch {
+  shuffle?: boolean;
+  repeat?: RepeatMode;
+  eternalEnabled?: boolean;
+  autoDj?: boolean;
+}
+
+export function withModes(session: Session, patch: ModePatch): Session {
   return {
     ...session,
     shuffle: patch.shuffle ?? session.shuffle,
     repeat: patch.repeat ?? session.repeat,
     eternal: { ...session.eternal, enabled: patch.eternalEnabled ?? session.eternal.enabled },
+    autoDj: patch.autoDj ?? session.autoDj,
   };
 }
