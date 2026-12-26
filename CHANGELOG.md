@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0](https://github.com/404Simon/mukke/compare/v0.4.0...v0.5.0) (2026-12-26)
+
+
+### Features
+
+* **android:** send custom HTTP headers ([4bb9221](https://github.com/404Simon/mukke/commit/4bb9221611e530af36db012536c3d31056d0b2a1))
+* **apps:** send custom HTTP headers ([165f958](https://github.com/404Simon/mukke/commit/165f958ff5fd966ba2571b801bc0941d5d641361))
+* **desktop:** build signed deb and rpm packages ([744b57c](https://github.com/404Simon/mukke/commit/744b57cb4b4434e5681f9179995c88d86c48634f))
+* **desktop:** send custom HTTP headers ([c147d1e](https://github.com/404Simon/mukke/commit/c147d1e64e9cd118dba66344da66ca9990dfe079))
+* **docker:** log the version at startup ([b391469](https://github.com/404Simon/mukke/commit/b391469f8051932643eabe5b7b04ef359a7d4180))
+* **docker:** make the proxy network a setting ([8de219d](https://github.com/404Simon/mukke/commit/8de219d72f763a741df58c6920fd0bf0d2838325))
+* **docker:** run the analyser without a GPU ([0c82f55](https://github.com/404Simon/mukke/commit/0c82f552c6ef43b063da872b2c771156f883c4c4))
+* **docker:** set up a server without editing compose.yml ([66c8b3c](https://github.com/404Simon/mukke/commit/66c8b3c7a6d089bcf773120a3bfb986b9de9bfb8))
+
+
+### Bug Fixes
+
+* **desktop:** make the service path portable ([1e2cf08](https://github.com/404Simon/mukke/commit/1e2cf084b75864fae6bd2a1ee5c39f2d239236a1))
+* **desktop:** replace an outdated daemon ([216ab4e](https://github.com/404Simon/mukke/commit/216ab4e84d8bde622609039b507d7224fad80579))
+* **desktop:** replace an outdated daemon ([ce20585](https://github.com/404Simon/mukke/commit/ce205857d50d1305fda67510b0d7f71ea7d7b2e8))
+* **desktop:** support glibc 2.35 and newer ([3b1bd19](https://github.com/404Simon/mukke/commit/3b1bd19f7441df0e2f06c78335ea82830edd4f90))
+* **desktop:** support glibc 2.35 and newer ([d75317e](https://github.com/404Simon/mukke/commit/d75317e2fb491d3838e7cda2e58b953ff9c12f0b))
+* **docker:** wait for the analyser ([bb74aad](https://github.com/404Simon/mukke/commit/bb74aad894712e0241851d54f231ff8b0b5c45c3))
+
 ## [0.4.0](https://github.com/404Simon/mukke/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 
