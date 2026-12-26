@@ -39,4 +39,6 @@ test("the auto DJ mixes into the next song and can be turned off again", async (
   await player.getByTestId("player-eternal").click();
   await expect(player.getByTestId("dj-switch")).not.toBeChecked();
   await expect(player.getByRole("button", { name: "Start the auto DJ" })).toBeVisible();
+  await player.getByTestId("player-eternal").click();
+  await expect(player.getByTestId("player-eternal")).toHaveAttribute("aria-pressed", "false");
 });
