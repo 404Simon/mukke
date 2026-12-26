@@ -1,0 +1,6 @@
+Types: deb
+URIs: https://404simon.github.io/mukke/deb
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/mukke-archive-keyring.gpg

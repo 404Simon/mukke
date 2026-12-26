@@ -1,0 +1,20 @@
+name: mukke-archive-keyring
+arch: all
+version: ${VERSION}
+version_schema: none
+section: misc
+maintainer: 404Simon <404Simon@users.noreply.github.com>
+homepage: https://github.com/404Simon/mukke
+license: MIT
+description: |
+  Signing key of the mukke package repository
+  Keeps the key up to date that apt uses to check mukke packages.
+
+contents:
+  - src: ${KEYRING}
+    dst: /usr/share/keyrings/mukke-archive-keyring.gpg
+    expand: true
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/doc/mukke-archive-keyring/copyright
+    file_info: { mode: 0644 }
