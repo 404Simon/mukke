@@ -9,6 +9,7 @@ const SHORTEST_PLAY: f64 = 100.0;
 const LEAD: f64 = 0.4;
 const GLIDE_BEATS: f64 = 32.0;
 const PLAIN_WASH: f64 = 8.0;
+const WASH_HANDOVER: f64 = 0.6;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -113,10 +114,10 @@ fn build(request: &Request, judge: &Judge, choice: &Choice) -> Transition {
     let beat = grid.interval;
     let start = grid.time_of(out - before);
     let length = beats as f64 * beat;
-    let handover = if look.style == Style::Loop {
-        length / 2.0
-    } else {
-        before as f64 * beat
+    let handover = match look.style {
+        Style::Loop => length / 2.0,
+        Style::Wash => length * WASH_HANDOVER,
+        _ => before as f64 * beat,
     };
     let fit = judge
         .fit
@@ -194,7 +195,7 @@ fn plain_wash(request: &Request, judge: &Judge) -> Transition {
         exit: Exit::Sink,
     };
     let beat = 0.5;
-    let handover = length * 0.6;
+    let handover = length * WASH_HANDOVER;
     let recipe = Recipe::new(
         look,
         &Timing {
@@ -350,6 +351,23 @@ mod tests {
             assert!(made.beat_matched);
             let ratio = made.rate * to / from;
             assert!([0.5, 1.0, 2.0].iter().any(|fit| (ratio - fit).abs() < 1e-6));
+        }
+    }
+
+    #[test]
+    fn a_cut_never_lands_on_a_silent_intro() {
+        let mut quiet = profile(100.0, 100);
+        quiet.energy[..8].fill(0.05);
+        quiet.sections = vec![0, 8 * BAR, 40 * BAR];
+        for style in [Style::Echo, Style::Roll, Style::Brake, Style::Cut] {
+            let made = plan(&Request {
+                style: Some(style),
+                ..request(profile(130.0, 100), quiet.clone())
+            });
+            assert!(
+                (made.entry - quiet.beats[8 * BAR]).abs() < 0.05,
+                "{style:?}"
+            );
         }
     }
 

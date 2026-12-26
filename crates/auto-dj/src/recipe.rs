@@ -4,6 +4,7 @@ use crate::choice::Style;
 use crate::profile::Jump;
 
 const CUT: f64 = 0.02;
+const WASH_ENTRY: f64 = 0.15;
 const ROLL: [f64; 10] = [2.0, 2.0, 1.0, 1.0, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25];
 const ROLL_BEATS: f64 = 8.0;
 const BRAKE_BEATS: f64 = 2.0;
@@ -98,7 +99,7 @@ impl Recipe {
             moves,
             enters_after: match look.style {
                 Style::Echo | Style::Roll | Style::Brake | Style::Cut => handover,
-                Style::Wash => length * 0.4,
+                Style::Wash => length * WASH_ENTRY,
                 _ => 0.0,
             },
             rolls,
@@ -164,8 +165,14 @@ fn entrance(look: Look, timing: &Timing) -> Vec<Move> {
         (Style::Wash, _) => moves(
             Deck::To,
             &[
-                (Control::Level, &[(length * 0.4, 0.0), (length, 1.0)]),
-                (Control::Filter, &[(length * 0.4, -0.4), (length, 0.0)]),
+                (
+                    Control::Level,
+                    &[(length * WASH_ENTRY, 0.0), (handover, 0.9), (length, 1.0)],
+                ),
+                (
+                    Control::Filter,
+                    &[(length * WASH_ENTRY, -0.4), (handover, 0.0)],
+                ),
             ],
         ),
         (_, Entrance::Full) => Vec::new(),
@@ -257,7 +264,7 @@ fn exit(look: Look, timing: &Timing) -> Vec<Move> {
         Style::Wash => moves(
             Deck::From,
             &[
-                (Control::Level, &[(length * 0.4, 1.0), (length, 0.0)]),
+                (Control::Level, &[(length / 2.0, 1.0), (length, 0.0)]),
                 (Control::Filter, &[(length * 0.3, 0.0), (length, 0.5)]),
                 (
                     Control::Reverb,
@@ -294,6 +301,7 @@ fn exit(look: Look, timing: &Timing) -> Vec<Move> {
 
 fn throw(look: Look, start: f64, end: f64) -> Vec<Move> {
     let middle = f64::midpoint(start, end);
+    let thinnest = if look.style.overlaps() { 0.8 } else { 0.55 };
     let tail = |peak: f64| [(middle, 0.0), (end - CUT, peak), (end, 0.0)];
     match look.exit {
         Exit::Echo => moves(
@@ -303,7 +311,7 @@ fn throw(look: Look, start: f64, end: f64) -> Vec<Move> {
         Exit::Thin => moves(
             Deck::From,
             &[
-                (Control::Filter, &[(start, 0.0), (end, 0.8)]),
+                (Control::Filter, &[(start, 0.0), (end, thinnest)]),
                 (Control::Echo, &tail(0.4)),
             ],
         ),

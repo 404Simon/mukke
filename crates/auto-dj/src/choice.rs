@@ -412,7 +412,11 @@ impl<'a> Judge<'a> {
             .iter()
             .filter(|line| **line < time(to, choice.entry) - LINE_EDGE)
             .count();
+        let quiet = 1.0
+            - to.energy_at(choice.lands)
+                .midpoint(to.energy_at(choice.lands + BAR));
         (if on_drop { 0.7 } else { 0.0 }) + (if new_section { 0.3 } else { 0.0 })
+            - quiet * 1.5
             - skipped * 0.02
             - if missed > 0 { 2.0 } else { 0.0 }
     }
