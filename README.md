@@ -14,6 +14,7 @@ Self-hosted music server with a web app, an Android app and a Linux desktop app.
 - Keeps your public SoundCloud likes in sync.
 - Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
 - Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.
+- Mixes songs like a DJ in the web player: beat matched blends, filters, echoes and drops, or take the crossfader yourself.
 - Moves playback between your devices.
 - Plays radios of songs that sound alike, judged by the audio itself.
 - Downloads songs to your phone or computer for offline play.
