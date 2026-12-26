@@ -1,0 +1,6 @@
+*
+!Cargo.toml
+!crates
+!apps/desktop
+!apps/web/public/icon.svg
+apps/desktop/target
