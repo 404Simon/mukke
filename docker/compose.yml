@@ -20,7 +20,7 @@ services:
       - ./music:/music
     networks:
       - default
-      - pangolin
+      - proxy
 
   analyser:
     image: ghcr.io/404simon/mukke-analyser:latest
@@ -41,5 +41,6 @@ services:
               capabilities: [gpu]
 
 networks:
-  pangolin:
+  proxy:
+    name: ${MUKKE_PROXY_NETWORK:-pangolin}
     external: true

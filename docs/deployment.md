@@ -11,13 +11,18 @@ You need Docker with Compose, and a reverse proxy that serves HTTPS and shares a
    sudo chown 1000:1000 data music
    ```
 
-2. Copy [compose.yml](../docker/compose.yml) into the folder. If your proxy's network is not called `pangolin`, change the name in both places.
+2. Download [compose.yml](../docker/compose.yml):
 
-3. Write the settings to `.env`, with your own domain:
+   ```sh
+   curl -fLO https://raw.githubusercontent.com/404Simon/mukke/main/docker/compose.yml
+   ```
+
+3. Write the settings to `.env`, with your own domain and the name of your proxy's Docker network:
 
    ```sh
    cat > .env <<END
    MUKKE_PUBLIC_URL=https://music.example.org
+   MUKKE_PROXY_NETWORK=pangolin
    MUKKE_ADMIN_USERNAME=admin
    MUKKE_ADMIN_PASSWORD=$(openssl rand -hex 16)
    END
