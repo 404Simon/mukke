@@ -225,7 +225,7 @@ impl<'a> Judge<'a> {
             ),
             (
                 Reason::EndsAbruptly,
-                style == Style::Loop && ends_abruptly(from),
+                !self.request.now && style == Style::Loop && ends_abruptly(from),
             ),
             (Reason::NewSection, from.sections.contains(&choice.out)),
             (Reason::EnergyRises, after > before + 0.15),
