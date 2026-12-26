@@ -1,4 +1,6 @@
 import { expect, test } from "vitest";
+import { DJ_OFF } from "./dj/types";
+import { stillDj } from "./fixtures/dj";
 import { player, setController } from "./player";
 import type { PlayerController, PlayerState } from "./types";
 
@@ -12,12 +14,14 @@ function fakeController(calls: string[]): PlayerController {
     shuffle: false,
     repeat: "off",
     eternal: { enabled: false, status: "off" },
+    dj: DJ_OFF,
     error: null,
   };
   const record = (name: string) => (..._args: unknown[]) => {
     calls.push(name);
   };
   return {
+    dj: stillDj,
     getState: () => state,
     subscribe: () => () => undefined,
     position: () => ({ positionMs: 0, durationMs: 0 }),

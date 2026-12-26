@@ -1,5 +1,10 @@
 import { store } from "../data/store";
 import { HttpAudioApi, type AudioApi } from "./api";
+import { AutoDj, type Playing } from "./dj/auto-dj";
+import { Booth } from "./dj/booth";
+import { Deck } from "./dj/deck";
+import { loadMixPlanner } from "./dj/planner";
+import { DJ_OFF, type DjControls } from "./dj/types";
 import { createPlanner, type EternalPlanner } from "./eternal/planner";
 import { EndlessScheduler } from "./eternal/scheduler";
 import { MediaSessionController } from "./media-session";
@@ -43,13 +48,15 @@ interface TrackChain {
   track: Track;
   trackGain: GainNode;
   crossfadeGain: GainNode;
-  mode: "element" | "decoded" | "eternal";
+  mode: "element" | "decoded" | "eternal" | "dj";
   element?: HTMLAudioElement;
   elementSource?: MediaElementAudioSourceNode;
   elementFade?: GainNode;
   buffer?: AudioBuffer;
   source?: AudioBufferSourceNode;
   decodedGain?: GainNode;
+  deck?: Deck;
+  itemId?: Id;
   scheduler?: EndlessScheduler;
   planner?: EternalPlanner;
   beats?: EternalBeat[];
@@ -110,6 +117,9 @@ export function findBeatIndex(beats: EternalBeat[], seconds: number): number {
 }
 
 export class Engine implements PlayerController {
+  readonly dj: DjControls;
+  private readonly autoDj: AutoDj;
+  private booth: Booth | undefined;
   private readonly api: AudioApi;
   private readonly listeners = new Set<(state: PlayerState) => void>();
   private readonly mediaSession: MediaSessionController;
@@ -171,8 +181,11 @@ export class Engine implements PlayerController {
       shuffle: false,
       repeat: "off",
       eternal: { enabled: false, status: "off" },
+      dj: DJ_OFF,
       error: null,
     };
+    this.autoDj = this.createAutoDj();
+    this.dj = this.createDjControls();
     this.mediaSession = new MediaSessionController(
       {
         play: () => this.play(),
@@ -506,6 +519,12 @@ export class Engine implements PlayerController {
       if (this.frozenChain === chain) this.frozenPositionMs = target;
       return;
     }
+    if (chain.deck !== undefined && this.context !== undefined) {
+      this.autoDj.seeked(() => chain.deck?.play(this.now, target / 1000, [[this.now, 1]]));
+      this.setMediaSessionPlayback();
+      if (this.frozenChain === chain) this.frozenPositionMs = target;
+      return;
+    }
     if (chain.mode === "element" && chain.element !== undefined) {
       this.cancelNextScheduled();
       chain.ended = false;
@@ -617,6 +636,7 @@ export class Engine implements PlayerController {
       if (this.state.playing) this.updatePrefetch();
       return;
     }
+    this.setAutoDj(false);
     this.patchEternal({
       enabled: true,
       status: "loading",
@@ -681,6 +701,9 @@ export class Engine implements PlayerController {
         positionMs: clamp((chain.offsetSeconds + elapsed) * 1000, 0, durationMs),
         durationMs,
       };
+    }
+    if (chain.deck !== undefined) {
+      return { positionMs: clamp(chain.deck.positionAt(this.now) * 1000, 0, durationMs), durationMs };
     }
     if (chain.mode === "eternal" && chain.scheduler !== undefined) {
       return {
@@ -908,6 +931,10 @@ export class Engine implements PlayerController {
     }
   }
 
+  private get now(): number {
+    return this.ensureContext().currentTime;
+  }
+
   private createChain(track: Track, albumMode: boolean): TrackChain {
     const context = this.ensureContext();
     const trackGain = context.createGain();
@@ -956,6 +983,8 @@ export class Engine implements PlayerController {
       chain.decodedGain = undefined;
     }
     this.releaseElement(chain);
+    chain.deck?.dispose();
+    chain.deck = undefined;
     if (chain.scheduler !== undefined) {
       chain.scheduler.stop();
       chain.scheduler = undefined;
@@ -1030,6 +1059,7 @@ export class Engine implements PlayerController {
 
   private invalidateNextPlan(): void {
     this.plannedNextIndex = undefined;
+    if (this.autoDj.mixing) return;
     this.cancelNextScheduled();
     this.pruneBuffers();
   }
@@ -1037,6 +1067,7 @@ export class Engine implements PlayerController {
   private leaveCurrent(): void {
     const chain = this.current;
     this.current = undefined;
+    this.autoDj.reset();
     this.interrupted = false;
     this.frozenChain = undefined;
     this.frozenPositionMs = undefined;
@@ -1097,6 +1128,7 @@ export class Engine implements PlayerController {
     const chain = this.createChain(track, this.albumMode ?? false);
     chain.startedAtMs = Date.now();
     chain.listenStartedAt = this.state.playing ? Date.now() : undefined;
+    chain.itemId = item.id;
     this.current = chain;
     void this.loadAlbumDetail(chain, track);
     this.setMediaSessionMetadata(track);
@@ -1116,7 +1148,7 @@ export class Engine implements PlayerController {
     }
     this.startElement(chain, track, startPositionMs, gen);
     this.setMediaSessionPlayback();
-    if (this.crossfadeSeconds > 0 || this.state.eternal.enabled) {
+    if (this.crossfadeSeconds > 0 || this.state.eternal.enabled || this.autoDj.enabled) {
       void this.decodeCurrent(gen, chain, track, startPositionMs);
     }
   }
@@ -1228,6 +1260,10 @@ export class Engine implements PlayerController {
     positionMs: number,
     fadeFromElement: boolean,
   ): void {
+    if (this.autoDj.enabled) {
+      this.startDeck(chain, buffer, positionMs);
+      return;
+    }
     const context = this.ensureContext();
     const maxOffset = Math.max(0, buffer.duration - 0.001);
     const offsetSeconds = clamp(positionMs / 1000, 0, maxOffset);
@@ -1247,31 +1283,149 @@ export class Engine implements PlayerController {
     chain.offsetSeconds = offsetSeconds;
     chain.endContextTime = when + Math.max(0, buffer.duration - offsetSeconds);
     source.onended = () => this.handleSourceEnded(chain, source);
-    if (fadeFromElement && chain.element !== undefined) {
-      const audio = chain.element;
-      const elementFade = chain.elementFade;
-      if (this.state.playing) {
-        gain.gain.setValueAtTime(0, when);
-        gain.gain.linearRampToValueAtTime(1, when + FAST_START_CROSSFADE_SECONDS);
-        if (elementFade !== undefined) {
-          elementFade.gain.cancelScheduledValues(when);
-          elementFade.gain.setValueAtTime(1, when);
-          elementFade.gain.linearRampToValueAtTime(0, when + FAST_START_CROSSFADE_SECONDS);
-        }
-        window.setTimeout(() => {
-          if (chain.element === audio) this.releaseElement(chain);
-        }, FAST_START_CROSSFADE_SECONDS * 1000);
-      } else {
-        this.releaseElement(chain);
-        gain.gain.value = 1;
-      }
+    if (fadeFromElement && chain.element !== undefined && this.state.playing) {
+      gain.gain.setValueAtTime(0, when);
+      gain.gain.linearRampToValueAtTime(1, when + FAST_START_CROSSFADE_SECONDS);
+      this.fadeOutElement(chain, when);
     } else {
       gain.gain.value = 1;
-      if (chain.element !== undefined) this.releaseElement(chain);
+      this.releaseElement(chain);
     }
     this.set({ buffering: false });
     this.setMediaSessionPlayback();
     this.updatePrefetch();
+  }
+
+  private fadeOutElement(chain: TrackChain, when: number): void {
+    const { element, elementFade } = chain;
+    if (elementFade !== undefined) {
+      elementFade.gain.cancelScheduledValues(when);
+      elementFade.gain.setValueAtTime(1, when);
+      elementFade.gain.linearRampToValueAtTime(0, when + FAST_START_CROSSFADE_SECONDS);
+    }
+    window.setTimeout(() => {
+      if (chain.element === element) this.releaseElement(chain);
+    }, FAST_START_CROSSFADE_SECONDS * 1000);
+  }
+
+  private startDeck(chain: TrackChain, buffer: AudioBuffer, positionMs: number): void {
+    const deck = new Deck(this.openBooth(), buffer);
+    deck.play(this.now, clamp(positionMs / 1000, 0, buffer.duration));
+    if (chain.element !== undefined && this.state.playing) this.fadeOutElement(chain, this.now);
+    else this.detachLinear(chain);
+    this.attachDeck(chain, deck);
+    this.retainBuffer(chain.track.id, buffer);
+    this.set({ buffering: false });
+    this.setMediaSessionPlayback();
+  }
+
+  private attachDeck(chain: TrackChain, deck: Deck): void {
+    chain.deck = deck;
+    chain.buffer = deck.buffer;
+    chain.mode = "dj";
+    chain.ended = false;
+    chain.pendingPositionMs = undefined;
+    deck.onEnded = () => {
+      if (!this.autoDj.deckEnded(deck)) this.handleTrackEnded(chain);
+    };
+  }
+
+  private openBooth(): Booth {
+    const context = this.ensureContext();
+    this.booth ??= new Booth(context, this.volumeNode ?? context.destination);
+    return this.booth;
+  }
+
+  private createAutoDj(): AutoDj {
+    const playing = (chain: TrackChain | undefined): Playing | null =>
+      chain?.deck === undefined || chain.itemId === undefined
+        ? null
+        : { itemId: chain.itemId, track: chain.track, deck: chain.deck };
+    return new AutoDj({
+      booth: () => this.openBooth(),
+      loadPlanner: loadMixPlanner,
+      playing: () => playing(this.current),
+      current: () => this.current?.track ?? null,
+      next: () => {
+        if (this.plannedNextIndex === undefined) {
+          this.plannedNextIndex = this.findNextPlayableIndex(this.state.queue.index, false);
+        }
+        return this.plannedNextIndex === null
+          ? null
+          : (this.state.queue.items[this.plannedNextIndex] ?? null);
+      },
+      skip: () => this.next(),
+      isMixable: (track) => track.durationMs <= this.decodeLimitMs,
+      isQueued: (itemId) => this.state.queue.items.some((item) => item.id === itemId),
+      loadTrack: (id) => this.resolveTrack(id),
+      loadProfile: (id) => this.api.fetchMix(id),
+      loadSungLines: async (track) => {
+        if (!track.hasLyrics) return [];
+        const lyrics = await this.api.fetchLyrics(track.id).catch(() => null);
+        if (!lyrics?.synced) return [];
+        return lyrics.lines.flatMap(({ timeMs, text }) =>
+          timeMs === null || timeMs === undefined || text.trim() === "" ? [] : [timeMs / 1000],
+        );
+      },
+      loadBuffer: async (track) => {
+        const buffer = this.getCachedBuffer(track.id) ?? (await this.decodeTrack(track));
+        this.retainBuffer(track.id, buffer);
+        return buffer;
+      },
+      fail: (item, error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        this.failedItems.add(item.id);
+        this.plannedNextIndex = undefined;
+        this.set({ error: messageOf(error) });
+      },
+      bringIn: ({ itemId, track, deck }) => {
+        const chain = this.createChain(track, false);
+        chain.itemId = itemId;
+        this.attachDeck(chain, deck);
+        this.nextScheduled = {
+          chain,
+          index: this.plannedNextIndex ?? this.state.queue.index,
+          trackId: track.id,
+          startContextTime: Number.POSITIVE_INFINITY,
+          endContextTime: Number.POSITIVE_INFINITY,
+        };
+      },
+      handOver: () => this.promoteNext(false),
+      sendAway: () => this.cancelNextScheduled(),
+      retire: () => this.releaseRetiring(),
+      changed: (dj) => this.set({ dj }),
+    });
+  }
+
+  private createDjControls(): DjControls {
+    const dj = this.autoDj;
+    return {
+      setEnabled: (on) => this.setAutoDj(on),
+      mixNow: () => dj.mixNow(),
+      keepGoing: () => dj.keepGoing(),
+      choose: (choice) => dj.choose(choice),
+      turn: (side, knob, value) => dj.turn(side, knob, value),
+      crossfade: (position) => dj.crossfade(position),
+      release: () => dj.release(),
+      read: () => dj.read(),
+    };
+  }
+
+  private setAutoDj(on: boolean): void {
+    if (this.autoDj.enabled === on) return;
+    if (on) this.setEternal(false);
+    const { positionMs } = this.position();
+    this.autoDj.setEnabled(on);
+    this.invalidateNextPlan();
+    this.releaseRetiring();
+    const chain = this.current;
+    if (chain === undefined || chain.ended) return;
+    if (chain.buffer !== undefined && chain.mode !== "element") {
+      this.detachLinear(chain);
+      this.startDecoded(chain, chain.buffer, positionMs, false);
+    } else if (on && chain.track.durationMs <= this.decodeLimitMs) {
+      void this.decodeCurrent(this.generation, chain, chain.track, positionMs);
+    }
   }
 
   private handleTrackFailure(
@@ -1362,11 +1516,13 @@ export class Engine implements PlayerController {
     this.current = chain;
     this.plannedNextIndex = undefined;
     this.pendingElementNext = undefined;
+    const queued = this.state.queue.items.findIndex((item) => item.id === chain.itemId);
+    const index = queued < 0 ? scheduled.index : queued;
     if (old !== undefined) {
       this.settleListen(old);
       this.reportPlay(old, true);
       old.ended = true;
-      if (this.state.shuffle && this.state.queue.index !== scheduled.index) {
+      if (this.state.shuffle && this.state.queue.index !== index) {
         this.shuffleHistory.push(this.state.queue.index);
       }
       if (expectedEnded) this.disposeChain(old);
@@ -1376,7 +1532,7 @@ export class Engine implements PlayerController {
     chain.listenStartedAt = this.state.playing ? Date.now() : undefined;
     this.pruneBuffers();
     this.set({
-      queue: { ...this.state.queue, index: scheduled.index },
+      queue: { ...this.state.queue, index },
       trackId: chain.track.id,
       buffering: false,
     });
@@ -1419,6 +1575,10 @@ export class Engine implements PlayerController {
     const chain = this.current;
     if (chain === undefined || chain.ended || !this.state.playing) return;
     if (chain.mode === "eternal") return;
+    if (this.autoDj.enabled) {
+      this.autoDj.tick();
+      return;
+    }
     this.updatePrefetch();
     const { prepared, beat } = this.state.eternal;
     if (prepared === undefined) return;
@@ -1431,6 +1591,7 @@ export class Engine implements PlayerController {
     if (chain === undefined || chain.mode === "eternal" || chain.ended) return;
     if (
       this.state.eternal.enabled ||
+      this.autoDj.enabled ||
       this.retiring.size > 0 ||
       this.nextScheduled !== undefined ||
       this.prefetchingItemId !== undefined
@@ -1844,6 +2005,8 @@ export class Engine implements PlayerController {
       }
       chain.decodedGain = undefined;
     }
+    chain.deck?.dispose();
+    chain.deck = undefined;
     if (chain.element !== undefined) this.releaseElement(chain);
   }
 

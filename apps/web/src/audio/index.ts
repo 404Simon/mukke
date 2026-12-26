@@ -5,6 +5,9 @@ export { applyAudioPreferences, DEFAULT_AUDIO_PREFERENCES, MAX_CROSSFADE_SECONDS
 export { replayGainFactor } from "./replaygain";
 export { nextTrackStart, startBufferSource } from "./schedule";
 export { player, setController } from "./player";
+export { crossfaderPosition } from "./dj/auto-dj";
+export { DJ_OFF, STYLES } from "./dj/types";
+export type * from "./dj/types";
 export type {
   Album,
   AlbumDetail,

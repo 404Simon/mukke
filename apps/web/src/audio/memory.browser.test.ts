@@ -110,6 +110,8 @@ function makeApi(ids: string[], audioUrl: string): AudioApi {
     audioUrl: () => audioUrl,
     artworkUrl: () => "",
     fetchEternal: () => Promise.resolve(loopingBeats(TRACK_SECONDS * 2)),
+    fetchMix: () => Promise.reject(new Error("no analysis")),
+    fetchLyrics: () => Promise.reject(new Error("no lyrics")),
     reportPlay: () => Promise.resolve(),
     fetchMe: () => Promise.resolve(null),
   };

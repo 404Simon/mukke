@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { AudioApi } from "./api";
 import { LocalController } from "./local-controller";
 import type { AlbumDetail, PlayReport, Track } from "./types";
+import { steadyProfile } from "./fixtures/dj";
 import { loopingBeats } from "./fixtures/eternal";
 
 function makeWave(seconds: number, rate: number, beat: boolean): { url: string; bytes: Uint8Array; durationMs: number } {
@@ -96,6 +97,8 @@ function makeApi(
     audioUrl: (track) => tracks.get(track.id)?.wave.url ?? "",
     artworkUrl: () => "",
     fetchEternal: () => Promise.resolve(loopingBeats(8)),
+    fetchMix: () => Promise.reject(new Error("no analysis")),
+    fetchLyrics: () => Promise.reject(new Error("no lyrics")),
     reportPlay: (report) => {
       reports.push(report);
       return Promise.resolve();
@@ -299,3 +302,41 @@ test("engine reports a play when a track is left after half its length", async (
   controller.destroy();
   URL.revokeObjectURL(wave.url);
 });
+
+test("auto DJ mixes into the next song, survives a seek and hands back a normal player", async () => {
+  const wave = makeWave(48, 22050, true);
+  const tracks = new Map(
+    ["dj-a", "dj-b", "dj-c"].map((id) => [id, { track: makeTrack(id, 48_000), wave }] as const),
+  );
+  const reports: PlayReport[] = [];
+  const api: AudioApi = { ...makeApi(tracks, reports), fetchMix: () => Promise.resolve(steadyProfile(200, 40)) };
+  const controller = new LocalController({ api });
+  const detail = (): string => JSON.stringify(controller.getState());
+  controller.playQueue(["dj-a", "dj-b", "dj-c"], 0);
+  controller.dj.setEnabled(true);
+  await waitFor(() => controller.getState().dj.status === "ready", 6000, detail);
+  expect(controller.getState().dj).toMatchObject({ from: "dj-a", to: "dj-b" });
+  controller.dj.choose({ style: "blend", length: "short" });
+  controller.dj.mixNow();
+  await waitFor(() => controller.getState().dj.status === "mixing", 6000, detail);
+  controller.seek(5000);
+  expect(controller.getState().trackId).toBe("dj-a");
+  expect(controller.position().positionMs).toBeCloseTo(5000, -3);
+  controller.dj.choose({ style: "cut" });
+  controller.dj.mixNow();
+  await waitFor(() => controller.getState().trackId === "dj-b", 8000, detail);
+  expect(controller.getState().queue.index).toBe(1);
+  await waitFor(() => controller.getState().dj.to === "dj-c" && controller.getState().dj.status === "ready", 8000, detail);
+  await waitFor(() => reports.length === 1);
+  expect(reports[0]).toMatchObject({ trackId: "dj-a", completed: true });
+  const before = controller.position().positionMs;
+  controller.dj.setEnabled(false);
+  expect(controller.getState().dj.status).toBe("off");
+  expect(Math.abs(controller.position().positionMs - before)).toBeLessThan(100);
+  await waitFor(() => controller.position().positionMs > before + 200);
+  controller.dj.setEnabled(true);
+  controller.setEternal(true);
+  expect(controller.getState().dj.enabled).toBe(false);
+  controller.destroy();
+  URL.revokeObjectURL(wave.url);
+}, 30_000);

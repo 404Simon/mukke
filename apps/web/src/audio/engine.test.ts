@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { HttpAudioApi, type AudioApi } from "./api";
+import { DJ_OFF } from "./dj/types";
+import { stillDj } from "./fixtures/dj";
 import { store } from "../data/store";
 import { Engine, type EngineOptions, PLAYBACK_BLOCKED } from "./engine";
 import type { ClientFrame, ServerFrame } from "../data/ws";
@@ -139,6 +141,8 @@ function makeApi(tracks: Map<string, Track>): AudioApi {
     audioUrl: () => "blob:fake",
     artworkUrl: () => "",
     fetchEternal: () => Promise.reject(new Error("no analysis")),
+    fetchMix: () => Promise.reject(new Error("no analysis")),
+    fetchLyrics: () => Promise.reject(new Error("no lyrics")),
     reportPlay: () => Promise.resolve(),
     fetchMe: () => Promise.resolve(null),
   };
@@ -436,6 +440,7 @@ describe("local track metadata", () => {
 
 describe("connect session controller", () => {
   class FakePlayerEngine {
+    dj = stillDj;
     state: PlayerState = {
       queue: { items: [{ id: "item-a", trackId: "track-a" }], index: 0, contextLabel: null },
       trackId: "track-a",
@@ -445,6 +450,7 @@ describe("connect session controller", () => {
       shuffle: false,
       repeat: "off",
       eternal: { enabled: false, status: "off" },
+      dj: DJ_OFF,
       error: null,
     };
     durationMs = 0;

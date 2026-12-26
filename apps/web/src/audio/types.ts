@@ -1,10 +1,12 @@
 import type { components } from "../api/schema";
+import type { DjControls, DjState } from "./dj/types";
 
 export type Id = components["schemas"]["Id"];
 export type Track = components["schemas"]["Track"];
 export type Album = components["schemas"]["Album"];
 export type Artist = components["schemas"]["Artist"];
 export type AlbumDetail = components["schemas"]["AlbumDetail"];
+export type Lyrics = components["schemas"]["Lyrics"];
 export type ReplayGain = components["schemas"]["ReplayGain"];
 
 export type ReplayGainMode = "track" | "album" | "auto" | "off";
@@ -45,10 +47,12 @@ export interface PlayerState {
   shuffle: boolean;
   repeat: RepeatMode;
   eternal: EternalState;
+  dj: DjState;
   error: string | null;
 }
 
 export interface PlayerController {
+  readonly dj: DjControls;
   getState(): PlayerState;
   subscribe(listener: (state: PlayerState) => void): () => void;
   position(): { positionMs: number; durationMs: number };

@@ -1,5 +1,6 @@
 import { store } from "../data/store";
-import type { AlbumDetail, Id, MeResponse, PlayReport, PreparedTrack, Track } from "./types";
+import type { Profile } from "./dj/types";
+import type { AlbumDetail, Id, Lyrics, MeResponse, PlayReport, PreparedTrack, Track } from "./types";
 
 export interface AudioApi {
   fetchTrack(id: Id): Promise<Track>;
@@ -8,6 +9,8 @@ export interface AudioApi {
   audioUrl(track: Track): string;
   artworkUrl(id: Id, size: number): string;
   fetchEternal(trackId: Id, threshold?: number, signal?: AbortSignal): Promise<PreparedTrack>;
+  fetchMix(trackId: Id): Promise<Profile>;
+  fetchLyrics(trackId: Id): Promise<Lyrics>;
   reportPlay(report: PlayReport): Promise<void>;
   fetchMe(): Promise<MeResponse | null>;
 }
@@ -61,6 +64,14 @@ export class HttpAudioApi implements AudioApi {
   fetchEternal(trackId: Id, threshold?: number, signal?: AbortSignal): Promise<PreparedTrack> {
     const query = threshold === undefined ? "" : `?threshold=${threshold}`;
     return this.json(`/media/tracks/${encodeURIComponent(trackId)}/eternal${query}`, { signal });
+  }
+
+  fetchMix(trackId: Id): Promise<Profile> {
+    return this.json(`/media/tracks/${encodeURIComponent(trackId)}/mix`);
+  }
+
+  fetchLyrics(trackId: Id): Promise<Lyrics> {
+    return this.json(`/tracks/${encodeURIComponent(trackId)}/lyrics`);
   }
 
   async reportPlay(report: PlayReport): Promise<void> {

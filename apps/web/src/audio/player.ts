@@ -6,6 +6,9 @@ let active: PlayerController = new LocalController();
 applyAudioPreferences(active);
 
 export const player: PlayerController = {
+  get dj() {
+    return active.dj;
+  },
   getState: () => active.getState(),
   subscribe: (listener) => active.subscribe(listener),
   position: () => active.position(),
