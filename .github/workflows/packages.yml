@@ -1,0 +1,147 @@
+name: packages
+on:
+  pull_request:
+    paths:
+      - .github/workflows/packages.yml
+      - apps/desktop/linux/**
+      - docker/desktop.Dockerfile*
+      - docker/packages.Dockerfile*
+      - packaging/**
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      commit:
+        type: string
+        required: true
+    secrets:
+      PACKAGE_SIGNING_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+      - id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/desktop/Cargo.toml)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ARCHIVE=mukke-desktop-v$version-linux-x86_64" >> "$GITHUB_ENV"
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Use the release signing key
+        if: inputs.tag
+        run: printenv KEY > "$RUNNER_TEMP/signing-key"
+        env:
+          KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+      - name: Use a throwaway signing key
+        if: ${{ !inputs.tag }}
+        run: |
+          gpg --batch --passphrase '' --quick-gen-key test ed25519 cert never
+          key=$(gpg --list-keys --with-colons test | awk -F: '$1 == "fpr" { print $10; exit }')
+          gpg --batch --passphrase '' --quick-add-key "$key" ed25519 sign never
+          gpg --batch --armor --export-secret-subkeys > "$RUNNER_TEMP/signing-key"
+      - run: docker build --file docker/desktop.Dockerfile --output "$RUNNER_TEMP/$ARCHIVE" .
+      - name: Download the previous packages
+        if: inputs.tag
+        run: |
+          mkdir "$RUNNER_TEMP/previous"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=3" --jq '
+            .[] | select(.tag_name != env.TAG) | .assets[]
+            | select(.name | test("\\.(deb|rpm)$")) | .browser_download_url
+          ' | xargs --no-run-if-empty -n 1 curl --fail --silent --show-error --location --remote-name --output-dir "$RUNNER_TEMP/previous"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+      - run: |
+          mkdir -p "$RUNNER_TEMP"/{none,previous,release}
+          build() {
+              docker build \
+                  --file docker/packages.Dockerfile \
+                  --build-context "archive=$RUNNER_TEMP/$ARCHIVE" \
+                  --build-context "previous=$RUNNER_TEMP/$2" \
+                  --build-arg "VERSION=$1" \
+                  --build-arg SOURCE_DATE_EPOCH \
+                  --secret "id=signing-key,src=$RUNNER_TEMP/signing-key" \
+                  --output "$RUNNER_TEMP/$3" .
+          }
+          build 0.0.1 none older
+          build "$VERSION" previous newer
+          tar -czf "$RUNNER_TEMP/release/$ARCHIVE.tar.gz" -C "$RUNNER_TEMP" "$ARCHIVE"
+          cp "$RUNNER_TEMP"/newer/{deb/pool,rpm}/mukke[_-]"$VERSION"-* "$RUNNER_TEMP/release"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packages
+          path: |
+            ${{ runner.temp }}/older
+            ${{ runner.temp }}/newer
+            ${{ runner.temp }}/release
+          compression-level: 0
+          retention-days: 1
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['debian:12', 'debian:13', 'ubuntu:24.04', 'ubuntu:26.04', 'fedora:44', 'fedora:45']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+      - run: |
+          docker run --rm \
+              --volume "$RUNNER_TEMP/packages:/packages:ro" \
+              --volume "$PWD/packaging:/packaging:ro" \
+              "$IMAGE" /packaging/test.sh /packages/older /packages/newer "$VERSION"
+        env:
+          IMAGE: ${{ matrix.image }}
+          VERSION: ${{ needs.build.outputs.version }}
+
+  publish:
+    needs: test
+    if: inputs.tag
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+      pages: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: packages
+          path: packages
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: packages/release/*
+      - run: gh release upload "$TAG" packages/release/* --clobber
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: packages/newer
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

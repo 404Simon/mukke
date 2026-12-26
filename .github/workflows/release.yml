@@ -98,22 +98,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  desktop:
+  packages:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
-    runs-on: ubuntu-latest
     permissions:
+      attestations: write
       contents: write
-    env:
-      TAG: ${{ needs.release-please.outputs.tag }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ needs.release-please.outputs.commit }}
-      - run: |
-          name="mukke-desktop-$TAG-linux-x86_64"
-          docker build --file docker/desktop.Dockerfile --output "$RUNNER_TEMP/$name" .
-          tar -czf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP" "$name"
-      - run: gh release upload "$TAG" "$RUNNER_TEMP/mukke-desktop-$TAG-linux-x86_64.tar.gz" --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
+      id-token: write
+      pages: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+      commit: ${{ needs.release-please.outputs.commit }}
+    secrets:
+      PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
