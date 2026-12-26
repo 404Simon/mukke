@@ -101,6 +101,8 @@ function withoutBeats(track: Track): Profile {
     introEnd: 0,
     outroStart: 0,
     sections: [],
+    drops: [],
+    breaks: [],
     energy: [],
     loops: [],
   };

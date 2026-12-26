@@ -1,11 +1,12 @@
 use eternal_core::{Analysis, Audio, Beat, BranchGraph};
 use serde::{Deserialize, Serialize};
 
+use crate::drive::drive;
 use crate::harmony::Key;
 use crate::pitch::pitch_classes;
 use crate::structure::Structure;
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const BAR: usize = 4;
 
 const SHORTEST_LOOP: usize = 4 * BAR;
@@ -36,6 +37,8 @@ pub struct Profile {
     pub intro_end: usize,
     pub outro_start: usize,
     pub sections: Vec<usize>,
+    pub drops: Vec<usize>,
+    pub breaks: Vec<usize>,
     pub energy: Vec<f32>,
     pub loops: Vec<Jump>,
 }
@@ -43,7 +46,7 @@ pub struct Profile {
 impl Profile {
     pub fn new(audio: &Audio, analysis: &Analysis, graph: &BranchGraph) -> Self {
         let beats = &analysis.beats;
-        let structure = Structure::of(beats);
+        let structure = Structure::of(beats, &drive(audio, beats));
         let interval = average_interval(beats);
         Self {
             duration: analysis.duration,
@@ -55,6 +58,8 @@ impl Profile {
             intro_end: structure.intro_end,
             outro_start: structure.outro_start,
             sections: structure.sections,
+            drops: structure.drops,
+            breaks: structure.breaks,
             energy: structure.energy,
             loops: loops(beats, graph),
         }
@@ -195,6 +200,8 @@ pub(crate) mod tests {
             intro_end: 8 * BAR,
             outro_start: (bars - 8) * BAR,
             sections: vec![8 * BAR, (bars / 2) * BAR, (bars - 8) * BAR],
+            drops: Vec::new(),
+            breaks: Vec::new(),
             energy: vec![1.0; bars],
             loops: Vec::new(),
         }

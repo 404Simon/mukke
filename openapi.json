@@ -3536,6 +3536,8 @@
           "introEnd",
           "outroStart",
           "sections",
+          "drops",
+          "breaks",
           "energy",
           "loops"
         ],
@@ -3545,6 +3547,20 @@
             "items": {
               "type": "number",
               "format": "double"
+            }
+          },
+          "breaks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "drops": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "duration": {

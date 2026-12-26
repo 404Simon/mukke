@@ -37,6 +37,8 @@ export function steadyProfile(tempo: number, bars: number): Profile {
     introEnd: 16,
     outroStart: bars * 4 - 16,
     sections: Array.from({ length: Math.floor(bars / 8) }, (_, section) => section * 32),
+    drops: [Math.floor(bars / 2) * 4],
+    breaks: [],
     energy: Array.from({ length: bars }, () => 0.8),
     loops: [],
   };
