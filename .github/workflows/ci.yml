@@ -27,7 +27,7 @@ jobs:
         with:
           filters: |
             rust: ['crates/**', 'Cargo.*', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
-            web: ['apps/web/**', 'openapi.json', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
+            web: ['apps/web/**', 'openapi.json', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'crates/auto-dj/**', 'rust-toolchain.toml']
             android: ['apps/android/**', 'crates/eternal-jni/**', 'crates/eternal-walk/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
             desktop: ['apps/desktop/**', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 

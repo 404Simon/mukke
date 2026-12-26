@@ -8,6 +8,7 @@ RUN rustup target add wasm32-unknown-unknown
 ADD --checksum=sha256:2de6f571dc0dcaa5e141930310b2ac63be16d93712f74897c110399a16203adf --unpack=true \
     https://github.com/wasm-bindgen/wasm-pack/releases/download/v0.15.2/wasm-pack-v0.15.2-x86_64-unknown-linux-musl.tar.gz /opt
 COPY Cargo.toml Cargo.lock ./
+COPY crates/auto-dj crates/auto-dj
 COPY crates/eternal-wasm crates/eternal-wasm
 RUN /opt/wasm-pack-v0.15.2-x86_64-unknown-linux-musl/wasm-pack build crates/eternal-wasm --release --target web --out-dir /out
 

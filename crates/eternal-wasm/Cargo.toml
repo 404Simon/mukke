@@ -9,6 +9,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+auto-dj.workspace = true
 eternal-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -1,3 +1,5 @@
+mod mix;
+
 use eternal_core::{BranchGraph, PlaybackPlanner};
 use wasm_bindgen::prelude::*;
 
