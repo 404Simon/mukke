@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
@@ -9,7 +10,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, anyhow, bail};
 
 use crate::paths;
-use crate::protocol::{Envelope, Event, Frame, Request, Response};
+use crate::protocol::{Envelope, Event, Frame, Request, Response, version};
 
 #[cfg(unix)]
 pub type Stream = std::os::unix::net::UnixStream;
@@ -29,7 +30,7 @@ pub struct Client {
 
 impl Client {
     pub fn connect(on_event: impl FnMut(Event) + Send + 'static) -> Result<Self> {
-        Self::over(open()?, on_event)
+        Self::over(agree(open()?)?, on_event)
     }
 
     pub fn connect_or_start(on_event: impl FnMut(Event) + Send + 'static) -> Result<Self> {
@@ -37,7 +38,7 @@ impl Client {
             Ok(stream) => stream,
             Err(_) => start()?,
         };
-        Self::over(stream, on_event)
+        Self::over(agree(stream)?, on_event)
     }
 
     pub fn over(stream: Stream, mut on_event: impl FnMut(Event) + Send + 'static) -> Result<Self> {
@@ -83,12 +84,16 @@ impl Client {
         on_answer: impl FnOnce(Answer) + Send + 'static,
     ) -> Result<()> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let mut line = serde_json::to_vec(&Envelope { id, request })?;
-        line.push(b'\n');
         lock(&self.waiting).insert(id, Box::new(on_answer));
-        lock(&self.stream).write_all(&line)?;
-        Ok(())
+        write(&lock(&self.stream), id, request)
     }
+}
+
+fn write(mut stream: &Stream, id: u64, request: Request) -> Result<()> {
+    let mut line = serde_json::to_vec(&Envelope { id, request })?;
+    line.push(b'\n');
+    stream.write_all(&line)?;
+    Ok(())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -99,14 +104,44 @@ fn open() -> Result<Stream> {
     Ok(Stream::connect(paths::socket()?)?)
 }
 
-fn start() -> Result<Stream> {
+fn agree(stream: Stream) -> Result<Stream> {
+    if is_welcome(&stream)? {
+        return Ok(stream);
+    }
+    let updated = wait_for_daemon()?;
+    if is_welcome(&updated)? {
+        return Ok(updated);
+    }
+    bail!("an older mukke daemon is still running, stop it with: pkill -x mukke");
+}
+
+fn is_welcome(stream: &Stream) -> Result<bool> {
+    let hello = Request::Hello {
+        version: version(),
+        program: daemon_program()?,
+    };
+    write(stream, 0, hello)?;
+    let mut line = String::new();
+    if BufReader::new(stream).read_line(&mut line)? == 0 {
+        return Ok(false);
+    }
+    match serde_json::from_str(&line)? {
+        Frame::Reply { result, .. } => result.map(|_| true).map_err(|message| anyhow!(message)),
+        Frame::Event(_) => bail!("unexpected answer from the daemon"),
+    }
+}
+
+fn daemon_program() -> Result<PathBuf> {
     let sibling = std::env::current_exe()?.with_file_name("mukke");
-    let program = if sibling.exists() {
+    Ok(if sibling.exists() {
         sibling
     } else {
         "mukke".into()
-    };
-    let mut command = Command::new(program);
+    })
+}
+
+fn start() -> Result<Stream> {
+    let mut command = Command::new(daemon_program()?);
     command
         .arg("daemon")
         .stdin(Stdio::null())
@@ -115,6 +150,10 @@ fn start() -> Result<Stream> {
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut command, 0);
     command.spawn().context("could not start the daemon")?;
+    wait_for_daemon()
+}
+
+fn wait_for_daemon() -> Result<Stream> {
     let deadline = Instant::now() + START_TIMEOUT;
     while Instant::now() < deadline {
         if let Ok(stream) = open() {

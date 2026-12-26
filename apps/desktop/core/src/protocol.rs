@@ -9,11 +9,18 @@ use mukke_api::ingest::IngestJob;
 use mukke_api::library::ScanStatus;
 use mukke_api::media::EternalTrack;
 use mukke_api::realtime::{OnlineDevice, Queue, QueueOp, RepeatMode};
+use semver::Version;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::library::LibraryData;
+
+pub fn version() -> Version {
+    env!("CARGO_PKG_VERSION")
+        .parse()
+        .expect("cargo checks the version")
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Control {
@@ -57,6 +64,10 @@ pub enum Method {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Request {
+    Hello {
+        version: Version,
+        program: PathBuf,
+    },
     Subscribe,
     Status,
     Library,
