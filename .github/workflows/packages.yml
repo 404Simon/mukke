@@ -16,6 +16,8 @@ on:
         type: string
         required: true
     secrets:
+      AUR_SSH_KEY:
+        required: true
       PACKAGE_SIGNING_KEY:
         required: true
 
@@ -115,8 +117,36 @@ jobs:
           IMAGE: ${{ matrix.image }}
           VERSION: ${{ needs.build.outputs.version }}
 
+  test-aur:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+      - run: |
+          docker run --rm \
+              --volume "$RUNNER_TEMP/packages/release:/release:ro" \
+              --volume "$RUNNER_TEMP/aur:/aur" \
+              --volume "$PWD:/src:ro" \
+              --workdir /src \
+              archlinux:base-devel packaging/aur.sh "/release/mukke_$VERSION-1_amd64.deb" "$VERSION" /aur
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: aur
+          path: ${{ runner.temp }}/aur
+          include-hidden-files: true
+          retention-days: 1
+
   publish:
-    needs: test
+    needs: [test, test-aur]
     if: inputs.tag
     runs-on: ubuntu-latest
     environment:
@@ -145,3 +175,28 @@ jobs:
           path: packages/newer
       - id: pages
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
+
+  publish-aur:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: aur
+          path: aur
+      - run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/key"
+          printenv KEY > "$RUNNER_TEMP/key"
+          echo "$HOST_KEY" > "$RUNNER_TEMP/known_hosts"
+          git clone ssh://aur@aur.archlinux.org/mukke-bin.git
+          cp aur/PKGBUILD aur/.SRCINFO mukke-bin
+          cd mukke-bin
+          git add PKGBUILD .SRCINFO
+          git diff --cached --quiet && exit
+          git -c user.name=404Simon -c user.email=404Simon@users.noreply.github.com commit -m "Update to $VERSION"
+          git push origin HEAD:master
+        env:
+          GIT_SSH_COMMAND: ssh -i ${{ runner.temp }}/key -o UserKnownHostsFile=${{ runner.temp }}/known_hosts
+          HOST_KEY: aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN
+          KEY: ${{ secrets.AUR_SSH_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
