@@ -621,3 +621,50 @@ fn a_created_pin_is_shown_with_its_qr_code() {
     let done = bench.element("pin-done").expect("done");
     assert!(done.rect[1] + done.rect[3] <= SIZES[0].1, "{:?}", done.rect);
 }
+
+#[test]
+fn login_sends_the_http_headers() {
+    let token = &*"x".repeat(60);
+    let mut bench = Bench::new(SIZE);
+    bench.receive(Event::Account(None));
+    bench.rt.click("login-server");
+    bench.write("music.example.org");
+    for (index, (name, value)) in [("X-Id", "id"), ("X-Token", token), ("X-Old", "")]
+        .into_iter()
+        .enumerate()
+    {
+        bench.rt.click("login-add-header");
+        bench.settle();
+        bench.rt.click(&format!("login-header-{index}"));
+        bench.write(name);
+        bench.press(Key::Tab);
+        bench.write(value);
+    }
+    let edge = |key: &str| {
+        let [x, _, width, _] = bench.element(key).expect(key).rect;
+        x + width
+    };
+    assert!((edge("remove-header-1") - edge("login-server")).abs() < 0.5);
+    bench.rt.click("remove-header-2");
+    bench.settle();
+    assert_eq!(bench.problems(), Vec::<String>::new());
+    bench.requests();
+    bench.rt.click("login-header-0");
+    bench.press(Key::Enter);
+    let sent = bench
+        .requests()
+        .into_iter()
+        .find_map(|request| match request {
+            Request::Login { headers, .. } => Some(headers),
+            _ => None,
+        });
+    let expected = [("X-Id", "id"), ("X-Token", token)];
+    assert_eq!(
+        sent,
+        Some(
+            expected
+                .map(|(name, value)| (name.to_owned(), value.to_owned()))
+                .into()
+        )
+    );
+}

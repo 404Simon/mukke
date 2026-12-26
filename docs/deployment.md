@@ -34,6 +34,8 @@ You need Docker with Compose, and a reverse proxy that serves HTTPS and shares a
 
 The server reads the admin login only while the database has no users. Changing `.env` later does not change the password.
 
+The apps can send custom HTTP headers, so you don't have to disable authentication in a reverse proxy like Pangolin. Add them on the login screen or with `mukke login -H 'Name: value'`.
+
 ## Update
 
 ```sh

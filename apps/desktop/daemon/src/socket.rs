@@ -79,6 +79,10 @@ async fn converse(
         return Ok(());
     };
     let mut request = url.as_str().into_client_request()?;
+    let headers = login
+        .headers()
+        .map_err(|error| Error::Io(std::io::Error::other(error)))?;
+    request.headers_mut().extend(headers);
     let bearer = HeaderValue::from_str(&format!("Bearer {}", login.token))
         .map_err(|error| Error::HttpFormat(error.into()))?;
     request.headers_mut().insert(header::AUTHORIZATION, bearer);

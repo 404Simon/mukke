@@ -24,6 +24,7 @@ val AppJson = Json {
 }
 
 private val CONNECT_TIMEOUT = 5.seconds
+private const val GATEWAY_REFUSED = "The proxy in front of the server refused access. Check the HTTP headers."
 private const val UNEXPECTED_ANSWER = "This is not a mukke server"
 
 class ApiException(val status: Int, message: String) : Exception(message)
@@ -34,14 +35,17 @@ private data class ErrorBody(val error: ErrorDetail)
 @Serializable
 private data class ErrorDetail(val message: String)
 
-class Api(private val account: Stored<Account?>) {
+class Api(private val account: Stored<Account?>, private val gateway: Stored<Gateway?>) {
     private val reachable = MutableStateFlow(true)
     val online: StateFlow<Boolean> = reachable
 
     val http = OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT)
         .addInterceptor(::authorize)
+        .addNetworkInterceptor { it.proceed(admit(it.request())) }
         .build()
+
+    fun admit(request: Request) = gateway.value?.admit(request) ?: request
 
     fun markOffline() {
         reachable.value = false
@@ -84,7 +88,7 @@ class Api(private val account: Stored<Account?>) {
     private fun errorMessage(response: Response): String = try {
         AppJson.decodeFromString<ErrorBody>(response.body.string()).error.message
     } catch (_: SerializationException) {
-        "The server answered with ${response.code}"
+        if (response.code == 401 || response.code == 403) GATEWAY_REFUSED else "The server answered with ${response.code}"
     }
 
     private fun authorize(chain: Interceptor.Chain): Response {

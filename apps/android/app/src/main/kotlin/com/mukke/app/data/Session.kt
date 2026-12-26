@@ -8,19 +8,30 @@ import okhttp3.Request
 class Session(
     private val api: Api,
     private val account: Stored<Account?>,
+    private val gateway: Stored<Gateway?>,
     private val settings: Stored<Settings>,
     private val wipe: suspend () -> Unit,
 ) {
     private val deviceName get() = settings.value.deviceName
 
-    suspend fun connect(address: String): HttpUrl {
+    suspend fun connect(address: String, headers: Map<String, String>): HttpUrl {
         val server = parseServerAddress(address) ?: throw IOException("That is not a valid address")
-        return api.execute(Request.Builder().url(api.endpoint(server, VERSION_PATH)).build()) { response ->
+        val previous = gateway.value
+        gateway.update { Gateway(server.host, headers) }
+        try {
+            return find(server)
+        } catch (error: Exception) {
+            gateway.update { previous }
+            throw error
+        }
+    }
+
+    private suspend fun find(server: HttpUrl): HttpUrl =
+        api.execute(Request.Builder().url(api.endpoint(server, VERSION_PATH)).build()) { response ->
             val _ = AppJson.decodeFromString<VersionInfo>(response.body.string())
             val reached = response.request.url
             reached.newBuilder().encodedPath(reached.encodedPath.removeSuffix("api/v1/$VERSION_PATH")).build()
         }
-    }
 
     suspend fun login(server: HttpUrl, username: String, password: String) =
         start(server, api.exchange("POST", api.endpoint(server, "auth/login"), LoginRequest(username, password, deviceName)))
@@ -47,6 +58,7 @@ class Session(
         } catch (_: ApiException) {
         }
         account.update { null }
+        gateway.update { null }
         wipe()
     }
 

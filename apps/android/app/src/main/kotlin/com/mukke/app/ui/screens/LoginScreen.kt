@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -35,9 +37,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.mukke.app.MukkeApp
+import com.mukke.app.data.headerProblem
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.Field
+import com.mukke.app.ui.IconAction
 import com.mukke.app.ui.LocalPalette
 import com.mukke.app.ui.PasswordField
 import com.mukke.app.ui.Pill
@@ -50,12 +56,25 @@ private const val PIN_LENGTH = 8
 
 private enum class Step { SERVER, ACCOUNT, GUEST }
 
+private class HeaderFields(name: String = "", value: String = "") {
+    val name = TextFieldState(name)
+    val value = TextFieldState(value)
+}
+
+private fun List<HeaderFields>.toMap() =
+    associate { it.name.text.trim().toString() to it.value.text.trim().toString() }.filter { it.key != "" || it.value != "" }
+
 @Composable
 fun LoginScreen(app: MukkeApp) {
     val scope = rememberCoroutineScope()
     val submission = remember { Submission(scope, "No mukke server answers at this address") }
     val known = remember { app.account.value }
     val address = rememberTextFieldState(known?.server?.trimEnd('/').orEmpty())
+    val headers = remember {
+        mutableStateListOf<HeaderFields>().apply {
+            app.gateway.value?.headers?.forEach { (name, value) -> add(HeaderFields(name, value)) }
+        }
+    }
     var server by rememberSaveable { mutableStateOf(known?.server) }
     var step by rememberSaveable { mutableStateOf(if (known == null) Step.SERVER else Step.ACCOUNT) }
     val go = { next: Step ->
@@ -82,9 +101,10 @@ fun LoginScreen(app: MukkeApp) {
             Arrangement.spacedBy(12.dp),
         ) {
             when (step) {
-                Step.SERVER -> ServerStep(address, submission) {
-                    submission.run {
-                        server = app.session.connect(address.text.toString()).toString()
+                Step.SERVER -> ServerStep(address, headers, submission) {
+                    submission.error = headerProblem(headers.toMap())
+                    if (submission.error == null) submission.run {
+                        server = app.session.connect(address.text.toString(), headers.toMap()).toString()
                         go(Step.ACCOUNT)
                     }
                 }
@@ -112,7 +132,12 @@ private fun Heading(title: String, description: String) {
 }
 
 @Composable
-private fun ServerStep(address: TextFieldState, submission: Submission, submit: () -> Unit) {
+private fun ServerStep(
+    address: TextFieldState,
+    headers: MutableList<HeaderFields>,
+    submission: Submission,
+    submit: () -> Unit,
+) {
     Heading("Your server", "Enter the address of your mukke server.")
     Field(
         address,
@@ -122,6 +147,13 @@ private fun ServerStep(address: TextFieldState, submission: Submission, submit: 
         action = ImeAction.Go,
         onAction = submit,
     )
+    headers.forEach { header ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Field(header.name, "Header", Modifier.weight(1f), label = "Header name")
+            Field(header.value, "Value", Modifier.weight(1f), label = "Header value")
+            IconAction(Lucide.X, "Remove header", { headers.remove(header) })
+        }
+    }
     Problem(submission.error)
     Pill(
         "Connect",
@@ -131,6 +163,7 @@ private fun ServerStep(address: TextFieldState, submission: Submission, submit: 
         enabled = address.text.isNotBlank(),
         busy = submission.busy,
     )
+    Pill("Add HTTP header", { headers.add(HeaderFields()) }, Modifier.fillMaxWidth(), style = ButtonStyle.GHOST)
 }
 
 @Composable
@@ -152,7 +185,7 @@ private fun AccountStep(
     Problem(submission.error)
     Pill("Sign in", login, Modifier.fillMaxWidth(), large = true, enabled = ready, busy = submission.busy)
     Pill("Continue as guest", guest, Modifier.fillMaxWidth(), style = ButtonStyle.OUTLINE, large = true)
-    Pill("Use another server", changeServer, Modifier.fillMaxWidth(), style = ButtonStyle.GHOST)
+    Pill("Change server", changeServer, Modifier.fillMaxWidth(), style = ButtonStyle.GHOST)
 }
 
 @Composable
