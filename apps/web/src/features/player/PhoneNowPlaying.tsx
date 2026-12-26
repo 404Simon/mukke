@@ -1,4 +1,4 @@
-import { AudioLines, ChevronDown, ListMusic, MicVocal, Waypoints } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, ListMusic, MicVocal, Waypoints } from "lucide-react";
 import { useState, type RefObject } from "react";
 import { Button } from "../../ui/button";
 import { useSwipeDismiss } from "../../ui/swipe-dismiss";
@@ -7,15 +7,15 @@ import { Cover } from "../playlists/Cover";
 import { EternalButton, RepeatButton, ShuffleButton, ToggleButton } from "./ModeButtons";
 import { NowPlayingTitle } from "./NowPlayingTitle";
 import { useSimilarityAvailable } from "../library/similar";
-import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
+import { DjTab, EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 import { usePlayerSelector } from "./player-hooks";
 import { SeekBar } from "./SeekBar";
 import { useCurrentTrack } from "./TrackInfo";
 import { Transport } from "./Transport";
 
-type View = "cover" | "lyrics" | "similar" | "eternal" | "queue";
+type View = "cover" | "lyrics" | "dj" | "similar" | "eternal" | "queue";
 
-const STAGES = { lyrics: LyricsTab, similar: SimilarTab, eternal: EternalTab };
+const STAGES = { lyrics: LyricsTab, dj: DjTab, similar: SimilarTab, eternal: EternalTab };
 
 export function PhoneNowPlaying({
   sheetRef,
@@ -26,6 +26,7 @@ export function PhoneNowPlaying({
 }) {
   const { track, artworkId, album } = useCurrentTrack();
   const contextLabel = usePlayerSelector((state) => state.queue.contextLabel);
+  const mixing = usePlayerSelector((state) => state.dj.enabled);
   const [view, setView] = useState<View>("cover");
   const swipe = useSwipeDismiss({ axis: "y", direction: 1, targetRef: sheetRef, onClose });
   const similarity = useSimilarityAvailable();
@@ -99,6 +100,13 @@ export function PhoneNowPlaying({
             pressed={view === "lyrics"}
             icon={MicVocal}
             onClick={() => toggle("lyrics")}
+          />
+          <ToggleButton
+            data-testid="now-playing-dj"
+            label="Auto DJ"
+            pressed={view === "dj" || mixing}
+            icon={Disc3}
+            onClick={() => toggle("dj")}
           />
           {similarity && (
             <ToggleButton

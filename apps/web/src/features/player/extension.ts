@@ -1,5 +1,6 @@
 import {
   AudioLines,
+  Disc3,
   FastForward,
   Infinity as InfinityIcon,
   ListMusic,
@@ -12,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
   X,
+  Zap,
 } from "lucide-react";
 import { createElement, lazy, Suspense } from "react";
 import { player } from "../../audio";
@@ -19,7 +21,7 @@ import type { Command, Extension, KeyBinding } from "../../shell/extension";
 import { useShellUi } from "../../shell/ui-state";
 import { openNowPlayingView } from "./navigation";
 import { useSimilarityAvailable } from "../library/similar";
-import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
+import { DjTab, EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 
 const PlayerBar = lazy(() => import("./PlayerBar"));
 const PlayerHost = lazy(() => import("./PlayerHost"));
@@ -133,6 +135,31 @@ const commands: Command[] = [
     run: () => player.setEternal(!player.getState().eternal.enabled),
   },
   {
+    id: "player.toggle-dj",
+    title: "Toggle auto DJ",
+    section: "Player",
+    keywords: ["mix", "transitions", "crossfade"],
+    icon: Disc3,
+    shortcut: "m",
+    run: () => player.dj.setEnabled(!player.getState().dj.enabled),
+  },
+  {
+    id: "player.mix-now",
+    title: "Mix into the next song now",
+    section: "Player",
+    keywords: ["auto dj", "transition"],
+    icon: Zap,
+    run: () => player.dj.mixNow(),
+  },
+  {
+    id: "player.open-dj",
+    title: "Open auto DJ",
+    section: "Player",
+    keywords: ["mix", "crossfader", "effects"],
+    icon: Disc3,
+    run: () => useShellUi.getState().openRightPanel("dj"),
+  },
+  {
     id: "player.open-full",
     title: "Open full player",
     section: "Player",
@@ -207,6 +234,7 @@ const keybindings: KeyBinding[] = [
   { id: "player.shuffle", keys: "x", scope: "player", command: "player.toggle-shuffle" },
   { id: "player.repeat", keys: "z", scope: "player", command: "player.cycle-repeat" },
   { id: "player.eternal", keys: "e", scope: "player", command: "player.toggle-eternal" },
+  { id: "player.dj", keys: "m", scope: "player", command: "player.toggle-dj" },
 ];
 
 const extension: Extension = {
@@ -215,6 +243,7 @@ const extension: Extension = {
   rightPanel: [
     { name: "queue", title: "Queue", component: QueueTab },
     { name: "lyrics", title: "Lyrics", component: LyricsTab },
+    { name: "dj", title: "Auto DJ", component: DjTab },
     { name: "similar", title: "Similar", component: SimilarTab, useVisible: useSimilarityAvailable },
     { name: "eternal", title: "Beat map", component: EternalTab },
   ],

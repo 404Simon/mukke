@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => {
     shuffle: false,
     repeat: "off" as const,
     eternal: { enabled: false, status: "off" as const },
+    dj: { enabled: false, status: "off" as const, held: false },
     error: null,
   };
   const calls = { next: 0, previous: 0, toggle: 0, seek: [] as number[], push: [] as string[] };

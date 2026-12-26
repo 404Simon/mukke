@@ -4,6 +4,7 @@ import { Spinner } from "../../ui/spinner";
 const QueuePanel = lazy(() => import("./QueuePanel"));
 const LyricsPanel = lazy(() => import("./LyricsPanel"));
 const EternalView = lazy(() => import("./EternalView"));
+const DjPanel = lazy(() => import("../dj/DjPanel"));
 const SimilarPanel = lazy(() => import("./SimilarPanel"));
 
 function PanelFallback() {
@@ -48,6 +49,14 @@ export function SimilarTab() {
   return (
     <Suspense fallback={<PanelFallback />}>
       <SimilarPanel />
+    </Suspense>
+  );
+}
+
+export function DjTab() {
+  return (
+    <Suspense fallback={<PanelFallback />}>
+      <DjPanel />
     </Suspense>
   );
 }

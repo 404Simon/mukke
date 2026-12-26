@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { AudioLines, ChevronDown, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, ListMusic, MicVocal, Waypoints, type LucideIcon } from "lucide-react";
 import { useRef, useState, type ComponentType, type RefObject } from "react";
 import { useLayoutMode, useMediaQuery } from "../../shell/media";
 import { Button } from "../../ui/button";
@@ -8,24 +8,26 @@ import { pillClass, pillGroupClass } from "../../ui/tabs";
 import { useArtworkTone } from "../../ui/tone";
 import { cn } from "../../ui/utils";
 import DevicePicker from "../connect/DevicePicker";
+import { DjButton } from "../dj/DjButton";
 import { Cover } from "../playlists/Cover";
 import { EternalButton, RepeatButton, ShuffleButton } from "./ModeButtons";
 import { NowPlayingTitle } from "./NowPlayingTitle";
 import { PhoneNowPlaying } from "./PhoneNowPlaying";
 import { useSimilarityAvailable } from "../library/similar";
-import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
+import { DjTab, EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 import { SeekBar } from "./SeekBar";
 import { useCurrentTrack } from "./TrackInfo";
 import { Transport } from "./Transport";
 import { VolumeControl } from "./VolumeControl";
 
-type NowPlayingTab = "lyrics" | "queue" | "similar" | "eternal";
+type NowPlayingTab = "lyrics" | "queue" | "dj" | "similar" | "eternal";
 
 const TAB_KEY = "mukke-now-playing-tab";
 
 const TABS: Record<NowPlayingTab, { title: string; icon: LucideIcon; component: ComponentType }> = {
   lyrics: { title: "Lyrics", icon: MicVocal, component: LyricsTab },
   queue: { title: "Queue", icon: ListMusic, component: QueueTab },
+  dj: { title: "Auto DJ", icon: Disc3, component: DjTab },
   similar: { title: "Similar", icon: AudioLines, component: SimilarTab },
   eternal: { title: "Beat map", icon: Waypoints, component: EternalTab },
 };
@@ -174,6 +176,7 @@ function WideNowPlaying({ onClose }: { onClose: () => void }) {
               <Transport size="lg" />
             </div>
             <div className="flex items-center gap-1 [@media(height<30rem)]:hidden">
+              <DjButton />
               <EternalButton />
               <DevicePicker />
             </div>

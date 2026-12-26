@@ -6,6 +6,7 @@ export { replayGainFactor } from "./replaygain";
 export { nextTrackStart, startBufferSource } from "./schedule";
 export { player, setController } from "./player";
 export { crossfaderPosition } from "./dj/auto-dj";
+export { valueAt } from "./dj/curve";
 export { DJ_OFF, STYLES } from "./dj/types";
 export type * from "./dj/types";
 export type {

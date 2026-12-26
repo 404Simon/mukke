@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { player, readAudioPreferences, type PlayerState } from "../../audio";
 import { useConnectUi } from "../connect/state";
 import { fetchRadio, useSimilarityAvailable } from "../library/similar";
+import { orderForMixing } from "../dj/queue";
 import { usePlayerSelector } from "./player-hooks";
 
 const SEEDS = 5;
@@ -18,13 +19,16 @@ export function useAutoplay(): void {
     (state) => state.activeDeviceId !== null && state.activeDeviceId !== state.selfDeviceId,
   );
   const lastTrack = usePlayerSelector(lastTrackOf);
+  const mixing = usePlayerSelector((state) => state.dj.enabled);
   useEffect(() => {
-    if (!available || elsewhere || lastTrack === null || !readAudioPreferences().autoplay) return;
+    if (!available || elsewhere || lastTrack === null) return;
+    if (!mixing && !readAudioPreferences().autoplay) return;
     const queued = player.getState().queue.items.map((item) => item.trackId);
     fetchRadio(queued.slice(-SEEDS), queued, BATCH)
+      .then((ids) => (mixing && ids.length > 0 ? orderForMixing(lastTrack, ids) : ids))
       .then((ids) => {
         if (ids.length > 0 && lastTrackOf(player.getState()) === lastTrack) player.enqueue(ids, "last");
       })
       .catch(() => undefined);
-  }, [available, elsewhere, lastTrack]);
+  }, [available, elsewhere, lastTrack, mixing]);
 }

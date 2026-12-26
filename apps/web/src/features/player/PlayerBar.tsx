@@ -12,6 +12,7 @@ import { useShellUi } from "../../shell/ui-state";
 import { useArtworkTone } from "../../ui/tone";
 import { cn } from "../../ui/utils";
 import DevicePicker from "../connect/DevicePicker";
+import { DjButton } from "../dj/DjButton";
 import { EternalButton, RepeatButton, ShuffleButton, ToggleButton } from "./ModeButtons";
 import { openNowPlayingView } from "./navigation";
 import { ProgressLine } from "./ProgressLine";
@@ -217,6 +218,9 @@ export default function PlayerBar() {
             <PanelToggle name="queue" label="Queue panel" icon={ListMusic} />
             <span className="hidden @4xl:block">
               <EternalButton />
+            </span>
+            <span className="hidden @4xl:block">
+              <DjButton />
             </span>
             <DevicePicker />
             <VolumeControl className="ml-1 hidden @6xl:flex" />

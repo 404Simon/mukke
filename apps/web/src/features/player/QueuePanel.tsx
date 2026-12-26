@@ -27,6 +27,8 @@ import { withPinned } from "../../ui/page";
 import { useSortable } from "../../ui/sortable";
 import { Swipeable } from "../../ui/swipeable";
 import { cn } from "../../ui/utils";
+import { toast } from "../../ui/toast";
+import { reorderQueue } from "../dj/queue";
 import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
 import { usePlayerSelector } from "./player-hooks";
@@ -197,6 +199,7 @@ export default function QueuePanel({
   onClose?: () => void;
 } = {}) {
   const queue = usePlayerSelector((state) => state.queue);
+  const dj = usePlayerSelector((state) => state.dj);
   const rowHeight = useRowHeight();
   const parentRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -316,6 +319,18 @@ export default function QueuePanel({
                   : countLabel}
               </p>
             </div>
+            {dj.enabled && (
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="queue-reorder"
+                title="Sort the queue so every song fits the one before"
+                disabled={dj.status === "mixing" || queue.items.length - queue.index < 3}
+                onClick={() => reorderQueue().catch(() => toast({ title: "Couldn't sort the queue" }))}
+              >
+                Sort for mixing
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"

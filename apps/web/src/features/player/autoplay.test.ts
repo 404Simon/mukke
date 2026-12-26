@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { DJ_OFF } from "../../audio/dj/types";
 import type { PlayerState } from "../../audio";
 import { lastTrackOf } from "./autoplay";
 
@@ -12,6 +13,7 @@ function state(patch: Partial<PlayerState>): PlayerState {
     shuffle: false,
     repeat: "off",
     eternal: { enabled: false, status: "off" },
+    dj: DJ_OFF,
     error: null,
     ...patch,
   };
