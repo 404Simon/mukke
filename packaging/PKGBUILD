@@ -1,0 +1,36 @@
+# Maintainer: 404Simon <404Simon@users.noreply.github.com>
+pkgname=mukke-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Desktop app and command line for mukke, a self-hosted music server'
+arch=('x86_64')
+url='https://github.com/404Simon/mukke'
+license=('MIT')
+depends=(
+  'alsa-lib'
+  'fontconfig'
+  'glibc'
+  'hicolor-icon-theme'
+  'libgcc'
+  'libx11'
+  'libxcb'
+  'libxkbcommon'
+  'libxkbcommon-x11'
+  'vulkan-icd-loader'
+  'wayland'
+)
+optdepends=(
+  'pulse-native-provider: sound through PipeWire or PulseAudio'
+  'vulkan-driver: desktop app'
+)
+provides=("mukke=$pkgver")
+conflicts=('mukke')
+options=('!strip' '!debug')
+source=("$url/releases/download/v$pkgver/mukke_$pkgver-1_amd64.deb")
+sha256sums=('@SHA256@')
+
+package() {
+  tar -xf data.tar.xz -C "$pkgdir"
+  install -Dm644 "$pkgdir/usr/share/doc/mukke/copyright" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  rm -r "$pkgdir/usr/share/doc"
+}

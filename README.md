@@ -25,7 +25,7 @@ Only download music you have the right to copy.
 1. Set up the server with Docker: [docs/deployment.md](docs/deployment.md).
 2. Open your domain in a browser, or get an app:
    - **Android 8 or newer:** install the APK from the [latest release](https://github.com/404Simon/mukke/releases/latest).
-   - **Linux:** [packages](docs/deployment.md#linux-desktop-app) for Debian, Ubuntu, Fedora and Nix, and an archive for other distributions.
+   - **Linux:** [packages](docs/deployment.md#linux-desktop-app) for Debian, Ubuntu, Fedora, Arch and Nix, and an archive for other distributions.
 
 ## Command line
 

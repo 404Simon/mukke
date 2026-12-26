@@ -111,4 +111,5 @@ jobs:
       tag: ${{ needs.release-please.outputs.tag }}
       commit: ${{ needs.release-please.outputs.commit }}
     secrets:
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
       PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
