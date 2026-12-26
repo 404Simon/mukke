@@ -32,13 +32,6 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./models:/models
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
 
 networks:
   proxy:
