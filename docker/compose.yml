@@ -4,6 +4,10 @@ services:
     container_name: mukke
     restart: unless-stopped
     init: true
+    depends_on:
+      analyser:
+        condition: service_healthy
+        required: false
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     environment:
@@ -16,7 +20,7 @@ services:
       - ./music:/music
     networks:
       - default
-      - pangolin
+      - proxy
 
   analyser:
     image: ghcr.io/404simon/mukke-analyser:latest
@@ -28,14 +32,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     volumes:
       - ./models:/models
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
 
 networks:
-  pangolin:
+  proxy:
+    name: ${MUKKE_PROXY_NETWORK:-pangolin}
     external: true

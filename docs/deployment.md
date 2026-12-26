@@ -11,13 +11,18 @@ You need Docker with Compose, and a reverse proxy that serves HTTPS and shares a
    sudo chown 1000:1000 data music
    ```
 
-2. Copy [compose.yml](../docker/compose.yml) into the folder. If your proxy's network is not called `pangolin`, change the name in both places.
+2. Download [compose.yml](../docker/compose.yml):
 
-3. Write the settings to `.env`, with your own domain:
+   ```sh
+   curl -fLO https://raw.githubusercontent.com/404Simon/mukke/main/docker/compose.yml
+   ```
+
+3. Write the settings to `.env`, with your own domain and the name of your proxy's Docker network:
 
    ```sh
    cat > .env <<END
    MUKKE_PUBLIC_URL=https://music.example.org
+   MUKKE_PROXY_NETWORK=pangolin
    MUKKE_ADMIN_USERNAME=admin
    MUKKE_ADMIN_PASSWORD=$(openssl rand -hex 16)
    END
@@ -50,7 +55,7 @@ Back up `music` and `data/backup/mukke.db`. The server writes that database copy
 
 ## Similar songs
 
-Radios, autoplay, similar songs and Discover need the analyser, a second container that listens to every track once. It uses an NVIDIA GPU with at least 4 GB through the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html). Without a GPU, remove `deploy` from the service. It then takes about 15 seconds per track.
+Radios, autoplay, similar songs and Discover need the analyser, a second container that listens to every track once. On the CPU it takes about 15 seconds per track.
 
 ```sh
 mkdir models && sudo chown 1000:1000 models
@@ -61,7 +66,15 @@ END
 docker compose up -d
 ```
 
-The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/MuQ-MuLan-large) model. Its license allows non-commercial use only.
+To run the analyser on an NVIDIA GPU with at least 4 GB, install the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), then add [compose.gpu.yml](../docker/compose.gpu.yml):
+
+```sh
+curl -fLO https://raw.githubusercontent.com/404Simon/mukke/main/docker/compose.gpu.yml
+echo COMPOSE_FILE=compose.yml:compose.gpu.yml >> .env
+docker compose up -d
+```
+
+The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/MuQ-MuLan-large) model. mukke starts after the download. The model's license allows non-commercial use only.
 
 Discover suggests new songs once a day based on likes and plays. Candidates come from YouTube Music, and mukke listens to a preview of each one before suggesting it.
 
