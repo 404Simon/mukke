@@ -111,6 +111,7 @@ export async function renderMix(
   const first = songs[0];
   if (first !== undefined) {
     const deck = new Deck(booth, first.buffer);
+    deck.play(0, 0);
     deck.play(0, position);
     current = { itemId: queue[0]?.id ?? "", track: first.track, deck };
     heard.push(first.track.id);

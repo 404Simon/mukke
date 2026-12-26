@@ -1,6 +1,6 @@
 import { Disc3, Repeat1, Shuffle, Zap } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { player, type DjState, type Length, type Style } from "../../audio";
+import { player, type DjState, type Length, type Play, type Style } from "../../audio";
 import { useTrack } from "../../data/store";
 import { Button } from "../../ui/button";
 import { EmptyState } from "../../ui/empty-state";
@@ -15,7 +15,7 @@ import { useDjAvailable, useDjDevice } from "./availability";
 import { DjDesk } from "./DjDesk";
 import { MixTimeline } from "./MixTimeline";
 import { pickAnother } from "./queue";
-import { headline, LENGTH_WORDS, reasonSentence, STYLE_WORDS } from "./words";
+import { headline, LENGTH_WORDS, PLAY_WORDS, reasonSentence, STYLE_WORDS } from "./words";
 
 const EXPLANATIONS: Partial<Record<DjState["status"], string>> = {
   idle: "Add a song to the queue and the auto DJ mixes into it.",
@@ -124,6 +124,7 @@ function Actions({ dj }: { dj: DjState }) {
 }
 
 const LENGTHS = (Object.keys(LENGTH_WORDS) as Length[]).map((value) => ({ value, name: LENGTH_WORDS[value] }));
+const PLAYS = (Object.keys(PLAY_WORDS) as Play[]).map((value) => ({ value, name: PLAY_WORDS[value] }));
 
 function Mix({ dj }: { dj: DjState }) {
   const [manual, setManual] = useState(false);
@@ -166,6 +167,12 @@ function Mix({ dj }: { dj: DjState }) {
             options={styles}
             value={dj.style}
             onChoose={(style) => player.dj.choose({ style })}
+          />
+          <Choices
+            label="How much of each song should play?"
+            options={PLAYS}
+            value={dj.play}
+            onChoose={(play) => player.dj.choose({ play })}
           />
           <Choices
             label="How long should mixes be?"

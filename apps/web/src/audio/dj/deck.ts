@@ -17,6 +17,7 @@ export class Deck {
   readonly rack: Rack;
   onEnded: (() => void) | undefined;
   private spans: Span[] = [];
+  private begun: number | undefined;
   private pace: Point[] = [[0, 1]];
 
   constructor(
@@ -27,7 +28,12 @@ export class Deck {
     this.rack = new Rack(booth, gain);
   }
 
+  get origin(): number {
+    return this.begun ?? 0;
+  }
+
   play(at: number, offset: number, pace?: readonly Point[]): void {
+    this.begun ??= offset;
     if (pace !== undefined) this.pace = [...pace];
     this.cut(at);
     this.spans = this.spans.filter((span) => span.at < at);

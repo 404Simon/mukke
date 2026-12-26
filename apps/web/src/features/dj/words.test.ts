@@ -14,6 +14,6 @@ test("the countdown reads as minutes and seconds", () => {
 test("reasons become one plain sentence", () => {
   expect(reasonSentence(reasons())).toBeNull();
   expect(reasonSentence(reasons("tempoFits", "landsOnDrop"))).toBe(
-    "Picked because the tempos fit and the next song kicks in right there.",
+    "Picked because the tempos fit and the next song drops right there.",
   );
 });

@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 
-use crate::choice::{Choice, Judge, Reason, Style, beats_before_handover};
+use crate::choice::{Choice, Judge, Place, Reason, Style, beats_before_handover};
 use crate::harmony::Harmony;
 use crate::profile::{Jump, Profile};
 use crate::recipe::{Entrance, Exit, LOOP_BEATS, Look, Move, Recipe, TEASE_BEATS, Timing};
 
+const SHORTEST_HIGHLIGHTS: f64 = 70.0;
 const SHORTEST_PLAY: f64 = 100.0;
 const LEAD: f64 = 0.4;
 const GLIDE_BEATS: f64 = 32.0;
@@ -20,12 +21,22 @@ pub enum Length {
     Long,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Play {
+    #[default]
+    Highlights,
+    Most,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     pub from: Profile,
     pub to: Profile,
     pub position: f64,
+    #[serde(default)]
+    pub since: f64,
     #[serde(default)]
     pub from_sung: Vec<f64>,
     #[serde(default)]
@@ -36,6 +47,8 @@ pub struct Request {
     pub style: Option<Style>,
     #[serde(default)]
     pub length: Length,
+    #[serde(default)]
+    pub play: Play,
     #[serde(default)]
     pub recent: Vec<Look>,
 }
@@ -88,27 +101,24 @@ pub fn stretch(song: &Profile, position: f64, until: f64, wanted: f64) -> Option
 }
 
 fn lengthened(request: &Request, start: f64) -> Option<Jump> {
-    if request.now || start >= SHORTEST_PLAY {
+    let shortest = match request.play {
+        Play::Highlights => SHORTEST_HIGHLIGHTS,
+        Play::Most => SHORTEST_PLAY,
+    };
+    let missing = shortest - (start - request.since);
+    if request.now || missing <= 0.0 {
         return None;
     }
-    stretch(
-        &request.from,
-        request.position,
-        start,
-        SHORTEST_PLAY - start,
-    )
+    stretch(&request.from, request.position, start, missing)
 }
 
 #[allow(clippy::cast_precision_loss)]
 fn build(request: &Request, judge: &Judge, choice: &Choice) -> Transition {
     let Request { from, to, .. } = request;
-    let Choice {
-        look,
-        beats,
-        out,
-        entry,
-        ..
-    } = *choice;
+    let Choice { look, place } = *choice;
+    let Place {
+        beats, out, entry, ..
+    } = place;
     let before = beats_before_handover(look.style, beats);
     let grid = from.grid(out - before, out + beats - before);
     let beat = grid.interval;
@@ -157,10 +167,15 @@ fn build(request: &Request, judge: &Judge, choice: &Choice) -> Transition {
     } else {
         recipe.rolls
     };
+    let entry = if look.style == Style::Wash {
+        (entry_time - (handover - recipe.enters_after)).max(0.0)
+    } else {
+        entry_time
+    };
     Transition {
         look,
         available: judge.available(),
-        reasons: judge.reasons(choice),
+        reasons: judge.reasons(&place),
         harmony: judge.harmony,
         beat_matched: fit.is_some(),
         start,
@@ -168,7 +183,7 @@ fn build(request: &Request, judge: &Judge, choice: &Choice) -> Transition {
         handover,
         tail: recipe.tail,
         beat,
-        entry: entry_time,
+        entry,
         enters_after: recipe.enters_after,
         rate: fit.map_or(1.0, |fit| incoming.interval * fit.beats_per_beat / beat),
         glide: GLIDE_BEATS * beat,
@@ -236,37 +251,35 @@ mod tests {
     use crate::profile::tests::profile;
     use crate::recipe::{Control, Deck};
 
-    const STYLES: [Style; 10] = [
-        Style::Blend,
-        Style::Sweep,
-        Style::Swap,
-        Style::Tease,
-        Style::Loop,
-        Style::Echo,
-        Style::Roll,
-        Style::Brake,
-        Style::Wash,
-        Style::Cut,
-    ];
-
     fn request(from: Profile, to: Profile) -> Request {
         Request {
             from,
             to,
             position: 0.0,
+            since: 0.0,
             from_sung: Vec::new(),
             to_sung: Vec::new(),
             now: false,
             style: None,
             length: Length::Normal,
+            play: Play::Highlights,
             recent: Vec::new(),
         }
+    }
+
+    fn dropping(tempo: f64, drops: &[usize]) -> Profile {
+        let mut song = profile(tempo, 100);
+        song.drops = drops.iter().map(|bar| bar * BAR).collect();
+        for drop in drops {
+            song.energy[drop - 8..*drop].fill(0.4);
+        }
+        song
     }
 
     fn styled(style: Style) -> Transition {
         plan(&Request {
             style: Some(style),
-            ..request(profile(124.0, 100), profile(126.0, 100))
+            ..request(dropping(124.0, &[24, 64]), dropping(126.0, &[32]))
         })
     }
 
@@ -291,14 +304,14 @@ mod tests {
 
     #[test]
     fn every_style_can_be_asked_for() {
-        for style in STYLES {
+        for style in Style::ALL {
             assert_eq!(styled(style).look.style, style);
         }
     }
 
     #[test]
     fn moves_run_forward_and_leave_the_new_song_untouched() {
-        for style in STYLES {
+        for style in Style::ALL {
             let made = styled(style);
             for step in &made.moves {
                 assert!(
@@ -327,6 +340,8 @@ mod tests {
             Style::Swap,
             Style::Loop,
             Style::Tease,
+            Style::Double,
+            Style::Chop,
         ] {
             let made = styled(style);
             for step in 0..100 {
@@ -368,6 +383,66 @@ mod tests {
                 (made.entry - quiet.beats[8 * BAR]).abs() < 0.05,
                 "{style:?}"
             );
+        }
+    }
+
+    fn lands(made: &Transition) -> f64 {
+        made.entry + (made.handover - made.enters_after) * made.rate
+    }
+
+    #[test]
+    fn the_drop_of_the_new_song_lands_on_the_handover() {
+        for style in Style::ALL {
+            if matches!(style, Style::Loop | Style::Tease | Style::Chop) {
+                continue;
+            }
+            let made = styled(style);
+            let drop = dropping(126.0, &[32]).beats[32 * BAR];
+            assert!((lands(&made) - drop).abs() < 0.05, "{style:?} {made:?}");
+        }
+    }
+
+    #[test]
+    fn a_song_leaves_when_its_drop_is_over() {
+        let mut song = dropping(174.0, &[32, 96]);
+        song.breaks = vec![64 * BAR];
+        let made = plan(&Request {
+            style: Some(Style::Blend),
+            ..request(song.clone(), dropping(174.0, &[32]))
+        });
+        assert!((made.start + made.handover - song.beats[64 * BAR]).abs() < 0.05);
+        assert_eq!(made.reasons[..2], [Reason::DropOver, Reason::LandsOnDrop]);
+    }
+
+    #[test]
+    fn a_double_drop_needs_a_drop_in_both_songs() {
+        let made = styled(Style::Double);
+        let song = dropping(124.0, &[24, 64]);
+        assert!((made.start + made.handover - song.beats[64 * BAR]).abs() < 0.05);
+        assert_eq!(made.reasons[0], Reason::DropSwap);
+        let plain = plan(&request(song, profile(126.0, 100)));
+        assert!(!plain.available.contains(&Style::Double));
+    }
+
+    #[test]
+    fn most_of_a_song_is_kept_when_asked_for() {
+        let song = dropping(124.0, &[24, 64]);
+        let made = plan(&Request {
+            play: Play::Most,
+            ..request(song.clone(), dropping(126.0, &[60]))
+        });
+        assert!(made.start + made.handover >= song.duration * 0.6);
+        assert!(made.entry <= song.duration * 0.2);
+    }
+
+    #[test]
+    fn chopping_never_plays_both_songs_or_none() {
+        let made = styled(Style::Chop);
+        for step in 0..400 {
+            let at = made.length * f64::from(step) / 400.0;
+            let level = |deck| value(&made.moves, deck, Control::Level, at);
+            let both = level(Deck::From) + level(Deck::To);
+            assert!((both - 1.0).abs() < 1e-6, "{at}: {both}");
         }
     }
 
@@ -434,7 +509,7 @@ mod tests {
             assert_ne!(pair[0].style, pair[1].style);
             assert_ne!(pair[0].style, pair[2].style);
         }
-        let used = STYLES
+        let used = Style::ALL
             .iter()
             .filter(|style| recent.iter().any(|look| look.style == **style))
             .count();
@@ -453,7 +528,7 @@ mod tests {
     #[test]
     fn mixing_now_starts_at_the_next_bar() {
         let song = profile(120.0, 100);
-        for style in STYLES {
+        for style in Style::ALL {
             let made = plan(&Request {
                 position: 50.3,
                 now: true,

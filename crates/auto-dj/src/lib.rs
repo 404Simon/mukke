@@ -13,4 +13,4 @@ pub use harmony::{Harmony, Key};
 pub use order::{affinity, order};
 pub use profile::{BAR, Jump, Profile, VERSION};
 pub use recipe::{Control, Deck, Entrance, Exit, Look, Move};
-pub use transition::{Length, Request, Transition, plan, stretch};
+pub use transition::{Length, Play, Request, Transition, plan, stretch};

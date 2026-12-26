@@ -6,17 +6,16 @@ import type { MixPlanner } from "./planner";
 import {
   DJ_OFF,
   type DeckReading,
+  type DjChoice,
   type DjControls,
   type DjReading,
   type DjState,
   type DjStatus,
   type Knob,
-  type Length,
   type Look,
   type Point,
   type Profile,
   type Side,
-  type Style,
   type Transition,
 } from "./types";
 
@@ -134,7 +133,8 @@ export class AutoDj implements DjControls {
   setEnabled(on: boolean): void {
     if (this.enabled === on) return;
     this.reset();
-    this.update({ ...DJ_OFF, length: this.state.length, enabled: on, status: on ? "preparing" : "off" });
+    const { length, play } = this.state;
+    this.update({ ...DJ_OFF, length, play, enabled: on, status: on ? "preparing" : "off" });
   }
 
   reset(): void {
@@ -206,7 +206,7 @@ export class AutoDj implements DjControls {
     return true;
   }
 
-  choose(choice: { style?: Style | null; length?: Length }): void {
+  choose(choice: Partial<DjChoice>): void {
     this.update({ ...this.state, ...choice });
     this.replan();
   }
@@ -358,9 +358,11 @@ export class AutoDj implements DjControls {
       fromSung: songs.fromSung,
       toSung: songs.toSung,
       position: songs.leaving.positionAt(this.now),
+      since: songs.leaving.origin,
       now: immediately,
       style: this.state.style,
       length: this.state.length,
+      play: this.state.play,
       recent: this.recent,
     });
   }

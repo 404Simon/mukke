@@ -15,15 +15,20 @@ export const STYLES = [
   "brake",
   "wash",
   "cut",
+  "double",
+  "chop",
 ] as const;
 
 export type Style = (typeof STYLES)[number];
 export type Length = "short" | "normal" | "long";
+export type Play = "highlights" | "most";
 export type Harmony = "same" | "close" | "unknown" | "clash";
 export type Reason =
   | "tempoFits"
   | "keysFit"
   | "singingDone"
+  | "dropSwap"
+  | "dropOver"
   | "landsOnDrop"
   | "newSection"
   | "energyRises"
@@ -53,11 +58,13 @@ export interface TransitionRequest {
   from: Profile;
   to: Profile;
   position: number;
+  since: number;
   fromSung: number[];
   toSung: number[];
   now: boolean;
   style: Style | null;
   length: Length;
+  play: Play;
   recent: Look[];
 }
 
@@ -93,9 +100,12 @@ export interface DjState {
   transition: Transition | null;
   style: Style | null;
   length: Length;
+  play: Play;
   held: boolean;
   extendable: boolean;
 }
+
+export type DjChoice = Pick<DjState, "style" | "length" | "play">;
 
 export type Knobs = Record<Knob, number>;
 
@@ -114,7 +124,7 @@ export interface DjControls {
   setEnabled(on: boolean): void;
   mixNow(): void;
   keepGoing(): boolean;
-  choose(choice: { style?: Style | null; length?: Length }): void;
+  choose(choice: Partial<DjChoice>): void;
   turn(side: Side, knob: Knob, value: number): void;
   crossfade(position: number): void;
   release(): void;
@@ -129,6 +139,7 @@ export const DJ_OFF: DjState = {
   transition: null,
   style: null,
   length: "normal",
+  play: "highlights",
   held: false,
   extendable: false,
 };

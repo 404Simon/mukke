@@ -1,4 +1,4 @@
-import type { DjState, Knob, Length, Reason, Style, Transition } from "../../audio";
+import type { DjState, Knob, Length, Play, Reason, Style, Transition } from "../../audio";
 
 export const STYLE_WORDS: Record<Style, { name: string; description: string }> = {
   blend: { name: "Long blend", description: "Both songs play together while the bass changes hands." },
@@ -11,7 +11,11 @@ export const STYLE_WORDS: Record<Style, { name: string; description: string }> =
   brake: { name: "Record stop", description: "The old song slows down like a stopped record." },
   wash: { name: "Reverb wash", description: "The old song dissolves into space while the new one fades in." },
   cut: { name: "Hard cut", description: "The new song takes over exactly on the beat." },
+  double: { name: "Double drop", description: "Both songs drop at the same moment and play as one." },
+  chop: { name: "Trading bars", description: "The songs take turns, faster and faster, until the new one wins." },
 };
+
+export const PLAY_WORDS: Record<Play, string> = { highlights: "The best parts", most: "Most of it" };
 
 export const LENGTH_WORDS: Record<Length, string> = { short: "Short", normal: "Normal", long: "Long" };
 
@@ -28,7 +32,9 @@ const REASON_WORDS: Record<Reason, string> = {
   tempoFits: "the tempos fit",
   keysFit: "the melodies match",
   singingDone: "the singing is over",
-  landsOnDrop: "the next song kicks in right there",
+  dropSwap: "the build-up of this song leads into the drop of the next",
+  dropOver: "the big part of this song is over",
+  landsOnDrop: "the next song drops right there",
   newSection: "a new part begins",
   energyRises: "the next song turns it up",
   energyFalls: "the next song calms things down",

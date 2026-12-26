@@ -5,11 +5,16 @@ use serde::{Deserialize, Serialize};
 use crate::harmony::Harmony;
 use crate::profile::{BAR, Profile};
 use crate::recipe::{Entrance, Exit, Look};
-use crate::transition::{Length, Request};
+use crate::transition::{Length, Play, Request};
 
 const LARGEST_SPEED_CHANGE: f64 = 0.06;
-const LEAST_PLAYED: f64 = 0.6;
+const MOST_OF_A_SONG: f64 = 0.6;
 const LARGEST_SKIP: f64 = 0.2;
+const LARGEST_SKIP_TO_HIGHLIGHT: f64 = 0.5;
+const LEAST_HEARD: f64 = 60.0;
+const WELL_HEARD: f64 = 75.0;
+const HEARD_ENOUGH: f64 = 150.0;
+const LONGEST_DROP_WAIT: usize = 8 * BAR;
 const LEAD: f64 = 0.4;
 const LONGEST_LINE: f64 = 5.0;
 const LINE_EDGE: f64 = 0.35;
@@ -18,7 +23,7 @@ const TIRED_DETAIL: [f32; 4] = [0.9, 0.5, 0.3, 0.15];
 const DRAMA_REST: usize = 4;
 const MEMORY: usize = 16;
 const TASTE: f32 = 0.5;
-const NATURAL_OVERLAP: f64 = 18.0;
+const NATURAL_OVERLAP: f64 = 24.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +38,8 @@ pub enum Style {
     Brake,
     Wash,
     Cut,
+    Double,
+    Chop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -41,7 +48,9 @@ pub enum Reason {
     TempoFits,
     KeysFit,
     SingingDone,
+    DropSwap,
     LandsOnDrop,
+    DropOver,
     NewSection,
     EnergyRises,
     EnergyFalls,
@@ -58,6 +67,12 @@ pub(crate) struct Fit {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Choice {
     pub look: Look,
+    pub place: Place,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Place {
+    pub style: Style,
     pub beats: usize,
     pub out: usize,
     pub entry: usize,
@@ -71,7 +86,7 @@ pub(crate) struct Judge<'a> {
 }
 
 impl Style {
-    const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 12] = [
         Self::Blend,
         Self::Sweep,
         Self::Swap,
@@ -82,10 +97,15 @@ impl Style {
         Self::Brake,
         Self::Wash,
         Self::Cut,
+        Self::Double,
+        Self::Chop,
     ];
 
     pub(crate) fn overlaps(self) -> bool {
-        matches!(self, Self::Blend | Self::Sweep | Self::Swap | Self::Loop)
+        matches!(
+            self,
+            Self::Blend | Self::Sweep | Self::Swap | Self::Loop | Self::Double | Self::Chop
+        )
     }
 
     fn needs_matching_tempo(self) -> bool {
@@ -93,14 +113,16 @@ impl Style {
     }
 
     fn is_dramatic(self) -> bool {
-        matches!(self, Self::Roll | Self::Brake)
+        matches!(self, Self::Roll | Self::Brake | Self::Chop)
     }
 
     fn lengths(self, length: Length) -> &'static [usize] {
         let [short, normal, long]: [&[usize]; 3] = match self {
-            Self::Blend => [&[16], &[32, 64], &[64, 96]],
-            Self::Sweep | Self::Tease | Self::Loop => [&[8, 16], &[16, 32, 64], &[32, 64]],
-            Self::Swap => [&[8], &[16, 32], &[32]],
+            Self::Blend | Self::Sweep => [&[24], &[48, 96], &[96, 144]],
+            Self::Swap => [&[12], &[24, 48], &[48, 96]],
+            Self::Double => [&[32], &[64, 128], &[128]],
+            Self::Chop => [&[16], &[32], &[32]],
+            Self::Tease | Self::Loop => [&[8, 16], &[16, 32, 64], &[32, 64]],
             Self::Roll => [&[8], &[16], &[32]],
             Self::Echo => [&[4], &[4, 8], &[16]],
             Self::Brake => [&[4], &[4], &[8]],
@@ -116,16 +138,28 @@ impl Style {
 
     fn entrances(self) -> &'static [Entrance] {
         match self {
-            Self::Blend | Self::Loop => &[Entrance::Airy, Entrance::Muffled, Entrance::Thin],
+            Self::Blend | Self::Loop | Self::Double => {
+                &[Entrance::Airy, Entrance::Muffled, Entrance::Thin]
+            }
             Self::Swap => &[Entrance::Thin, Entrance::Airy],
             Self::Sweep | Self::Tease | Self::Wash => &[Entrance::Muffled],
-            Self::Echo | Self::Roll | Self::Brake | Self::Cut => &[Entrance::Full],
+            Self::Echo | Self::Roll | Self::Brake | Self::Cut | Self::Chop => &[Entrance::Full],
         }
+    }
+
+    fn looks(self) -> impl Iterator<Item = Look> {
+        self.entrances().iter().flat_map(move |&entrance| {
+            self.exits().iter().map(move |&exit| Look {
+                style: self,
+                entrance,
+                exit,
+            })
+        })
     }
 
     fn exits(self) -> &'static [Exit] {
         match self {
-            Self::Blend | Self::Swap | Self::Loop => {
+            Self::Blend | Self::Swap | Self::Loop | Self::Double => {
                 &[Exit::Echo, Exit::Thin, Exit::Sink, Exit::Fade]
             }
             Self::Sweep => &[Exit::Thin, Exit::Sink],
@@ -134,6 +168,7 @@ impl Style {
             Self::Roll => &[Exit::Thin, Exit::Echo],
             Self::Brake | Self::Wash => &[Exit::Sink],
             Self::Cut => &[Exit::Echo, Exit::Fade],
+            Self::Chop => &[Exit::Echo],
         }
     }
 }
@@ -184,30 +219,49 @@ impl<'a> Judge<'a> {
     pub(crate) fn available(&self) -> Vec<Style> {
         Style::ALL
             .into_iter()
-            .filter(|style| self.is_possible(*style))
+            .filter(|style| self.places(*style).next().is_some())
             .collect()
     }
 
     pub(crate) fn best(&self) -> Option<Choice> {
-        let wanted = self.request.style.filter(|style| self.is_possible(*style));
-        let styles = wanted.map_or_else(|| self.available(), |style| vec![style]);
-        styles
-            .into_iter()
-            .flat_map(|style| self.choices(style))
-            .map(|choice| (choice, self.score(&choice)))
-            .max_by(|(_, a), (_, b)| a.total_cmp(b))
+        self.request
+            .style
+            .and_then(|style| self.best_with(style))
+            .or_else(|| {
+                Style::ALL
+                    .into_iter()
+                    .filter_map(|style| self.best_with(style))
+                    .max_by(|(_, a), (_, b)| a.total_cmp(b))
+            })
             .map(|(choice, _)| choice)
     }
 
-    pub(crate) fn reasons(&self, choice: &Choice) -> Vec<Reason> {
+    fn best_with(&self, style: Style) -> Option<(Choice, f32)> {
+        let (place, fits) = self
+            .places(style)
+            .map(|place| (place, self.fits(&place)))
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))?;
+        let (look, appeals) = style
+            .looks()
+            .map(|look| (look, self.freshness(look) + self.taste(look)))
+            .max_by(|(_, a), (_, b)| a.total_cmp(b))?;
+        Some((Choice { look, place }, fits + appeals))
+    }
+
+    pub(crate) fn reasons(&self, place: &Place) -> Vec<Reason> {
         let Request { from, to, .. } = self.request;
-        let style = choice.look.style;
+        let style = place.style;
         let (before, after) = (
-            from.energy_at(choice.out.saturating_sub(1)),
-            to.energy_at(choice.lands),
+            from.energy_at(place.out.saturating_sub(1)),
+            to.energy_at(place.lands),
         );
         let sung = &self.request.from_sung;
+        let lands_on_drop = to.drops.contains(&place.lands);
+        let builds_up = from.drops.contains(&place.out);
         let facts = [
+            (Reason::DropSwap, lands_on_drop && builds_up),
+            (Reason::DropOver, from.breaks.contains(&place.out)),
+            (Reason::LandsOnDrop, lands_on_drop && !builds_up),
             (Reason::TempoFits, style.needs_matching_tempo()),
             (
                 Reason::KeysFit,
@@ -217,17 +271,13 @@ impl<'a> Judge<'a> {
             (
                 Reason::SingingDone,
                 sung.last()
-                    .is_some_and(|line| *line < time(from, choice.out)),
-            ),
-            (
-                Reason::LandsOnDrop,
-                choice.lands == to.intro_end && to.intro_end >= 4 * BAR,
+                    .is_some_and(|line| *line < time(from, place.out)),
             ),
             (
                 Reason::EndsAbruptly,
                 !self.request.now && style == Style::Loop && ends_abruptly(from),
             ),
-            (Reason::NewSection, from.sections.contains(&choice.out)),
+            (Reason::NewSection, from.sections.contains(&place.out)),
             (Reason::EnergyRises, after > before + 0.15),
             (Reason::EnergyFalls, after < before - 0.15),
             (Reason::QuietMoment, before < 0.7),
@@ -249,30 +299,27 @@ impl<'a> Judge<'a> {
             && !self.request.to.beats.is_empty()
     }
 
-    fn choices(&self, style: Style) -> impl Iterator<Item = Choice> {
-        let mut found = Vec::new();
-        for &beats in style.lengths(self.request.length) {
-            for out in self.outs(style, beats) {
-                for (entry, lands) in self.entries(style, beats) {
-                    for &entrance in style.entrances() {
-                        for &exit in style.exits() {
-                            found.push(Choice {
-                                look: Look {
-                                    style,
-                                    entrance,
-                                    exit,
-                                },
-                                beats,
-                                out,
-                                entry,
-                                lands,
-                            });
-                        }
-                    }
-                }
-            }
-        }
-        found.into_iter()
+    fn places(&self, style: Style) -> impl Iterator<Item = Place> {
+        let lengths = if self.is_possible(style) {
+            style.lengths(self.request.length)
+        } else {
+            &[]
+        };
+        lengths.iter().flat_map(move |&beats| {
+            let entries = self.entries(style, beats);
+            self.outs(style, beats).into_iter().flat_map(move |out| {
+                entries
+                    .clone()
+                    .into_iter()
+                    .map(move |(entry, lands)| Place {
+                        style,
+                        beats,
+                        out,
+                        entry,
+                        lands,
+                    })
+            })
+        })
     }
 
     #[allow(
@@ -294,10 +341,18 @@ impl<'a> Judge<'a> {
         if self.request.now {
             return Some(ready).filter(fits).into_iter().collect();
         }
-        let earliest = (from.beats.len() as f64 * LEAST_PLAYED) as usize;
+        if style == Style::Double {
+            return from.drops.iter().copied().filter(fits).collect();
+        }
+        let earliest = match self.request.play {
+            Play::Highlights => from.bar_after(self.request.since + LEAST_HEARD),
+            Play::Most => (from.beats.len() as f64 * MOST_OF_A_SONG) as usize,
+        };
         let mut outs: Vec<usize> = from
             .sections
             .iter()
+            .chain(&from.drops)
+            .chain(&from.breaks)
             .copied()
             .chain([
                 from.outro_start,
@@ -315,25 +370,29 @@ impl<'a> Judge<'a> {
         outs
     }
 
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss
-    )]
     fn entries(&self, style: Style, beats: usize) -> Vec<(usize, usize)> {
         let to = &self.request.to;
-        let run_up = match self.fit {
-            Some(fit) if style.overlaps() => fit.incoming(beats_before_handover(style, beats)),
-            _ => 0,
+        let run_up = self
+            .fit
+            .map_or(0, |fit| fit.incoming(beats_until_landing(style, beats)));
+        let furthest = match self.request.play {
+            Play::Highlights => {
+                (to.duration * LARGEST_SKIP_TO_HIGHLIGHT).min(to.duration - WELL_HEARD)
+            }
+            Play::Most => to.duration * LARGEST_SKIP,
         };
-        let furthest = to
-            .beats
-            .partition_point(|start| *start <= to.duration * LARGEST_SKIP);
+        let furthest = to.beats.partition_point(|start| *start <= furthest);
+        let others = [to.intro_end, to.first_bar + run_up];
         let mut entries: Vec<(usize, usize)> = to
-            .sections
+            .drops
             .iter()
+            .chain(
+                to.sections
+                    .iter()
+                    .chain(&others)
+                    .filter(|_| style != Style::Double),
+            )
             .copied()
-            .chain([to.intro_end, to.first_bar + run_up])
             .filter(|lands| *lands >= to.first_bar + run_up)
             .map(|lands| (lands - run_up, lands))
             .filter(|(entry, lands)| {
@@ -345,24 +404,22 @@ impl<'a> Judge<'a> {
         entries
     }
 
-    fn score(&self, choice: &Choice) -> f32 {
-        self.liking(choice)
-            + self.leaving(choice)
-            + self.arriving(choice)
-            + self.singing(choice)
-            + self.freshness(choice.look)
-            + self.taste(choice.look)
+    fn fits(&self, place: &Place) -> f32 {
+        self.liking(place) + self.leaving(place) + self.arriving(place) + self.singing(place)
     }
 
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    fn liking(&self, choice: &Choice) -> f32 {
+    fn liking(&self, place: &Place) -> f32 {
         let Request { from, to, .. } = self.request;
         let harmony = self.harmony.score();
-        let before = from.energy_at(choice.out.saturating_sub(1));
-        let after = to.energy_at(choice.lands);
+        let before = from.energy_at(place.out.saturating_sub(1));
+        let after = to.energy_at(place.lands);
         let lift = after - before;
         let closeness = self.fit.map_or(0.0, |fit| fit.closeness());
-        let style = match choice.look.style {
+        let run_up = to
+            .energy_at(place.entry)
+            .midpoint(to.energy_at(place.entry.midpoint(place.lands)));
+        let style = match place.style {
             Style::Blend => 1.9 + 1.8 * harmony,
             Style::Sweep => 2.4 + 0.8 * harmony,
             Style::Swap => 2.2 + 0.9 * harmony + lift.max(0.0),
@@ -373,56 +430,92 @@ impl<'a> Judge<'a> {
             Style::Brake => 1.2 - lift.clamp(-0.5, 0.5) * 2.0,
             Style::Wash => 0.8 + (0.85 - before).max(0.0) * 3.5,
             Style::Cut => 1.2 + before.midpoint(after),
+            Style::Double => 2.4 + 1.2 * harmony,
+            Style::Chop => 1.3 + 0.8 * harmony + (run_up - 0.6) * 2.5,
         };
-        if !choice.look.style.needs_matching_tempo() {
+        if !place.style.needs_matching_tempo() {
             return style;
         }
-        let seconds = choice.beats as f64 * from.interval();
+        let seconds = place.beats as f64 * from.interval();
         let natural = (NATURAL_OVERLAP * f64::from(0.6 + 0.4 * harmony) / seconds).ln();
         style + closeness - 0.5 - natural.abs() as f32 * 0.5
     }
 
-    #[allow(clippy::cast_precision_loss)]
-    fn leaving(&self, choice: &Choice) -> f32 {
-        let from = &self.request.from;
+    fn leaving(&self, place: &Place) -> f32 {
         if self.request.now {
             return 0.0;
         }
-        let lost = from.outro_start.saturating_sub(choice.out) as f32 / from.beats.len() as f32;
-        let late = choice.out.saturating_sub(from.outro_start) as f32 / from.beats.len() as f32;
-        let new_section = from.sections.contains(&choice.out) || choice.out == from.outro_start;
-        let silence = 1.0 - from.energy_at(choice.out.saturating_sub(1));
-        let discomfort = if choice.look.style == Style::Wash {
-            0.8
+        let from = &self.request.from;
+        let on_drop = from.drops.contains(&place.out);
+        let moment = if from.breaks.contains(&place.out) {
+            1.2
+        } else if on_drop || place.out == from.outro_start {
+            0.7
+        } else if from.sections.contains(&place.out) {
+            0.5
         } else {
-            1.5
+            0.0
         };
-        (if new_section { 0.6 } else { 0.0 }) - lost * 6.0 - late * 4.0 - silence * discomfort
-    }
-
-    #[allow(clippy::cast_possible_truncation)]
-    fn arriving(&self, choice: &Choice) -> f32 {
-        let to = &self.request.to;
-        let on_drop = choice.lands == to.intro_end;
-        let new_section = to.sections.contains(&choice.lands);
-        let skipped = time(to, choice.entry) as f32;
-        let missed = self
-            .request
-            .to_sung
-            .iter()
-            .filter(|line| **line < time(to, choice.entry) - LINE_EDGE)
-            .count();
-        let quiet = 1.0
-            - to.energy_at(choice.lands)
-                .midpoint(to.energy_at(choice.lands + BAR));
-        (if on_drop { 0.7 } else { 0.0 }) + (if new_section { 0.3 } else { 0.0 })
-            - quiet * 1.5
-            - skipped * 0.02
-            - if missed > 0 { 2.0 } else { 0.0 }
+        let silence = 1.0 - from.energy_at(place.out.saturating_sub(1));
+        let discomfort = match place.style {
+            Style::Loop | Style::Roll => 3.0,
+            _ if on_drop => 0.0,
+            Style::Wash => 0.8,
+            _ => 1.5,
+        };
+        moment + self.hearing(place.out) - silence * discomfort
     }
 
     #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-    fn singing(&self, choice: &Choice) -> f32 {
+    fn hearing(&self, out: usize) -> f32 {
+        let from = &self.request.from;
+        if self.request.play == Play::Most {
+            let share = |beats: usize| beats as f32 / from.beats.len() as f32;
+            return -share(from.outro_start.saturating_sub(out)) * 6.0
+                - share(out.saturating_sub(from.outro_start)) * 4.0;
+        }
+        let heard = time(from, out) - self.request.since;
+        let begun = from.bar_after(self.request.since);
+        let ahead = || from.drops.iter().filter(|drop| **drop + BAR >= begun);
+        let missed =
+            ahead().next().is_some() && !ahead().any(|drop| drop + LONGEST_DROP_WAIT <= out);
+        let short = (WELL_HEARD - heard).max(0.0) / WELL_HEARD * 6.0;
+        let long = (heard - HEARD_ENOUGH).max(0.0) / 30.0;
+        -(short + long) as f32 - if missed { 2.5 } else { 0.0 }
+    }
+
+    #[allow(clippy::cast_possible_truncation)]
+    fn arriving(&self, place: &Place) -> f32 {
+        let to = &self.request.to;
+        let landing = if to.drops.contains(&place.lands) {
+            1.8
+        } else if place.lands == to.intro_end {
+            0.7
+        } else if to.sections.contains(&place.lands) {
+            0.5
+        } else {
+            0.0
+        };
+        let quiet = 1.0
+            - to.energy_at(place.lands)
+                .midpoint(to.energy_at(place.lands + BAR));
+        let entry = time(to, place.entry);
+        let skipped = match self.request.play {
+            Play::Highlights => (entry / to.duration) as f32,
+            Play::Most => {
+                let missed = self
+                    .request
+                    .to_sung
+                    .iter()
+                    .any(|line| *line < entry - LINE_EDGE);
+                entry as f32 * 0.02 + if missed { 2.0 } else { 0.0 }
+            }
+        };
+        landing - quiet * 2.0 - skipped
+    }
+
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    fn singing(&self, place: &Place) -> f32 {
         let Request {
             from,
             to,
@@ -430,17 +523,19 @@ impl<'a> Judge<'a> {
             to_sung,
             ..
         } = self.request;
-        let out = time(from, choice.out);
-        let interrupted =
-            lines(from_sung).any(|(start, end)| start + LINE_EDGE < out && out < end - LINE_EDGE);
-        if !choice.look.style.overlaps() {
-            return if interrupted { -2.5 } else { 0.0 };
+        let out = time(from, place.out);
+        let cuts = |sung: &[f64], at: f64| {
+            lines(sung).any(|(start, end)| start + LINE_EDGE < at && at < end - LINE_EDGE)
+        };
+        let interrupted = cuts(from_sung, out);
+        if !place.style.overlaps() {
+            let begins_inside = cuts(to_sung, time(to, place.entry));
+            return if interrupted { -2.5 } else { 0.0 } - if begins_inside { 0.8 } else { 0.0 };
         }
-        let before =
-            beats_before_handover(choice.look.style, choice.beats) as f64 * from.interval();
-        let length = choice.beats as f64 * from.interval();
+        let before = beats_before_handover(place.style, place.beats) as f64 * from.interval();
+        let length = place.beats as f64 * from.interval();
         let begins = out - before;
-        let entry = time(to, choice.entry);
+        let entry = time(to, place.entry);
         let together: f64 = lines(from_sung)
             .map(|(start, end)| (start - begins, end - begins))
             .flat_map(|(start, end)| {
@@ -491,8 +586,17 @@ impl<'a> Judge<'a> {
 pub(crate) fn beats_before_handover(style: Style, beats: usize) -> usize {
     match style {
         Style::Loop => 0,
-        style if style.overlaps() => beats / 2,
+        Style::Double => beats / 2,
+        Style::Blend | Style::Sweep | Style::Swap => beats * 2 / 3,
         _ => beats,
+    }
+}
+
+fn beats_until_landing(style: Style, beats: usize) -> usize {
+    match style {
+        Style::Loop => beats / 2,
+        style if style.overlaps() => beats_before_handover(style, beats),
+        _ => 0,
     }
 }
 

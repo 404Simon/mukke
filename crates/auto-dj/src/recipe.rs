@@ -8,6 +8,14 @@ const WASH_ENTRY: f64 = 0.15;
 const ROLL: [f64; 10] = [2.0, 2.0, 1.0, 1.0, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25];
 const ROLL_BEATS: f64 = 8.0;
 const BRAKE_BEATS: f64 = 2.0;
+const ARRIVAL_BEATS: f64 = 4.0;
+const CHOPS: [(f64, f64); 5] = [
+    (0.25, 0.5),
+    (0.625, 0.75),
+    (0.8125, 0.875),
+    (0.90625, 0.9375),
+    (0.96875, 1.0),
+];
 pub(crate) const LOOP_BEATS: usize = 8;
 pub(crate) const TEASE_BEATS: usize = 4;
 
@@ -129,7 +137,8 @@ fn entrance(look: Look, timing: &Timing) -> Vec<Move> {
     } = *timing;
     let swap = handover - beat;
     let low = (Control::Low, [(0.0, -1.0), (swap, -1.0), (handover, 0.0)]);
-    let rising = [(0.0, 0.0), (handover / 2.0, 0.8), (handover, 1.0)];
+    let arrived = (ARRIVAL_BEATS * beat).min(handover / 2.0);
+    let rising = [(0.0, 0.0), (arrived, 0.75), (handover, 1.0)];
     match (look.style, look.entrance) {
         (Style::Tease, _) => moves(
             Deck::To,
@@ -175,13 +184,14 @@ fn entrance(look: Look, timing: &Timing) -> Vec<Move> {
                 ),
             ],
         ),
+        (Style::Chop, _) => moves(Deck::To, &[(Control::Level, &chops(length, 0.0, 1.0))]),
         (_, Entrance::Full) => Vec::new(),
         (_, Entrance::Airy) => moves(
             Deck::To,
             &[
                 (Control::Level, &rising),
                 (low.0, &low.1),
-                (Control::Mid, &[(0.0, -0.8), (handover, 0.0)]),
+                (Control::Mid, &[(0.0, -0.5), (handover, 0.0)]),
             ],
         ),
         (_, Entrance::Muffled) => moves(
@@ -277,6 +287,23 @@ fn exit(look: Look, timing: &Timing) -> Vec<Move> {
                 ),
             ],
         ),
+        Style::Double => {
+            let last = length - 4.0 * beat;
+            let mut leaving = moves(
+                Deck::From,
+                &[
+                    (Control::Low, &[(handover - beat, 0.0), (handover, -1.0)]),
+                    (Control::Level, &[(last, 1.0), (length, 0.0)]),
+                ],
+            );
+            leaving.extend(throw(look, length - 8.0 * beat, length));
+            leaving
+        }
+        Style::Chop => {
+            let mut leaving = moves(Deck::From, &[(Control::Level, &chops(length, 1.0, 0.0))]);
+            leaving.extend(throw(look, length - 4.0 * beat, length));
+            leaving
+        }
         Style::Blend | Style::Sweep | Style::Swap | Style::Loop => {
             let swap = if look.style == Style::Loop {
                 length / 2.0
@@ -297,6 +324,20 @@ fn exit(look: Look, timing: &Timing) -> Vec<Move> {
             leaving
         }
     }
+}
+
+fn chops(length: f64, resting: f64, chopped: f64) -> Vec<(f64, f64)> {
+    let mut points: Vec<(f64, f64)> = vec![(0.0, resting)];
+    for (start, end) in CHOPS {
+        points.extend([
+            (start * length, resting),
+            (start * length + CUT, chopped),
+            (end * length, chopped),
+            (end * length + CUT, resting),
+        ]);
+    }
+    points.pop();
+    points
 }
 
 fn throw(look: Look, start: f64, end: f64) -> Vec<Move> {
