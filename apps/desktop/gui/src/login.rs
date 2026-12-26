@@ -1,17 +1,26 @@
 use mukke_desktop_core::protocol::{Credentials, Request};
-use rune::{El, TextEdit, Tx, col, el, row, text};
+use rune::{El, ScrollSpec, TextEdit, Tx, col, el, row, text};
 
+use crate::icons::Icon;
 use crate::state::State;
-use crate::theme::{self, Palette, poster};
-use crate::widgets::{Button, Size, Variant, alert, field, password_field};
+use crate::theme::{self, ICON, Palette, poster};
+use crate::widgets::{Button, Size, Variant, alert, field, icon_button, password_field};
 
 const FORM_WIDTH: f32 = 384.0;
 const TWO_COLUMNS: f32 = 1024.0;
 const PIN_LENGTH: usize = 8;
+const HEADER_NAME_WIDTH: f32 = 160.0;
+
+#[derive(Default)]
+struct Header {
+    name: TextEdit,
+    value: TextEdit,
+}
 
 #[derive(Default)]
 pub struct Login {
     server: TextEdit,
+    headers: Vec<Header>,
     username: TextEdit,
     password: TextEdit,
     pin: TextEdit,
@@ -26,11 +35,18 @@ impl Login {
     }
 }
 
+fn scroller(width: f32, height: f32, content: El) -> El {
+    col()
+        .key("login")
+        .size(width, height)
+        .scroll(ScrollSpec::default())
+        .child(content.w(width).min_h(height))
+}
+
 pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
-    let form = el().center().child(form(s, p));
+    let form = el().center().py(24.0).child(form(s, p));
     if width < TWO_COLUMNS {
-        return col()
-            .size(width, height)
+        let content = col()
             .fill(p.background)
             .child(
                 el().w(width)
@@ -45,6 +61,7 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
                     ),
             )
             .child(form.w(width).grow(1.0));
+        return scroller(width, height, content);
     }
     let left = width * 1.2 / 2.2;
     row()
@@ -68,7 +85,7 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
                         .color(p.primary_foreground),
                 ),
         )
-        .child(form.size(width - left, height))
+        .child(scroller(width - left, height, form))
 }
 
 fn labelled(p: &Palette, label: &str, input: El) -> El {
@@ -77,6 +94,41 @@ fn labelled(p: &Palette, label: &str, input: El) -> El {
         .gap(6.0)
         .child(text(label).font(theme::SMALL_MEDIUM).color(p.foreground))
         .child(input)
+}
+
+fn header_row(p: &Palette, index: usize, header: &Header) -> El {
+    row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(
+            el().w(HEADER_NAME_WIDTH).child(
+                field(p, &header.name, &format!("login-header-{index}"), "Header")
+                    .label("Header name")
+                    .on_edit(move |s: &mut State| &mut s.login.headers[index].name)
+                    .on_submit(|s: &mut State, _: &mut Tx| submit(s)),
+            ),
+        )
+        .child(
+            el().w(0.0).grow(1.0).child(
+                field(p, &header.value, &format!("login-value-{index}"), "Value")
+                    .label("Header value")
+                    .on_edit(move |s: &mut State| &mut s.login.headers[index].value)
+                    .on_submit(|s: &mut State, _: &mut Tx| submit(s)),
+            ),
+        )
+        .child(
+            icon_button(
+                p,
+                format!("remove-header-{index}"),
+                Icon::Close.draw(ICON).color(p.muted_foreground),
+                "Remove header",
+                Variant::Ghost,
+            )
+            .on_press(move |s: &mut State| {
+                s.login.headers.remove(index);
+            }),
+        )
 }
 
 fn form(s: &State, p: &Palette) -> El {
@@ -109,7 +161,14 @@ fn form(s: &State, p: &Palette) -> El {
                         .mt(8.0),
                 ),
         )
-        .child(labelled(p, "Server", server));
+        .child(labelled(p, "Server", server))
+        .children(
+            login
+                .headers
+                .iter()
+                .enumerate()
+                .map(|(index, header)| header_row(p, index, header)),
+        );
     element = if login.guest {
         element.child(labelled(
             p,
@@ -172,6 +231,13 @@ fn form(s: &State, p: &Palette) -> El {
                     s.login.error = None;
                 }),
         )
+        .child(
+            Button::new("Add HTTP header")
+                .variant(Variant::Ghost)
+                .build(p, "login-add-header")
+                .w_full()
+                .on_press(|s: &mut State| s.login.headers.push(Header::default())),
+        )
 }
 
 fn submit(s: &mut State) {
@@ -194,10 +260,18 @@ fn submit(s: &mut State) {
             password: login.password.text.clone(),
         }
     };
+    let headers = login
+        .headers
+        .iter()
+        .map(|header| (header.name.text.trim(), header.value.text.trim()))
+        .filter(|header| *header != ("", ""))
+        .map(|(name, value)| (name.to_owned(), value.to_owned()))
+        .collect();
     login.busy = true;
     login.error = None;
     let request = Request::Login {
         server,
+        headers,
         credentials,
     };
     s.link()

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -63,6 +63,7 @@ pub enum Request {
     Control(Control),
     Login {
         server: String,
+        headers: HashMap<String, String>,
         credentials: Credentials,
     },
     Logout,

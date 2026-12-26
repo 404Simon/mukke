@@ -38,6 +38,9 @@ pub enum Command {
         /// Log in as a guest with a PIN
         #[arg(long, conflicts_with = "username")]
         guest: bool,
+        /// Send an HTTP header with every request, like 'P-Access-Token: secret'
+        #[arg(short = 'H', long = "header", value_name = "NAME: VALUE", value_parser = parse_header)]
+        headers: Vec<(String, String)>,
     },
     /// Log out and delete everything stored on this computer
     Logout,
@@ -241,7 +244,8 @@ impl Session {
                 server,
                 username,
                 guest,
-            } => self.login(server, username, guest),
+                headers,
+            } => self.login(server, username, guest, headers),
             Command::Logout => self.send(Request::Logout),
             Command::Status { json, .. } => print_status(&self.status()?, json),
             Command::Play(selection) if selection.is_empty() => self.control(Control::Play),
@@ -369,7 +373,13 @@ impl Session {
         }
     }
 
-    fn login(&self, server: String, username: Option<String>, guest: bool) -> Result<()> {
+    fn login(
+        &self,
+        server: String,
+        username: Option<String>,
+        guest: bool,
+        headers: Vec<(String, String)>,
+    ) -> Result<()> {
         let credentials = if guest {
             Credentials::Guest {
                 pin: ask("PIN: ", false)?,
@@ -382,6 +392,7 @@ impl Session {
         };
         self.send(Request::Login {
             server,
+            headers: headers.into_iter().collect(),
             credentials,
         })
     }
@@ -657,6 +668,13 @@ fn parse_volume(percent: &str) -> Result<Control> {
     }
 }
 
+fn parse_header(header: &str) -> Result<(String, String)> {
+    let (name, value) = header
+        .split_once(':')
+        .with_context(|| format!("\"{header}\" is not a header"))?;
+    Ok((name.trim().to_owned(), value.trim().to_owned()))
+}
+
 fn ask(question: &str, secret: bool) -> Result<String> {
     if !std::io::stdin().is_terminal() {
         let mut answer = String::new();
@@ -684,6 +702,13 @@ mod tests {
         assert!(matches!(parse_seek("-1:00"), Ok(Control::SeekBy(-60_000))));
         assert!(parse_seek("soon").is_err());
         assert!(parse_seek("").is_err());
+    }
+
+    #[test]
+    fn a_header_is_split_at_the_first_colon() {
+        let header = parse_header("X-Token: a:b ").expect("header");
+        assert_eq!(header, ("X-Token".to_owned(), "a:b".to_owned()));
+        assert!(parse_header("X-Token").is_err());
     }
 
     #[test]

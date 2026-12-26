@@ -1013,12 +1013,13 @@ impl Daemon {
             }
             Request::Login {
                 server,
+                headers,
                 credentials,
             } => {
                 let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
                 let name = self.settings.device_name.clone();
                 spawn_local(async move {
-                    match api.sign_in(&server, credentials, name).await {
+                    match api.sign_in(&server, headers, credentials, name).await {
                         Ok(login) => {
                             let _ = inputs.send(Input::LoggedIn { login, reply });
                         }
