@@ -16,17 +16,19 @@ test("the auto DJ mixes into the next song and can be turned off again", async (
   const { changes } = (await (await page.request.get("/api/v1/sync?since=0&limit=5000")).json()) as {
     changes: Change[];
   };
-  const trackIds = changes
+  const songs = changes
     .filter(({ entity, op }) => entity === "track" && op === "upsert")
     .map(({ id }) => id)
     .slice(0, 4);
+  const trackIds = Array.from({ length: 15 }, () => songs).flat();
   const headers = { "X-Mukke": "1" };
   const created = await page.request.post("/api/v1/playlists", { headers, data: { name: "DJ set" } });
   const { id } = (await created.json()) as { id: string };
   await page.request.post(`/api/v1/playlists/${id}/items`, { headers, data: { trackIds } });
   await page.goto(`/playlists/${id}`);
   await page.getByRole("button", { name: /^Play/ }).first().click();
-  await page.getByTestId("player-cover").click();
+  await expect(page.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause");
+  await page.getByTestId("player-cover").press("Enter");
 
   const player = page.getByTestId("now-playing");
   await player.getByRole("button", { name: "Auto DJ", exact: true }).first().click();
