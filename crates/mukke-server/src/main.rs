@@ -10,6 +10,7 @@ use mukke_server::bus::Bus;
 use mukke_server::config::Config;
 use mukke_server::db::Db;
 use mukke_server::id::Id;
+use mukke_server::ops;
 use mukke_server::time::now_ms;
 
 #[tokio::main]
@@ -34,6 +35,7 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::new(&config.log))
         .init();
+    tracing::info!("mukke {} ({})", ops::VERSION, ops::COMMIT);
     let paths = Paths::new(&config);
     std::fs::create_dir_all(&paths.data).context("create data dir")?;
     std::fs::create_dir_all(paths.artwork()).context("create artwork dir")?;
@@ -67,9 +69,9 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
         .await
         .context("serve")
     });
-    mukke_server::ops::wait_for_signal().await;
+    ops::wait_for_signal().await;
     let _ = shutdown_tx.send(());
-    mukke_server::ops::shutdown(&state).await;
+    ops::shutdown(&state).await;
     match tokio::time::timeout(std::time::Duration::from_secs(5), server).await {
         Ok(Ok(Ok(()))) => Ok(()),
         Ok(Ok(Err(error))) => Err(error),
