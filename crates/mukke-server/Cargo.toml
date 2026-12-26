@@ -19,6 +19,7 @@ embed-web = ["dep:rust-embed"]
 [dependencies]
 anyhow.workspace = true
 argon2.workspace = true
+auto-dj = { workspace = true, features = ["schema"] }
 axum = { workspace = true, features = ["multipart", "ws"] }
 base64.workspace = true
 blake3.workspace = true

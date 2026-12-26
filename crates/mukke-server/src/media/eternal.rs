@@ -2,9 +2,11 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use auto_dj::Profile;
 use eternal_core::{AnalysisConfig, BranchConfig, BranchGraph, analyse, decode};
 use mukke_api::Id;
 use mukke_api::media::{EternalAnalysis, EternalBeat, EternalBranch, EternalGraph, EternalTrack};
+use serde::Serialize;
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::app::AppState;
@@ -15,31 +17,64 @@ use crate::ops::eternal_core_version;
 
 pub(crate) const MAX_DURATION_MS: i64 = 15 * 60 * 1000;
 
-pub(crate) fn cache_name(hash: &str, core_version: &str, threshold: Option<f32>) -> String {
-    let threshold = threshold.map_or_else(|| "auto".to_owned(), |value| value.to_string());
-    format!("{hash}-{core_version}-{threshold}")
+pub(crate) struct Analysis {
+    pub name: String,
+    pub eternal: PathBuf,
+    pub mix: PathBuf,
+    threshold: Option<f32>,
 }
 
-pub(crate) async fn ensure_cached(
-    manager: &MediaManager,
-    input: PathBuf,
-    output: &Path,
-    threshold: Option<f32>,
-) -> Result<(), ApiError> {
-    if tokio::fs::try_exists(output).await? {
-        return Ok(());
+impl Analysis {
+    pub(crate) fn new(manager: &MediaManager, hash: &str, threshold: Option<f32>) -> Self {
+        let version = eternal_core_version();
+        let level = threshold.map_or_else(|| "auto".to_owned(), |value| value.to_string());
+        let name = format!("{hash}-{version}-{level}");
+        Self {
+            eternal: manager.eternal_cache.join(&name),
+            mix: manager
+                .mix_cache
+                .join(format!("{hash}-{version}-{}", auto_dj::VERSION)),
+            name,
+            threshold,
+        }
     }
-    let _permit = Arc::clone(&manager.analysis_limit)
-        .acquire_owned()
-        .await
-        .map_err(|error| ApiError::internal(format!("analysis limit: {error}")))?;
-    if tokio::fs::try_exists(output).await? {
-        return Ok(());
+
+    pub(crate) async fn ensure(
+        &self,
+        manager: &MediaManager,
+        input: &Path,
+        wanted: &Path,
+    ) -> Result<(), ApiError> {
+        if tokio::fs::try_exists(wanted).await? {
+            return Ok(());
+        }
+        let _permit = Arc::clone(&manager.analysis_limit)
+            .acquire_owned()
+            .await
+            .map_err(|error| ApiError::internal(format!("analysis limit: {error}")))?;
+        if tokio::fs::try_exists(wanted).await? {
+            return Ok(());
+        }
+        let (input, threshold) = (input.to_owned(), self.threshold);
+        let (track, profile) = tokio::task::spawn_blocking(move || prepare(&input, threshold))
+            .await
+            .map_err(|error| ApiError::internal(format!("analysis task: {error}")))??;
+        write_json(&self.eternal, &track).await?;
+        write_json(&self.mix, &profile).await
     }
-    let track = tokio::task::spawn_blocking(move || prepare(&input, threshold))
-        .await
-        .map_err(|error| ApiError::internal(format!("analysis task: {error}")))??;
-    let json = serde_json::to_vec(&track)
+
+    async fn is_complete(&self) -> bool {
+        for path in [&self.eternal, &self.mix] {
+            if !tokio::fs::try_exists(path).await.unwrap_or(false) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+async fn write_json(output: &Path, value: &impl Serialize) -> Result<(), ApiError> {
+    let json = serde_json::to_vec(value)
         .map_err(|error| ApiError::internal(format!("analysis json: {error}")))?;
     let temporary = output.with_extension(format!("{}.part", Id::new()));
     tokio::fs::write(&temporary, json).await?;
@@ -52,12 +87,14 @@ pub(crate) async fn analyse_library(state: AppState, manager: Arc<MediaManager>)
     let mut attempted = HashSet::new();
     loop {
         events = events.resubscribe();
-        while let Some((input, name)) = next_missing(&state, &manager, &attempted).await {
-            let output = manager.eternal_cache.join(&name);
-            if let Err(error) = ensure_cached(&manager, input.clone(), &output, None).await {
-                tracing::warn!(path = %input.display(), %error, "eternal analysis failed");
+        while let Some((input, analysis)) = next_missing(&state, &manager, &attempted).await {
+            for wanted in [&analysis.eternal, &analysis.mix] {
+                if let Err(error) = analysis.ensure(&manager, &input, wanted).await {
+                    tracing::warn!(path = %input.display(), %error, "track analysis failed");
+                    break;
+                }
             }
-            attempted.insert(name);
+            attempted.insert(analysis.name);
         }
         loop {
             match events.recv().await {
@@ -73,7 +110,7 @@ async fn next_missing(
     state: &AppState,
     manager: &MediaManager,
     attempted: &HashSet<String>,
-) -> Option<(PathBuf, String)> {
+) -> Option<(PathBuf, Analysis)> {
     let tracks = sqlx::query!(
         r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
            FROM tracks WHERE duration_ms <= ? ORDER BY added_at DESC"#,
@@ -83,23 +120,16 @@ async fn next_missing(
     .await
     .inspect_err(|error| tracing::warn!(%error, "listing tracks to analyse failed"))
     .ok()?;
-    let version = eternal_core_version();
     for track in tracks {
-        let name = cache_name(&file::hex(&track.content_hash), &version, None);
-        if attempted.contains(&name) {
-            continue;
-        }
-        if !tokio::fs::try_exists(manager.eternal_cache.join(&name))
-            .await
-            .unwrap_or(false)
-        {
-            return Some((state.paths.music.join(&track.path), name));
+        let analysis = Analysis::new(manager, &file::hex(&track.content_hash), None);
+        if !attempted.contains(&analysis.name) && !analysis.is_complete().await {
+            return Some((state.paths.music.join(&track.path), analysis));
         }
     }
     None
 }
 
-fn prepare(input: &Path, threshold: Option<f32>) -> Result<EternalTrack, ApiError> {
+fn prepare(input: &Path, threshold: Option<f32>) -> Result<(EternalTrack, Profile), ApiError> {
     let audio =
         decode(input).map_err(|error| ApiError::internal(format!("eternal decode: {error}")))?;
     let analysis = analyse(&audio, &AnalysisConfig::default())
@@ -109,7 +139,8 @@ fn prepare(input: &Path, threshold: Option<f32>) -> Result<EternalTrack, ApiErro
         ..BranchConfig::default()
     };
     let graph = BranchGraph::build(&analysis, &config);
-    Ok(EternalTrack {
+    let profile = Profile::new(&audio, &analysis, &graph);
+    let track = EternalTrack {
         analysis: EternalAnalysis {
             duration: analysis.duration,
             tempo: analysis.tempo,
@@ -139,5 +170,6 @@ fn prepare(input: &Path, threshold: Option<f32>) -> Result<EternalTrack, ApiErro
             threshold: graph.threshold,
             last_branch_point: graph.last_branch_point,
         },
-    })
+    };
+    Ok((track, profile))
 }

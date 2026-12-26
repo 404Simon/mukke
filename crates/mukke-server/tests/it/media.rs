@@ -10,6 +10,7 @@ use common::TestApp;
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
 use mukke_api::media::EternalTrack;
+use mukke_api::similar::TrackIds;
 use mukke_server::time::now_ms;
 use reqwest::StatusCode;
 use reqwest::header::{
@@ -939,4 +940,58 @@ async fn eternal_rejects_tracks_it_cannot_loop() {
             .expect("eternal");
         assert_eq!(response.status(), expected);
     }
+}
+
+#[tokio::test]
+async fn a_mix_profile_describes_the_beats() {
+    let (app, track) = spawn_with_beats(60).await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let url = app.url(&format!("/api/v1/media/tracks/{}/mix", track.id));
+    let response = client.get(&url).send().await.expect("mix");
+    assert_eq!(response.status(), StatusCode::OK);
+    let etag = response.headers()[ETAG].clone();
+    let profile: auto_dj::Profile = response.json().await.expect("mix body");
+    assert!((profile.tempo - 120.0).abs() < 0.5, "{}", profile.tempo);
+    assert!(profile.steady);
+    assert!(profile.intro_end < profile.outro_start);
+
+    std::fs::remove_dir_all(app.state.paths.music.join("tracks")).expect("remove music");
+    let cached = client
+        .get(&url)
+        .header(IF_NONE_MATCH, etag)
+        .send()
+        .await
+        .expect("cached mix");
+    assert_eq!(cached.status(), StatusCode::NOT_MODIFIED);
+}
+
+#[tokio::test]
+async fn ordering_for_mixing_keeps_the_first_track_and_every_other() {
+    let (app, first) = spawn_with_beats(10).await;
+    let guest = app.create_guest().await;
+    let client = app.client(&guest);
+    let mut ids = vec![first.id];
+    for name in ["b", "c"] {
+        let path = format!("tracks/{name}.wav");
+        ids.push(
+            insert_track_bytes(&app, &path, "wav", name.as_bytes())
+                .await
+                .id,
+        );
+    }
+    let order = |track_ids: Vec<Id>| {
+        client
+            .post(app.url("/api/v1/mix/order"))
+            .json(&TrackIds { track_ids })
+            .send()
+    };
+    let response = order(ids.clone()).await.expect("order");
+    assert_eq!(response.status(), StatusCode::OK);
+    let ordered: TrackIds = response.json().await.expect("order body");
+    assert_eq!(ordered.track_ids, ids);
+    let unknown = order(vec![Id::new()]).await.expect("unknown");
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    let too_many = order(vec![first.id; 201]).await.expect("too many");
+    assert_eq!(too_many.status(), StatusCode::BAD_REQUEST);
 }

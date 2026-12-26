@@ -62,6 +62,10 @@ impl Paths {
         self.data.join("cache/eternal")
     }
 
+    pub fn mix_cache(&self) -> PathBuf {
+        self.data.join("cache/mix")
+    }
+
     pub fn previews(&self) -> PathBuf {
         self.data.join("cache/previews")
     }

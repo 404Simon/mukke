@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT path AS \"path!: String\", content_hash AS \"content_hash!: Vec<u8>\",\n                  duration_ms AS \"duration_ms!: i64\"\n           FROM tracks WHERE id = ?",
+  "query": "SELECT path AS \"path!: String\", content_hash AS \"content_hash!: Vec<u8>\",\n                      duration_ms AS \"duration_ms!: i64\"\n               FROM tracks WHERE id = ?",
   "describe": {
     "columns": [
       {
@@ -28,5 +28,5 @@
       false
     ]
   },
-  "hash": "b550296f378283c1a6b1d8c860a07cfb2b371e6c41f8494480e230278ebd3d4d"
+  "hash": "750fbbc353feb7a8827873aa771a700e4df58d9c9833d80e376f0a1c024132e2"
 }

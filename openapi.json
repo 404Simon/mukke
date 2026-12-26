@@ -938,6 +938,38 @@
         }
       }
     },
+    "/api/v1/media/tracks/{id}/mix": {
+      "get": {
+        "tags": [
+          "media"
+        ],
+        "operationId": "profile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What a DJ needs to know about a track",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {}
+        }
+      }
+    },
     "/api/v1/media/tracks/{id}/original": {
       "get": {
         "tags": [
@@ -1085,6 +1117,38 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/mix/order": {
+      "post": {
+        "tags": [
+          "media"
+        ],
+        "operationId": "order",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrackIds"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The same tracks after the first one, ordered so that neighbours mix well",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackIds"
+                }
+              }
+            }
+          },
+          "400": {},
+          "404": {}
         }
       }
     },
@@ -2306,6 +2370,12 @@
               "t"
             ],
             "properties": {
+              "autoDj": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
               "eternal": {
                 "oneOf": [
                   {
@@ -3138,6 +3208,40 @@
           "cancelled"
         ]
       },
+      "Jump": {
+        "type": "object",
+        "required": [
+          "at",
+          "to"
+        ],
+        "properties": {
+          "at": {
+            "type": "number",
+            "format": "double"
+          },
+          "to": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "Key": {
+        "type": "object",
+        "required": [
+          "pitch",
+          "minor"
+        ],
+        "properties": {
+          "minor": {
+            "type": "boolean"
+          },
+          "pitch": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Like": {
         "type": "object",
         "required": [
@@ -3418,6 +3522,83 @@
           },
           "trackId": {
             "$ref": "#/components/schemas/Id"
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "required": [
+          "duration",
+          "tempo",
+          "steady",
+          "beats",
+          "firstBar",
+          "introEnd",
+          "outroStart",
+          "sections",
+          "energy",
+          "loops"
+        ],
+        "properties": {
+          "beats": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "double"
+            }
+          },
+          "duration": {
+            "type": "number",
+            "format": "double"
+          },
+          "energy": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "format": "float"
+            }
+          },
+          "firstBar": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "introEnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "key": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Key"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "loops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Jump"
+            }
+          },
+          "outroStart": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "steady": {
+            "type": "boolean"
+          },
+          "tempo": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -4098,6 +4279,9 @@
               }
             ]
           },
+          "autoDj": {
+            "type": "boolean"
+          },
           "eternal": {
             "$ref": "#/components/schemas/EternalMode"
           },
@@ -4570,6 +4754,20 @@
                 "type": "string",
                 "enum": [
                   "previous"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "c"
+            ],
+            "properties": {
+              "c": {
+                "type": "string",
+                "enum": [
+                  "mixNow"
                 ]
               }
             }

@@ -15,11 +15,12 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::auth::extract::Viewer;
 use crate::error::ApiError;
-use crate::ops::eternal_core_version;
+use eternal::Analysis;
 
 pub mod artwork;
 pub mod eternal;
 pub mod file;
+pub mod mix;
 pub mod transcode;
 pub mod waveform;
 
@@ -29,6 +30,7 @@ pub(crate) struct MediaManager {
     pub transcode_cache: PathBuf,
     pub waveform_cache: PathBuf,
     pub eternal_cache: PathBuf,
+    pub mix_cache: PathBuf,
     pub transcode_limit: AtomicU64,
     pub jobs: Mutex<HashMap<String, Arc<transcode::TranscodeJob>>>,
     pub evict_lock: tokio::sync::Mutex<()>,
@@ -50,6 +52,7 @@ pub(crate) fn manager(state: &AppState) -> Arc<MediaManager> {
             transcode_cache: state.paths.transcode_cache(),
             waveform_cache: state.paths.waveform_cache(),
             eternal_cache: state.paths.eternal_cache(),
+            mix_cache: state.paths.mix_cache(),
             transcode_limit: AtomicU64::new(limit_bytes(state)),
             jobs: Mutex::new(HashMap::new()),
             evict_lock: tokio::sync::Mutex::new(()),
@@ -73,6 +76,40 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(artwork))
         .routes(routes!(waveform))
         .routes(routes!(eternal))
+        .routes(routes!(mix::profile))
+        .routes(routes!(mix::order))
+}
+
+struct Source {
+    path: PathBuf,
+    hash: String,
+    duration_ms: i64,
+}
+
+impl Source {
+    async fn find(state: &AppState, id: Id) -> Result<Self, ApiError> {
+        let row = sqlx::query!(
+            r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>",
+                      duration_ms AS "duration_ms!: i64"
+               FROM tracks WHERE id = ?"#,
+            id
+        )
+        .fetch_optional(&state.db.reader)
+        .await?
+        .ok_or_else(|| ApiError::not_found("Track not found"))?;
+        Ok(Self {
+            path: state.paths.music.join(&row.path),
+            hash: file::hex(&row.content_hash),
+            duration_ms: row.duration_ms,
+        })
+    }
+
+    fn require_analysable(&self) -> Result<(), ApiError> {
+        if self.duration_ms > eternal::MAX_DURATION_MS {
+            return Err(ApiError::bad_request("Track is too long to analyse"));
+        }
+        Ok(())
+    }
 }
 
 #[derive(Deserialize)]
@@ -160,18 +197,9 @@ async fn transcode(
         Some("opus-192") => TranscodeProfile::Opus192,
         Some(_) => return Err(ApiError::bad_request("Invalid transcode profile")),
     };
-    let row = sqlx::query!(
-        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
-           FROM tracks WHERE id = ?"#,
-        id
-    )
-    .fetch_optional(&state.db.reader)
-    .await?
-    .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    let hash = file::hex(&row.content_hash);
+    let source = Source::find(&state, id).await?;
     let manager = manager(&state);
-    let input = state.paths.music.join(&row.path);
-    transcode::serve(&manager, &input, &hash, profile, &headers).await
+    transcode::serve(&manager, &source.path, &source.hash, profile, &headers).await
 }
 
 #[utoipa::path(
@@ -205,23 +233,15 @@ async fn waveform(
     Query(query): Query<HashQuery>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    let row = sqlx::query!(
-        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>"
-           FROM tracks WHERE id = ?"#,
-        id
-    )
-    .fetch_optional(&state.db.reader)
-    .await?
-    .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    let hash = file::hex(&row.content_hash);
+    let source = Source::find(&state, id).await?;
     let manager = manager(&state);
-    let cached = manager.waveform_cache.join(&hash);
-    waveform::ensure_cached(&manager, &state.paths.music.join(&row.path), &cached).await?;
+    let cached = manager.waveform_cache.join(&source.hash);
+    waveform::ensure_cached(&manager, &source.path, &cached).await?;
     file::serve(
         &cached,
         "application/octet-stream",
-        &format!("\"waveform-{hash}\""),
-        query.cache_control(&hash),
+        &format!("\"waveform-{}\"", source.hash),
+        query.cache_control(&source.hash),
         &headers,
     )
     .await
@@ -241,39 +261,20 @@ async fn eternal(
     Query(query): Query<EternalQuery>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
-    let row = sqlx::query!(
-        r#"SELECT path AS "path!: String", content_hash AS "content_hash!: Vec<u8>",
-                  duration_ms AS "duration_ms!: i64"
-           FROM tracks WHERE id = ?"#,
-        id
-    )
-    .fetch_optional(&state.db.reader)
-    .await?
-    .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    if row.duration_ms > eternal::MAX_DURATION_MS {
-        return Err(ApiError::bad_request("Track is too long to loop"));
-    }
+    let source = Source::find(&state, id).await?;
+    source.require_analysable()?;
     let threshold = query
         .threshold
         .map(|value| (value.clamp(0.0, 1.0) * 100.0).round() / 100.0);
-    let name = eternal::cache_name(
-        &file::hex(&row.content_hash),
-        &eternal_core_version(),
-        threshold,
-    );
     let manager = manager(&state);
-    let cached = manager.eternal_cache.join(&name);
-    eternal::ensure_cached(
-        &manager,
-        state.paths.music.join(&row.path),
-        &cached,
-        threshold,
-    )
-    .await?;
+    let analysis = Analysis::new(&manager, &source.hash, threshold);
+    analysis
+        .ensure(&manager, &source.path, &analysis.eternal)
+        .await?;
     file::serve(
-        &cached,
+        &analysis.eternal,
         "application/json",
-        &format!("\"eternal-{name}\""),
+        &format!("\"eternal-{}\"", analysis.name),
         None,
         &headers,
     )
@@ -286,6 +287,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     tokio::fs::create_dir_all(state.paths.transcode_cache()).await?;
     tokio::fs::create_dir_all(state.paths.waveform_cache()).await?;
     tokio::fs::create_dir_all(state.paths.eternal_cache()).await?;
+    tokio::fs::create_dir_all(state.paths.mix_cache()).await?;
     let manager = manager(state);
     manager
         .transcode_limit
