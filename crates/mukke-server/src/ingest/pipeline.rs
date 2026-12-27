@@ -1641,7 +1641,10 @@ async fn import_stage(
                 .map_err(|error| JobError::Failed(format!("lyrics task: {error}")))?;
             result.map_err(|error| JobError::Failed(error.to_string()))?;
         }
-        let imported = map_result(library::import_file(state, &final_abs).await, cancel)?;
+        let imported = map_result(
+            library::import_file(state, &final_abs, job.user_id).await,
+            cancel,
+        )?;
         store::finish_item_done(state, item.record.id, imported, Some(&item.tags.title))
             .await
             .map_err(JobError::from)?;

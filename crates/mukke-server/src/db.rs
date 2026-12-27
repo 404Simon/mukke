@@ -42,3 +42,71 @@ impl Db {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use mukke_api::Id;
+
+    use super::*;
+
+    async fn migrate(conn: &mut SqliteConnection, versions: std::ops::RangeInclusive<i64>) {
+        for migration in sqlx::migrate!("./migrations").iter() {
+            if versions.contains(&migration.version) {
+                sqlx::raw_sql(&migration.sql)
+                    .execute(&mut *conn)
+                    .await
+                    .unwrap();
+            }
+        }
+    }
+
+    async fn insert_user(conn: &mut SqliteConnection, name: &str) -> Id {
+        let id = Id::new();
+        sqlx::query("INSERT INTO users VALUES (?, ?, '', 'user', 0, 0)")
+            .bind(id)
+            .bind(name)
+            .execute(conn)
+            .await
+            .unwrap();
+        id
+    }
+
+    async fn insert_track(conn: &mut SqliteConnection) -> Id {
+        let id = Id::new();
+        for statement in [
+            "INSERT INTO artists (id, name, sort_name, match_key, created_at, updated_at)
+             VALUES (?, '', '', '', 0, 0)",
+            "INSERT INTO albums (id, title, sort_title, artist_id, match_key, created_at, updated_at)
+             VALUES (?1, '', '', ?1, '', 0, 0)",
+            "INSERT INTO tracks (id, album_id, title, sort_title, duration_ms, path, size, mtime,
+                                 content_hash, format, sample_rate, channels, added_at, updated_at)
+             VALUES (?1, ?1, '', '', 0, '', 0, 0, x'', '', 0, 0, 0, 0)",
+        ] {
+            sqlx::query(statement)
+                .bind(id)
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+        }
+        id
+    }
+
+    #[tokio::test]
+    async fn existing_songs_belong_to_the_only_user() {
+        for others in [0, 1] {
+            let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+            migrate(&mut conn, 0..=1399).await;
+            let user = insert_user(&mut conn, "first").await;
+            for _ in 0..others {
+                insert_user(&mut conn, "second").await;
+            }
+            insert_track(&mut conn).await;
+            migrate(&mut conn, 1400..=1400).await;
+            let added_by: Option<Id> = sqlx::query_scalar("SELECT added_by FROM tracks")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+            assert_eq!(added_by, (others == 0).then_some(user));
+        }
+    }
+}

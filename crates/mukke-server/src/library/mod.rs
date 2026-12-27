@@ -119,8 +119,8 @@ async fn delete_track(
 }
 
 #[allow(clippy::unused_async)]
-pub async fn import_file(state: &AppState, path: &Path) -> anyhow::Result<Id> {
-    scan::import_file(state, path).await
+pub async fn import_file(state: &AppState, path: &Path, added_by: Id) -> anyhow::Result<Id> {
+    scan::import_file(state, path, added_by).await
 }
 
 pub async fn start(state: &AppState) -> anyhow::Result<()> {

@@ -336,7 +336,8 @@ async fn import_file_returns_track_id_and_records_change() {
         &dest,
     )
     .expect("copy single");
-    let id = mukke_server::library::import_file(&app.state, &dest)
+    let (user, _) = app.create_user(UserRole::User).await;
+    let id = mukke_server::library::import_file(&app.state, &dest, user.id)
         .await
         .expect("import");
     let stored: Id = sqlx::query_scalar("SELECT id FROM tracks WHERE path = ?")
