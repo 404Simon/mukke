@@ -3,13 +3,14 @@ pub mod dialogs;
 use mukke_api::Id;
 use mukke_api::auth::GuestPin;
 use mukke_api::entities::{User, UserRole};
-use mukke_api::library::{ScanError, ScanRequest, ScanStatus, StorageUsage};
+use mukke_api::library::{ScanError, ScanRequest, ScanStatus, StorageUsage, UserStorage};
 use mukke_desktop_core::protocol::Method;
 use rune::{El, Tx, col, row, text};
 use serde::de::DeserializeOwned;
 use serde_json::json;
 
 use super::{AdminTab, Page};
+use crate::activity::activity_table;
 use crate::format::{bytes, count, now_ms};
 use crate::icons::Icon;
 use crate::menu::{Anchor, Entry, Menu};
@@ -56,10 +57,9 @@ impl Admin {
         });
     }
 
-    fn used_bytes(&self, user: Id) -> Option<i64> {
+    fn storage_of(&self, user: Id) -> Option<&UserStorage> {
         let mut users = self.storage.as_ref()?.users.iter();
-        let usage = users.find(|usage| usage.user_id == user);
-        Some(usage.map_or(0, |usage| usage.bytes))
+        users.find(|usage| usage.user_id == user)
     }
 
     fn forget_user(&mut self, id: Id) {
@@ -248,6 +248,7 @@ fn users(s: &State, p: &Palette) -> Vec<El> {
             users_summary(s, users.len()),
             col()
                 .w_full()
+                .gap(24.0)
                 .children(users.iter().map(|user| user_line(s, p, users, user))),
         ),
     };
@@ -281,8 +282,9 @@ fn user_line(s: &State, p: &Palette, users: &[User], user: &User) -> El {
         .is_some_and(|account| account.user.id == user.id);
     let is_last = is_last_admin(users, user);
     let role = role_name(user.role);
-    let mut details = vec![match s.pages.admin.used_bytes(user.id) {
-        Some(length) => format!("{role} · {} used", size(length)),
+    let usage = s.pages.admin.storage_of(user.id);
+    let mut details = vec![match usage {
+        Some(usage) => format!("{role} · {} used", size(usage.bytes)),
         None => role.to_owned(),
     }];
     if is_last {
@@ -330,12 +332,16 @@ fn user_line(s: &State, p: &Palette, users: &[User], user: &User) -> El {
             open_dialog(s, Form::ResetPassword(reset.clone()), tx);
         });
     let mark = is_own.then(|| badge(p, "You"));
-    line(
-        p,
-        name(p, &user.username, mark),
-        details,
-        vec![role, password, trash],
-    )
+    let activity = usage.filter(|usage| !usage.activity.is_empty());
+    col()
+        .w_full()
+        .child(line(
+            p,
+            name(p, &user.username, mark),
+            details,
+            vec![role, password, trash],
+        ))
+        .children(activity.map(|usage| activity_table(p, &usage.activity)))
 }
 
 fn change_role(s: &State, user: &User, role: UserRole) {

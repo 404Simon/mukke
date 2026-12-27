@@ -119,6 +119,8 @@ class LibraryRepository(
     suspend fun top(kind: LikeKind, range: String): List<TopStat> =
         api.get(api.url("stats/top", "kind" to kind.path, "range" to range, "limit" to TOP_LENGTH))
 
+    suspend fun activity(): List<ActivityPeriod> = api.get(api.url("stats/activity"))
+
     private suspend fun store(like: Like, liked: Boolean) =
         if (liked) dao.put(like) else dao.deleteLike(like.kind, like.itemId)
 

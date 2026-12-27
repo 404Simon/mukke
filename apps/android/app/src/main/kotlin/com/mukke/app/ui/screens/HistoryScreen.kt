@@ -31,11 +31,13 @@ import com.composables.icons.lucide.ChartBar
 import com.composables.icons.lucide.CloudOff
 import com.composables.icons.lucide.History
 import com.composables.icons.lucide.Lucide
+import com.mukke.app.data.ActivityPeriod
 import com.mukke.app.data.ApiException
 import com.mukke.app.data.HistoryPage
 import com.mukke.app.data.Library
 import com.mukke.app.data.LikeKind
 import com.mukke.app.data.TopStat
+import com.mukke.app.ui.ActivityTable
 import com.mukke.app.ui.AlbumRoute
 import com.mukke.app.ui.ArtistRoute
 import com.mukke.app.ui.ButtonStyle
@@ -74,8 +76,6 @@ private val KINDS = mapOf(
     LikeKind.ARTIST to "Top artists",
 )
 
-private class Stats(val top: Map<LikeKind, List<TopStat>>)
-
 @Composable
 fun HistoryScreen() {
     val app = LocalUi.current.app
@@ -91,16 +91,13 @@ fun HistoryScreen() {
         history = page.copy(items = known?.items.orEmpty() + page.items)
     }
     LaunchedEffect(online) { if (online && history == null) app.attempt(loadMore) }
-    val stats by produceState<Result<Stats>?>(null, tab, range, online) {
+    val stats by produceState<Result<Map<LikeKind, List<TopStat>>>?>(null, tab, range, online) {
         if (tab != HistoryTab.STATS) return@produceState
         value = null
-        value = try {
-            Result.success(Stats(KINDS.keys.associateWith { app.repository.top(it, range.value) }))
-        } catch (error: IOException) {
-            Result.failure(error)
-        } catch (error: ApiException) {
-            Result.failure(error)
-        }
+        value = fetch { KINDS.keys.associateWith { app.repository.top(it, range.value) } }
+    }
+    val activity by produceState(emptyList<ActivityPeriod>(), tab, online) {
+        if (tab == HistoryTab.STATS) fetch { app.repository.activity() }.onSuccess { value = it }
     }
     Page("History") {
         wide("header") {
@@ -120,6 +117,10 @@ fun HistoryScreen() {
                 }
             }
             HistoryTab.STATS -> {
+                if (activity.isNotEmpty()) {
+                    wide("activity-title") { SectionTitle("Your songs") }
+                    wide("activity") { ActivityTable(activity, Modifier.padding(bottom = 24.dp)) }
+                }
                 wide("ranges") {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Range.entries.forEach {
@@ -131,6 +132,14 @@ fun HistoryScreen() {
             }
         }
     }
+}
+
+private inline fun <T> fetch(load: () -> T): Result<T> = try {
+    Result.success(load())
+} catch (error: IOException) {
+    Result.failure(error)
+} catch (error: ApiException) {
+    Result.failure(error)
 }
 
 private fun LazyGridScope.plays(history: HistoryPage, library: Library, loadMore: () -> Unit) {
@@ -146,12 +155,12 @@ private fun LazyGridScope.plays(history: HistoryPage, library: Library, loadMore
     }
 }
 
-private fun LazyGridScope.topStats(stats: Result<Stats>?, library: Library) {
+private fun LazyGridScope.topStats(stats: Result<Map<LikeKind, List<TopStat>>>?, library: Library) {
     if (stats == null) {
         wide { Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { Spinner() } }
         return
     }
-    val top = stats.getOrNull()?.top
+    val top = stats.getOrNull()
     if (top == null) {
         wide { EmptyState(Lucide.CloudOff, "Couldn't load stats", "Try again when the server can be reached.") }
         return

@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "WITH periods(days) AS (VALUES (1), (7), (30), (90), (365)),\n           events AS (\n             SELECT user_id, 'liked' AS kind, item_id AS track_id, created_at AS at\n             FROM likes WHERE kind = 'track'\n             UNION ALL\n             SELECT user_id, 'listened', track_id, MAX(started_at)\n             FROM plays GROUP BY user_id, track_id\n             UNION ALL\n             SELECT added_by, 'added', id, added_at FROM tracks WHERE added_by IS NOT NULL\n           )\n           SELECT u.id AS \"user_id!: Id\", p.days AS \"days!: i64\",\n                  COUNT(t.id) FILTER (WHERE e.kind = 'liked') AS \"liked_songs!: i64\",\n                  COALESCE(SUM(t.size) FILTER (WHERE e.kind = 'liked'), 0) AS \"liked_bytes!: i64\",\n                  COUNT(t.id) FILTER (WHERE e.kind = 'listened') AS \"listened_songs!: i64\",\n                  COALESCE(SUM(t.size) FILTER (WHERE e.kind = 'listened'), 0)\n                    AS \"listened_bytes!: i64\",\n                  COUNT(t.id) FILTER (WHERE e.kind = 'added') AS \"added_songs!: i64\",\n                  COALESCE(SUM(t.size) FILTER (WHERE e.kind = 'added'), 0) AS \"added_bytes!: i64\"\n           FROM users u\n           CROSS JOIN periods p\n           LEFT JOIN events e ON e.user_id = u.id AND e.at >= ? - p.days * ?\n           LEFT JOIN tracks t ON t.id = e.track_id\n           WHERE ? IS NULL OR u.id = ?\n           GROUP BY u.id, p.days\n           ORDER BY p.days",
+  "describe": {
+    "columns": [
+      {
+        "name": "user_id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      },
+      {
+        "name": "days!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      },
+      {
+        "name": "liked_songs!: i64",
+        "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "liked_bytes!: i64",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "listened_songs!: i64",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "listened_bytes!: i64",
+        "ordinal": 5,
+        "type_info": "Integer"
+      },
+      {
+        "name": "added_songs!: i64",
+        "ordinal": 6,
+        "type_info": "Integer"
+      },
+      {
+        "name": "added_bytes!: i64",
+        "ordinal": 7,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "02d496448f6466aeb4c10261e6a171745c4f5a7d7c5d56f1447c67ea1ed2a053"
+}

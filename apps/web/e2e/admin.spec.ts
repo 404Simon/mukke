@@ -220,6 +220,7 @@ test("admin changes roles and deletes users", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
   const row = page.locator(`[data-testid="user-row"][data-username="${username}"]`);
   await expect(row).toBeVisible();
+  await expect(row.getByRole("table", { name: `Songs of ${username}` }).getByRole("rowheader")).toHaveCount(5);
 
   await page.getByLabel(`Role for ${username}`).click();
   await page.getByRole("option", { name: "Admin" }).click();

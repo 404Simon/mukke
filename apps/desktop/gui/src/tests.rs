@@ -35,6 +35,7 @@ struct Music {
     artist: Id,
     playlist: Id,
     tracks: Vec<Id>,
+    users: [Id; 2],
 }
 
 fn music() -> Music {
@@ -69,6 +70,7 @@ fn music() -> Music {
         artist,
         playlist,
         tracks,
+        users: [Id::new(), Id::new()],
     }
 }
 
@@ -256,14 +258,22 @@ impl Bench {
 
 fn answer(path: &str, music: &Music) -> Option<Value> {
     let [first, second] = [music.tracks[0], music.tracks[1]];
-    let user = |name: &str, role: &str| json!({"id": Id::new(), "username": name, "role": role});
+    let user = |id: Id, name: &str, role: &str| json!({"id": id, "username": name, "role": role});
+    let total = json!({"songs": 12345, "bytes": 123_000_000_000_i64});
+    let activity: Vec<_> = [1, 7, 30, 90, 365]
+        .iter()
+        .map(|days| json!({"days": days, "liked": total, "listened": total, "added": total}))
+        .collect();
     let resource = path.split('?').next().unwrap_or_default();
     Some(match resource {
         "admin/users" => json!([
-            user("dev", "admin"),
-            user("a-listener-with-a-long-name", "user")
+            user(music.users[0], "dev", "admin"),
+            user(music.users[1], "a-listener-with-a-long-name", "user")
         ]),
-        "admin/storage" => json!({"bytes": 5_000_000_000_i64, "users": []}),
+        "admin/storage" => json!({"bytes": 5_000_000_000_i64, "users": music.users.map(|id| {
+            json!({"userId": id, "bytes": 700_000_000, "activity": activity})
+        })}),
+        "stats/activity" => json!(activity),
         "admin/scan" => json!({
             "running": true, "startedAt": 0, "finishedAt": null, "filesSeen": 4, "filesChanged": 1,
             "errors": [{"path": "/music/broken.mp3", "message": "unreadable"}],
@@ -667,4 +677,28 @@ fn login_sends_the_http_headers() {
                 .into()
         )
     );
+}
+
+#[test]
+fn songs_per_period_are_shown_to_the_user_and_the_admin() {
+    let music = music();
+    let mut bench = Bench::admin(&music);
+    let periods = |bench: &Bench| {
+        let texts = bench
+            .rt
+            .elements()
+            .into_iter()
+            .filter_map(|shown| shown.text);
+        texts
+            .filter(|text| ["24 hours", "90 days", "12345", "(114.6 GB)"].contains(&text.as_str()))
+            .count()
+    };
+    bench.visit(Route::History, &music);
+    bench.rt.click("history-Stats");
+    bench.serve(&music);
+    let own = periods(&bench);
+    assert_eq!(own, 2 + 5 * 3 * 2);
+    assert_eq!(bench.problems(), Vec::<String>::new());
+    bench.visit(Route::Admin(AdminTab::Users), &music);
+    assert_eq!(periods(&bench), own * music.users.len());
 }

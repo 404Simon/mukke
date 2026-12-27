@@ -415,6 +415,9 @@ test("history grouped by day, infinite scroll and stats tabs", async ({ page }) 
 
   await page.getByRole("tab", { name: "Stats" }).click();
   await expect(page.getByRole("heading", { name: "Top tracks" })).toBeVisible();
+  const songs = page.getByRole("table", { name: "Your songs" });
+  await expect(songs.getByRole("rowheader")).toHaveText(["24 hours", "7 days", "30 days", "90 days", "Year"]);
+  await expect(songs.getByRole("row", { name: "24 hours" }).getByRole("cell").nth(1)).toHaveText(/^[1-9]\d*\([\d.]+ [KMG]?B\)$/);
   await expect(page.getByText(track!.title).first()).toBeVisible();
   await page.getByTestId("stats-range-all").click();
   await expect(page.getByRole("heading", { name: "Top albums" })).toBeVisible();

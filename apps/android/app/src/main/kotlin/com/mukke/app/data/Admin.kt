@@ -10,11 +10,11 @@ import kotlinx.serialization.Serializable
 private const val ADMIN = "admin"
 
 @Serializable
-data class UserStorage(val userId: String, val bytes: Long)
+data class UserStorage(val userId: String, val bytes: Long, val activity: List<ActivityPeriod> = emptyList())
 
 @Serializable
 data class StorageUsage(val bytes: Long, val users: List<UserStorage>) {
-    fun usedBy(user: User) = users.find { it.userId == user.id }?.bytes ?: 0
+    fun of(user: User) = users.find { it.userId == user.id }
 }
 
 enum class PinStatus(val label: String) { ACTIVE("Active"), EXPIRED("Expired"), REVOKED("Revoked") }

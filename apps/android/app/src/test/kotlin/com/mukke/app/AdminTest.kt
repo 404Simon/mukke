@@ -21,6 +21,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -66,10 +67,10 @@ class AdminTest {
     }
 
     @Test
-    fun `a user missing from the usage uses no storage`() {
-        val usage = StorageUsage(900, listOf(UserStorage("1", 700)))
-        assertEquals(700, usage.usedBy(dev))
-        assertEquals(0, usage.usedBy(alice))
+    fun `storage is found by user and works without activity`() {
+        val usage = AppJson.decodeFromString<StorageUsage>("""{"bytes":900,"users":[{"userId":"1","bytes":700}]}""")
+        assertEquals(UserStorage("1", 700, activity = emptyList()), usage.of(dev))
+        assertNull(usage.of(alice))
     }
 
     @Test

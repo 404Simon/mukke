@@ -27,11 +27,30 @@ pub struct ScanStatus {
     pub errors: Vec<ScanError>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SongTotal {
+    pub songs: i64,
+    pub bytes: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityPeriod {
+    pub days: i64,
+    pub liked: SongTotal,
+    pub listened: SongTotal,
+    pub added: SongTotal,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UserStorage {
     pub user_id: Id,
     pub bytes: i64,
+    #[serde(default)]
+    #[schema(required = true)]
+    pub activity: Vec<ActivityPeriod>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]

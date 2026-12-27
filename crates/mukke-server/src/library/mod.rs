@@ -3,16 +3,17 @@ use std::path::Path;
 use axum::Json;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::StatusCode;
-use mukke_api::library::{ScanRequest, ScanStatus, StorageUsage, UserStorage};
+use mukke_api::library::{ActivityPeriod, ScanRequest, ScanStatus, StorageUsage, UserStorage};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
-use crate::auth::extract::AdminAuth;
+use crate::auth::extract::{AdminAuth, UserAuth};
 use crate::error::ApiError;
 use crate::id::Id;
 use crate::time::{DAY_MS, now_ms};
 
+mod activity;
 pub mod artwork;
 pub mod hash;
 pub mod layout;
@@ -27,6 +28,7 @@ pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(scan_now, scan_status))
         .routes(routes!(storage_usage))
+        .routes(routes!(own_activity))
         .routes(routes!(delete_track))
 }
 
@@ -74,8 +76,7 @@ async fn storage_usage(
             .fetch_one(&state.db.reader)
             .await?;
     let recent = now_ms() - RECENT_PLAYS_MS;
-    let users = sqlx::query_as!(
-        UserStorage,
+    let used = sqlx::query!(
         r#"SELECT u.id AS "user_id!: Id", COALESCE(SUM(t.size), 0) AS "bytes!: i64"
            FROM users u
            LEFT JOIN (
@@ -96,7 +97,31 @@ async fn storage_usage(
     )
     .fetch_all(&state.db.reader)
     .await?;
+    let mut activity = activity::load(&state, None).await?;
+    let users = used
+        .into_iter()
+        .map(|row| UserStorage {
+            user_id: row.user_id,
+            bytes: row.bytes,
+            activity: activity.remove(&row.user_id).unwrap_or_default(),
+        })
+        .collect();
     Ok(Json(StorageUsage { bytes, users }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/stats/activity",
+    responses((status = 200, body = Vec<ActivityPeriod>)),
+    tag = "library"
+)]
+async fn own_activity(
+    State(state): State<AppState>,
+    auth: UserAuth,
+) -> Result<Json<Vec<ActivityPeriod>>, ApiError> {
+    let user_id = auth.0.user_id.ok_or(ApiError::Unauthorized)?;
+    let mut activity = activity::load(&state, Some(user_id)).await?;
+    Ok(Json(activity.remove(&user_id).unwrap_or_default()))
 }
 
 #[utoipa::path(

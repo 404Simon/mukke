@@ -41,3 +41,9 @@ fun formatDay(ms: Long, today: LocalDate = LocalDate.now()): String = when (val 
     today.minusDays(1) -> "Yesterday"
     else -> day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
 }
+
+fun formatPeriod(days: Int) = when (days) {
+    1 -> "24 hours"
+    365 -> "Year"
+    else -> "$days days"
+}

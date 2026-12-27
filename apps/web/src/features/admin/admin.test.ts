@@ -55,11 +55,11 @@ describe("admin helpers", () => {
     expect(isLastAdmin([root, secondAdmin], root)).toBe(false);
   });
 
-  test("a user missing from the usage uses no storage", () => {
+  test("finds the usage of a user", () => {
     const [root, listener] = [user("1", "dev", "admin"), user("2", "alice", "user")];
-    const usage = { bytes: 900, users: [{ userId: "1", bytes: 700 }] };
-    expect(storageOf(usage, root)).toBe(700);
-    expect(storageOf(usage, listener)).toBe(0);
+    const usage = { bytes: 900, users: [{ userId: "1", bytes: 700, activity: [] }] };
+    expect(storageOf(usage, root)?.bytes).toBe(700);
+    expect(storageOf(usage, listener)).toBeUndefined();
   });
 
   test("builds guest login URLs from the public origin and sorts users", () => {

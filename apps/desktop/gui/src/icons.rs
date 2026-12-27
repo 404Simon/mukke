@@ -42,6 +42,7 @@ icons! {
     External => LuExternalLink,
     Eye => LuEye,
     EyeOff => LuEyeOff,
+    Headphones => LuHeadphones,
     Heart => LuHeart,
     History => LuHistory,
     Home => LuHouse,
