@@ -1029,6 +1029,29 @@ async fn duplicate_song_is_added_to_target_playlist_once() {
 }
 
 #[tokio::test]
+async fn songs_remember_who_added_them_first() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (first_id, first_token) = app.create_user(UserRole::User).await;
+    let (_, second_token) = app.create_user(UserRole::User).await;
+
+    for (token, expected) in [
+        (first_token, IngestStatus::Done),
+        (second_token, IngestStatus::Duplicate),
+    ] {
+        let client = app.client(&token);
+        let job = create_job(&client, &app, fake_song(), None, None).await;
+        let job = wait_job(&client, &app, job.id, 60).await;
+        assert_eq!(job.status, expected, "{:?}", job.error);
+        let added_by: Vec<Option<Id>> = sqlx::query_scalar("SELECT added_by FROM tracks")
+            .fetch_all(&app.state.db.reader)
+            .await
+            .expect("added by");
+        assert_eq!(added_by, [Some(first_id)]);
+    }
+}
+
+#[tokio::test]
 async fn song_artists_come_from_youtube_music() {
     let fake = FakeEnv::start().await;
     fake.write_script(

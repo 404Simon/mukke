@@ -1494,7 +1494,7 @@ async fn prune_unused_artists(state: &AppState) -> anyhow::Result<Option<i64>> {
     Ok(max_seq(&seqs))
 }
 
-pub async fn import_file(state: &AppState, path: &Path) -> anyhow::Result<Id> {
+pub async fn import_file(state: &AppState, path: &Path, added_by: Id) -> anyhow::Result<Id> {
     let music_dir = state.config.music_dir.clone();
     let abs_path = if path.is_absolute() {
         path.to_path_buf()
@@ -1549,7 +1549,16 @@ pub async fn import_file(state: &AppState, path: &Path) -> anyhow::Result<Id> {
     if let Some(seq) = outcome.seq {
         state.bus.changed(seq, None);
     }
-    outcome
+    let track_id = outcome
         .track_id
-        .ok_or_else(|| anyhow!("import did not produce a track id"))
+        .ok_or_else(|| anyhow!("import did not produce a track id"))?;
+    let mut writer = state.db.writer.lock().await;
+    sqlx::query!(
+        "UPDATE tracks SET added_by = ? WHERE id = ? AND added_by IS NULL",
+        added_by,
+        track_id
+    )
+    .execute(&mut *writer)
+    .await?;
+    Ok(track_id)
 }

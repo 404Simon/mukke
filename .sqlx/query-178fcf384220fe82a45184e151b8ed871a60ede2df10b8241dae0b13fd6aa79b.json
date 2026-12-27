@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE tracks SET added_by = ? WHERE id = ? AND added_by IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "178fcf384220fe82a45184e151b8ed871a60ede2df10b8241dae0b13fd6aa79b"
+}
