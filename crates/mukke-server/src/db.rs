@@ -109,4 +109,32 @@ mod tests {
             assert_eq!(added_by, (others == 0).then_some(user));
         }
     }
+
+    #[tokio::test]
+    async fn likes_missing_from_the_sync_log_are_restored() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        migrate(&mut conn, 0..=1499).await;
+        let first = insert_user(&mut conn, "first").await;
+        let second = insert_user(&mut conn, "second").await;
+        let track = Id::new();
+        for user in [first, second] {
+            sqlx::query("INSERT INTO likes VALUES (?, 'track', ?, 0)")
+                .bind(user)
+                .bind(track)
+                .execute(&mut conn)
+                .await
+                .unwrap();
+        }
+        let key = format!("track:{track}");
+        crate::changes::record(&mut conn, "like", &key, "upsert", Some(second))
+            .await
+            .unwrap();
+        migrate(&mut conn, 1500..=1500).await;
+        let logged: Vec<(String, Id)> =
+            sqlx::query_as("SELECT entity_id, user_id FROM changes ORDER BY seq")
+                .fetch_all(&mut conn)
+                .await
+                .unwrap();
+        assert_eq!(logged, [(key.clone(), second), (key, first)]);
+    }
 }

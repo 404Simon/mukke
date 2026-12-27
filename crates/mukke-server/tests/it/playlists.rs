@@ -211,7 +211,7 @@ async fn playlist_items(app: &TestApp, playlist: Id) -> Vec<PlaylistItem> {
 async fn change_row(app: &TestApp, entity: &str, entity_id: &str) -> Option<(String, Option<Id>)> {
     let row = sqlx::query!(
         r#"SELECT op AS "op!: String", user_id AS "user_id: Id"
-           FROM changes WHERE entity = ? AND entity_id = ?"#,
+           FROM changes WHERE entity = ? AND entity_id = ? ORDER BY seq DESC LIMIT 1"#,
         entity,
         entity_id
     )

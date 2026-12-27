@@ -11,9 +11,10 @@ pub async fn record(
     user_id: Option<Id>,
 ) -> Result<i64, sqlx::Error> {
     sqlx::query!(
-        "DELETE FROM changes WHERE entity = ? AND entity_id = ?",
+        "DELETE FROM changes WHERE entity = ? AND entity_id = ? AND user_id IS ?",
         entity,
-        entity_id
+        entity_id,
+        user_id
     )
     .execute(&mut *tx)
     .await?;

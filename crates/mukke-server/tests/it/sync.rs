@@ -767,3 +767,32 @@ async fn lyrics_added_later_reach_sync() {
         .expect("night track in sync");
     assert_eq!(night["data"]["hasLyrics"], true);
 }
+
+#[tokio::test]
+async fn users_who_like_the_same_song_do_not_hide_each_others_likes() {
+    let app = TestApp::spawn().await;
+    let (_, first) = app.create_user(UserRole::User).await;
+    let (_, second) = app.create_user(UserRole::User).await;
+    let track = seed_library(&app).await.track;
+    let url = app.url(&format!("/api/v1/likes/track/{track}"));
+    let like_ops = async |token: &str| -> Vec<ChangeOp> {
+        let page = sync_page(&app, token, "since=0").await;
+        let likes = page
+            .changes
+            .into_iter()
+            .filter(|change| change.entity == ChangeEntity::Like);
+        likes.map(|change| change.op).collect()
+    };
+
+    for token in [&first, &second] {
+        let response = app.client(token).put(&url).send().await.expect("like");
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+    assert_eq!(like_ops(&first).await, [ChangeOp::Upsert]);
+    assert_eq!(like_ops(&second).await, [ChangeOp::Upsert]);
+
+    let response = app.client(&second).delete(&url).send().await;
+    assert_eq!(response.expect("unlike").status(), StatusCode::NO_CONTENT);
+    assert_eq!(like_ops(&first).await, [ChangeOp::Upsert]);
+    assert_eq!(like_ops(&second).await, [ChangeOp::Delete]);
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT op AS \"op!: String\", user_id AS \"user_id: Id\"\n           FROM changes WHERE entity = ? AND entity_id = ?",
+  "query": "SELECT op AS \"op!: String\", user_id AS \"user_id: Id\"\n           FROM changes WHERE entity = ? AND entity_id = ? ORDER BY seq DESC LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       true
     ]
   },
-  "hash": "39e284717f1200b7b92b46317e8820750eed36f4d3d609df1088cf59acb53437"
+  "hash": "e9deee5724f65a561c58bcdba13f6d1eb40f70a82ab356f9dfaed26e10c9a87a"
 }
