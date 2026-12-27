@@ -2,11 +2,13 @@ use std::borrow::Cow;
 use std::rc::Rc;
 
 use mukke_api::Id;
+use mukke_api::library::ActivityPeriod;
 use mukke_api::playlists::{HistoryItem, HistoryPage, TopKind, TopStat};
 use mukke_desktop_core::protocol::Method;
 use rune::{Cursor, El, GrowthSpec, LocalTime, Tx, col, el, row, text};
 
 use super::Page;
+use crate::activity::activity_table;
 use crate::cards::Item;
 use crate::format::{count, long_time, now_ms, rounded_time};
 use crate::icons::Icon;
@@ -51,6 +53,7 @@ pub struct History {
     error: Option<String>,
     range: usize,
     stats: [Option<Vec<TopStat>>; 3],
+    activity: Vec<ActivityPeriod>,
 }
 
 #[derive(Clone)]
@@ -62,8 +65,24 @@ enum Line {
 pub fn load(s: &mut State) {
     match s.pages.history.tab {
         Tab::Plays => load_plays(s, None),
-        Tab::Stats => load_stats(s),
+        Tab::Stats => {
+            load_stats(s);
+            load_activity(s);
+        }
     }
+}
+
+fn load_activity(s: &State) {
+    s.link().call(
+        Method::Get,
+        "stats/activity",
+        None,
+        |s: &mut State, activity: Result<Vec<ActivityPeriod>, String>, _| {
+            if let Ok(activity) = activity {
+                s.pages.history.activity = activity;
+            }
+        },
+    );
 }
 
 fn load_plays(s: &mut State, before: Option<String>) {
@@ -324,10 +343,23 @@ fn stats(s: &State, p: &Palette, frame: Frame) -> El {
             col().w_full().gap(40.0).children(sections)
         }
     };
+    let activity = (!history.activity.is_empty()).then(|| {
+        col()
+            .w_full()
+            .gap(8.0)
+            .child(
+                text("Your songs")
+                    .role("heading")
+                    .font(poster(30.0))
+                    .color(p.foreground),
+            )
+            .child(activity_table(p, &history.activity))
+    });
     col()
         .w_full()
         .px(GUTTER)
         .gap(32.0)
+        .children(activity)
         .child(row().gap(6.0).children(ranges))
         .child(content)
 }

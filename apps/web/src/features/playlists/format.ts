@@ -22,3 +22,9 @@ export function formatLongDuration(ms: number): string {
 export function formatCount(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }
+
+export function formatPeriod(days: number): string {
+  if (days === 1) return "24 hours";
+  if (days === 365) return "Year";
+  return `${days} days`;
+}

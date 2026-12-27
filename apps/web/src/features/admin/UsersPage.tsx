@@ -17,12 +17,15 @@ import {
 import { Spinner } from "../../ui/spinner";
 import { toast } from "../../ui/toast";
 import { formatBytes } from "../ingest/helpers";
+import { ActivityTable } from "../playlists/ActivityTable";
 import { formatCount } from "../playlists/format";
 import { ConfirmDialog } from "./AdminUi";
 import { isLastAdmin, sortUsers, storageOf } from "./admin-utils";
 import type { StorageUsage, User, UserRole } from "./admin-types";
 import { PasswordInput } from "../settings/PasswordInput";
 import { VirtualList } from "../../ui/virtual-list";
+
+const USER_GAP = 32;
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : "Please try again.";
@@ -33,7 +36,7 @@ function CreateUserDialog({
   onCreated,
 }: {
   onClose: () => void;
-  onCreated: (user: User) => void;
+  onCreated: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +56,7 @@ function CreateUserDialog({
         }),
       );
       toast({ title: "User created", description: user.username });
-      onCreated(user);
+      onCreated();
     } catch (cause) {
       setError(errorMessage(cause));
       setBusy(false);
@@ -228,7 +231,8 @@ function ResetPasswordDialog({
 
 export function UsersPage() {
   const belowSm = useMediaQuery("(width < 40rem)");
-  const rowHeight = useRowHeight() + (belowSm ? 60 : 16);
+  const headHeight = useRowHeight() + (belowSm ? 60 : 16);
+  const tableHeight = belowSm ? 292 : 212;
   const currentUser = useSession((state) => state.user);
   const [users, setUsers] = useState<User[] | null>(null);
   const [storage, setStorage] = useState<StorageUsage | null>(null);
@@ -343,80 +347,85 @@ export function UsersPage() {
         <div>
           <VirtualList
             items={users}
-            rowHeight={rowHeight}
+            rowHeight={headHeight + tableHeight + USER_GAP}
             getKey={(user) => user.id}
             renderItem={(user) => {
               const lastAdmin = isLastAdmin(users, user);
               const busy = pendingId === user.id;
+              const usage = storage === null ? undefined : storageOf(storage, user);
               return (
-                <div
-                  data-testid="user-row"
-                  data-username={user.username}
-                  className="flex h-full flex-col justify-center gap-2  py-1  sm:flex-row sm:items-center sm:gap-3 sm:py-0"
-                >
-                  <div className="min-w-0 sm:flex-1">
-                    <p className="flex items-center gap-2 truncate font-semibold">
-                      {user.username}
-                      {currentUser?.id === user.id && (
-                        <span className="rounded-full bg-foreground/12 px-2 py-0.5 text-xs font-semibold text-foreground">
-                          You
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-sm text-muted-foreground tabular">
-                      {user.role}
-                      {storage !== null && ` · ${formatBytes(storageOf(storage, user))} used`}
-                    </p>
-                    {lastAdmin && (
-                      <p className="text-sm text-muted-foreground">
-                        Last admin. Promote another admin first.
+                <div data-testid="user-row" data-username={user.username}>
+                  <div
+                    className="flex flex-col justify-center gap-2 py-1 sm:flex-row sm:items-center sm:gap-3 sm:py-0"
+                    style={{ height: headHeight }}
+                  >
+                    <div className="min-w-0 sm:flex-1">
+                      <p className="flex items-center gap-2 truncate font-semibold">
+                        {user.username}
+                        {currentUser?.id === user.id && (
+                          <span className="rounded-full bg-foreground/12 px-2 py-0.5 text-xs font-semibold text-foreground">
+                            You
+                          </span>
+                        )}
                       </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 sm:contents">
-                    <div className="w-full sm:w-32">
-                      <Select
-                        items={{ user: "User", admin: "Admin" }}
-                        value={user.role}
-                        disabled={lastAdmin || busy}
-                        onValueChange={(value) => {
-                          if (value === "admin" || value === "user") void changeRole(user, value);
-                        }}
-                      >
-                        <SelectTrigger
-                          aria-label={`Role for ${user.username}`}
-                          className="w-full"
+                      <p className="text-sm text-muted-foreground tabular">
+                        {user.role}
+                        {usage !== undefined && ` · ${formatBytes(usage.bytes)} used`}
+                      </p>
+                      {lastAdmin && (
+                        <p className="text-sm text-muted-foreground">
+                          Last admin. Promote another admin first.
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 sm:contents">
+                      <div className="w-full sm:w-32">
+                        <Select
+                          items={{ user: "User", admin: "Admin" }}
+                          value={user.role}
+                          disabled={lastAdmin || busy}
+                          onValueChange={(value) => {
+                            if (value === "admin" || value === "user") void changeRole(user, value);
+                          }}
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="user">User</SelectItem>
-                          <SelectItem value="admin">Admin</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex shrink-0 items-center justify-end gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        aria-label={`Reset password for ${user.username}`}
-                        onClick={() => setResetTarget(user)}
-                      >
-                        <KeyRound />
-                        <span className="hidden sm:inline">Reset password</span>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={lastAdmin || busy}
-                        aria-label={`Delete ${user.username}`}
-                        onClick={() => setDeleteTarget(user)}
-                      >
-                        <Trash2 />
-                      </Button>
+                          <SelectTrigger
+                            aria-label={`Role for ${user.username}`}
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="admin">Admin</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="flex shrink-0 items-center justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          aria-label={`Reset password for ${user.username}`}
+                          onClick={() => setResetTarget(user)}
+                        >
+                          <KeyRound />
+                          <span className="hidden sm:inline">Reset password</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={lastAdmin || busy}
+                          aria-label={`Delete ${user.username}`}
+                          onClick={() => setDeleteTarget(user)}
+                        >
+                          <Trash2 />
+                        </Button>
+                      </div>
                     </div>
                   </div>
+                  {usage !== undefined && (
+                    <ActivityTable label={`Songs of ${user.username}`} activity={usage.activity} />
+                  )}
                 </div>
               );
             }}
@@ -427,9 +436,9 @@ export function UsersPage() {
       {createOpen && (
         <CreateUserDialog
           onClose={() => setCreateOpen(false)}
-          onCreated={(user) => {
-            setUsers((previous) => sortUsers([...(previous ?? []), user]));
+          onCreated={() => {
             setCreateOpen(false);
+            void load();
           }}
         />
       )}

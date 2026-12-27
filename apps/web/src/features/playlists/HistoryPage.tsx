@@ -19,11 +19,13 @@ import { EmptyState } from "../../ui/empty-state";
 import { Page, PageHeader } from "../../ui/page";
 import { Spinner } from "../../ui/spinner";
 import { pillClass, pillGroupClass, Tabs, TabsList, TabsPanel, TabsTab } from "../../ui/tabs";
+import { toast } from "../../ui/toast";
 import { VirtualList } from "../../ui/virtual-list";
 import { useArtistArtwork } from "../library/hooks";
 import { isRowControl, TrackLine } from "../library/TrackLine";
 import { TrackMenuItems } from "../library/TrackMenuItems";
-import type { HistoryItem, StatsRange, TopKind, TopStat } from "./api-types";
+import { ActivityTable } from "./ActivityTable";
+import type { ActivityPeriod, HistoryItem, StatsRange, TopKind, TopStat } from "./api-types";
 import { Cover } from "./Cover";
 import { formatCount, formatDuration, formatLongDuration } from "./format";
 import { groupHistory, type HistoryRow } from "./history-utils";
@@ -308,6 +310,28 @@ function StatsSection({ title, kind, stats }: { title: string; kind: TopKind; st
   );
 }
 
+function ActivitySection() {
+  const [activity, setActivity] = useState<ActivityPeriod[]>([]);
+
+  useEffect(() => {
+    unwrap(api.GET("/api/v1/stats/activity")).then(setActivity, (cause: unknown) => {
+      toast({
+        title: "Couldn't load your activity",
+        description: cause instanceof Error ? cause.message : undefined,
+      });
+    });
+  }, []);
+
+  return (
+    <section aria-labelledby="activity-heading" className="min-h-81 sm:min-h-62">
+      <h2 id="activity-heading" className="poster mb-2 text-3xl">
+        Your songs
+      </h2>
+      {activity.length > 0 && <ActivityTable label="Your songs" activity={activity} />}
+    </section>
+  );
+}
+
 function StatsPanel() {
   const [range, setRange] = useState<StatsRange>("7d");
   const [data, setData] = useState<Record<TopKind, TopStat[]> | null>(null);
@@ -344,6 +368,7 @@ function StatsPanel() {
 
   return (
     <div className="flex flex-col gap-8 px-4 @2xl:px-7">
+      <ActivitySection />
       <div className={pillGroupClass} role="group" aria-label="Stats range">
         {RANGES.map((option) => (
           <button

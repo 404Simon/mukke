@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod activity;
 mod artwork;
 mod beat_map;
 mod cards;

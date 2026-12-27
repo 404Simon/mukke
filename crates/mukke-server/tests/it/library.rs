@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use common::{TestApp, copy_fixture, fixture};
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
-use mukke_api::library::{ScanStatus, StorageUsage};
+use mukke_api::library::{ActivityPeriod, ScanStatus, SongTotal, StorageUsage};
 use mukke_server::library::scan;
 use mukke_server::time::{DAY_MS, now_ms};
 use reqwest::StatusCode;
@@ -628,4 +628,105 @@ async fn storage_counts_own_playlists_and_recent_plays() {
     let usage = storage_usage(&client, &app).await;
     assert_eq!(used(&usage, alice.id), Some(listed_size + played_size));
     assert_eq!(used(&usage, bob.id), Some(played_size));
+}
+
+#[tokio::test]
+async fn activity_counts_each_song_once_in_every_period_it_falls_into() {
+    let app = TestApp::spawn().await;
+    let (client, _) = admin(&app).await;
+    copy_tree(&fixture("The Testers"), &app.state.paths.music);
+    start_scan(&client, &app, true).await;
+    let (alice, alice_token) = app.create_user(UserRole::User).await;
+    let (bob, bob_token) = app.create_user(UserRole::User).await;
+    let tracks: Vec<(Id, i64)> = sqlx::query_as("SELECT id, size FROM tracks ORDER BY id LIMIT 3")
+        .fetch_all(&app.state.db.reader)
+        .await
+        .expect("tracks");
+    let [
+        (first, first_size),
+        (second, second_size),
+        (third, third_size),
+    ] = tracks[..]
+    else {
+        panic!("three tracks expected");
+    };
+    let days_ago = |days: i64| now_ms() - days * DAY_MS;
+    let mut writer = app.state.db.writer.lock().await;
+    for (track, at) in [
+        (first, days_ago(0)),
+        (second, days_ago(60)),
+        (third, days_ago(400)),
+    ] {
+        sqlx::query("INSERT INTO likes VALUES (?, 'track', ?, ?)")
+            .bind(alice.id)
+            .bind(track)
+            .bind(at)
+            .execute(&mut *writer)
+            .await
+            .expect("like");
+    }
+    for at in [days_ago(2), days_ago(3), days_ago(100)] {
+        sqlx::query("INSERT INTO plays VALUES (?, ?, ?, NULL, ?, 1000, 1)")
+            .bind(Id::new())
+            .bind(alice.id)
+            .bind(first)
+            .bind(at)
+            .execute(&mut *writer)
+            .await
+            .expect("play");
+    }
+    sqlx::query("UPDATE tracks SET added_by = ?, added_at = ? WHERE id = ?")
+        .bind(alice.id)
+        .bind(days_ago(20))
+        .bind(third)
+        .execute(&mut *writer)
+        .await
+        .expect("added");
+    drop(writer);
+
+    let total = |songs, bytes| SongTotal { songs, bytes };
+    let none = total(0, 0);
+    let both = total(2, first_size + second_size);
+    let (one, played, added) = (
+        total(1, first_size),
+        total(1, first_size),
+        total(1, third_size),
+    );
+    let expected: Vec<ActivityPeriod> = [
+        (1, one, none, none),
+        (7, one, played, none),
+        (30, one, played, added),
+        (90, both, played, added),
+        (365, both, played, added),
+    ]
+    .into_iter()
+    .map(|(days, liked, listened, added)| ActivityPeriod {
+        days,
+        liked,
+        listened,
+        added,
+    })
+    .collect();
+    let own = async |token: &str| -> Vec<ActivityPeriod> {
+        let url = app.url("/api/v1/stats/activity");
+        let response = app.client(token).get(url).send().await.expect("activity");
+        response.json().await.expect("activity json")
+    };
+    assert_eq!(own(&alice_token).await, expected);
+    let idle = own(&bob_token).await;
+    assert_eq!(idle.len(), expected.len());
+    assert!(
+        idle.iter()
+            .all(|period| [period.liked, period.listened, period.added] == [none; 3])
+    );
+
+    let usage = storage_usage(&client, &app).await;
+    for (user, activity) in [(alice.id, expected), (bob.id, idle)] {
+        let shown = usage.users.iter().find(|entry| entry.user_id == user);
+        assert_eq!(shown.expect("user").activity, activity);
+    }
+
+    let guest = app.client(&app.create_guest().await);
+    let refused = guest.get(app.url("/api/v1/stats/activity")).send().await;
+    assert_eq!(refused.expect("guest").status(), StatusCode::FORBIDDEN);
 }

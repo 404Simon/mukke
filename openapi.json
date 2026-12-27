@@ -1474,6 +1474,28 @@
         }
       }
     },
+    "/api/v1/stats/activity": {
+      "get": {
+        "tags": [
+          "library"
+        ],
+        "operationId": "own_activity",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityPeriod"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stats/top": {
       "get": {
         "tags": [
@@ -1887,6 +1909,30 @@
   },
   "components": {
     "schemas": {
+      "ActivityPeriod": {
+        "type": "object",
+        "required": [
+          "days",
+          "liked",
+          "listened",
+          "added"
+        ],
+        "properties": {
+          "added": {
+            "$ref": "#/components/schemas/SongTotal"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "liked": {
+            "$ref": "#/components/schemas/SongTotal"
+          },
+          "listened": {
+            "$ref": "#/components/schemas/SongTotal"
+          }
+        }
+      },
       "AddPlaylistItems": {
         "type": "object",
         "required": [
@@ -4148,6 +4194,23 @@
           }
         }
       },
+      "SongTotal": {
+        "type": "object",
+        "required": [
+          "songs",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "songs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SoundcloudFailure": {
         "type": "object",
         "required": [
@@ -4683,9 +4746,16 @@
         "type": "object",
         "required": [
           "userId",
-          "bytes"
+          "bytes",
+          "activity"
         ],
         "properties": {
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityPeriod"
+            }
+          },
           "bytes": {
             "type": "integer",
             "format": "int64"

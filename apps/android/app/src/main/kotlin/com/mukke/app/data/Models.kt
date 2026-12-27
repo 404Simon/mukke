@@ -181,6 +181,12 @@ data class HistoryItem(
 data class TopStat(val id: String, val plays: Int, val playedMs: Long)
 
 @Serializable
+data class SongTotal(val songs: Int, val bytes: Long)
+
+@Serializable
+data class ActivityPeriod(val days: Int, val liked: SongTotal, val listened: SongTotal, val added: SongTotal)
+
+@Serializable
 data class LyricLine(val text: String, val timeMs: Long? = null)
 
 @Serializable

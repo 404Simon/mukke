@@ -58,6 +58,7 @@ import com.mukke.app.data.GuestPin
 import com.mukke.app.data.PinStatus
 import com.mukke.app.data.ScanStatus
 import com.mukke.app.data.User
+import com.mukke.app.ui.ActivityTable
 import com.mukke.app.ui.ButtonStyle
 import com.mukke.app.ui.EmptyState
 import com.mukke.app.ui.Field
@@ -193,13 +194,14 @@ private fun AdminRow(title: String, vararg details: String?, actions: @Composabl
 }
 
 @Composable
-private fun UserRow(user: User, state: AdminState, own: Boolean, resetPassword: () -> Unit) {
+private fun UserRow(user: User, state: AdminState, own: Boolean, resetPassword: () -> Unit) = Column {
     val ui = LocalUi.current
     val admin = ui.app.admin
     val context = LocalContext.current
     val role = Role.entries.first { it.value == user.role }
     val last = state.isLastAdmin(user)
-    val used = state.storage?.let { "${Formatter.formatShortFileSize(context, it.usedBy(user))} used" }
+    val storage = state.storage?.of(user)
+    val used = storage?.let { "${Formatter.formatShortFileSize(context, it.bytes)} used" }
     AdminRow(
         user.username,
         joinFacts("You".takeIf { own }, role.label.takeIf { last }, used),
@@ -221,6 +223,7 @@ private fun UserRow(user: User, state: AdminState, own: Boolean, resetPassword: 
             })
         }
     }
+    storage?.let { ActivityTable(it.activity) }
 }
 
 private fun LazyGridScope.pins(pins: List<GuestPin>?, open: (Form) -> Unit) {
