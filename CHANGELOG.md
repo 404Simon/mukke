@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/404Simon/mukke/compare/v0.5.0...v0.6.0) (2026-12-27)
+
+
+### Features
+
+* **library:** store who added a song ([0970a65](https://github.com/404Simon/mukke/commit/0970a657746b22cd3aaf544e6eb0c7ff66b07b57))
+* show songs per period for every user ([5365117](https://github.com/404Simon/mukke/commit/536511735cfcbe369e4ddf3b598ad0425314e3a9))
+
+
+### Bug Fixes
+
+* **sync:** keep one like change per user ([fcebd52](https://github.com/404Simon/mukke/commit/fcebd52b47a918624ce81a3b9f0ad4709bc311ff))
+
 ## [0.5.0](https://github.com/404Simon/mukke/compare/v0.4.0...v0.5.0) (2026-12-26)
 
 
