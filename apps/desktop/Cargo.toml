@@ -28,10 +28,9 @@ serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 
 [profile.dev]
-debug = "line-tables-only"
+debug = false
 
 [profile.dev.package."*"]
-debug = false
 opt-level = 2
 
 [profile.release]
