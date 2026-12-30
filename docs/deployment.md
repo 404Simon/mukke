@@ -78,6 +78,20 @@ The first start downloads the 1.3 GB [MuQ-MuLan](https://huggingface.co/OpenMuQ/
 
 Discover suggests new songs once a day based on likes and plays. Candidates come from YouTube Music, and mukke listens to a preview of each one before suggesting it.
 
+## Monitoring
+
+mukke exports Prometheus metrics. They are only available inside the Docker network, not through the proxy. Put Prometheus in the same network and add:
+
+```yaml
+scrape_configs:
+  - job_name: mukke
+    metrics_path: /api/v1/metrics
+    static_configs:
+      - targets: [mukke:4747]
+```
+
+Then import [mukke.json](../docker/monitoring/dashboards/mukke.json) into Grafana.
+
 ## Linux desktop app
 
 `mukke` plays music in the background and `mukke-desktop` is its window. Closing the window does not stop the music.

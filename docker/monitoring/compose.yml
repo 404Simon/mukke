@@ -1,0 +1,49 @@
+name: mukke-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    user: "0:0"
+    entrypoint: [sh, /etc/prometheus/start.sh]
+    network_mode: host
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./start.sh:/etc/prometheus/start.sh:ro
+      - history:/history:ro
+      - prometheus:/prometheus
+    depends_on:
+      demo:
+        condition: service_healthy
+
+  demo:
+    image: python:3.14-alpine
+    command: [python, -u, /demo.py, /history/demo.om]
+    init: true
+    network_mode: host
+    volumes:
+      - ./demo.py:/demo.py:ro
+      - history:/history
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:4748/api/v1/metrics"]
+      interval: 2s
+      start_period: 120s
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: 3001
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/mukke.json
+    volumes:
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+
+volumes:
+  history:
+  prometheus:
