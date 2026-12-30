@@ -33,18 +33,7 @@ async fn health_version_metrics_and_api_404() {
         ""
     );
 
-    let metrics = reqwest::get(app.url("/api/v1/metrics"))
-        .await
-        .expect("metrics");
-    assert_eq!(metrics.status(), 200);
-    assert!(
-        metrics
-            .headers()
-            .get("content-type")
-            .and_then(|value| value.to_str().ok())
-            .is_some_and(|value| value.starts_with("text/plain"))
-    );
-    let body = metrics.text().await.expect("metrics body");
+    let body = common::metrics(&app.state).await;
     for sample in [
         "mukke_http_requests_total{route=\"/api/v1/healthz\",method=\"GET\",status=\"200\"} 1",
         "mukke_http_request_duration_seconds_bucket",
@@ -66,13 +55,10 @@ async fn health_version_metrics_and_api_404() {
         assert!(body.contains(sample), "missing {sample} in:\n{body}");
     }
 
-    let proxied = reqwest::Client::new()
-        .get(app.url("/api/v1/metrics"))
-        .header("x-forwarded-for", "198.51.100.7")
-        .send()
+    let public = reqwest::get(app.url("/api/v1/metrics"))
         .await
-        .expect("proxied metrics");
-    assert_eq!(proxied.status(), 403);
+        .expect("metrics on the public port");
+    assert_eq!(public.status(), 404);
 
     let missing = reqwest::get(app.url("/api/v1/does-not-exist"))
         .await
@@ -98,7 +84,7 @@ async fn metrics_group_unknown_methods() {
         .send()
         .await
         .expect("response");
-    let body = common::metrics(&app.base_url).await;
+    let body = common::metrics(&app.state).await;
     assert!(body.contains("method=\"other\",status=\"405\""), "{body}");
     assert!(!body.contains("MADEUP"));
 }
@@ -112,7 +98,7 @@ async fn backup_passes_integrity_check() {
     assert!(backup.exists());
     assert!(!app.state.paths.backup().join("mukke.db.tmp").exists());
     assert!(
-        common::metrics(&app.base_url)
+        common::metrics(&app.state)
             .await
             .contains("mukke_last_backup_timestamp_seconds")
     );

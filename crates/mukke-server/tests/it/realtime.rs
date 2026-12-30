@@ -592,7 +592,7 @@ async fn metrics_count_sockets_and_listeners() {
     b.send(playing_at(5_000, None)).await;
     next_session(&mut b).await;
     common::expect_metrics(
-        &app.base_url,
+        &app.state,
         &[
             "mukke_open_sockets{client=\"web\"} 2",
             "mukke_listeners{client=\"web\"} 1",
@@ -606,7 +606,7 @@ async fn metrics_count_sockets_and_listeners() {
     })
     .await;
     common::expect_metrics(
-        &app.base_url,
+        &app.state,
         &[
             "mukke_open_sockets{client=\"web\"} 1",
             "mukke_listeners{client=\"web\"} 0",

@@ -24,7 +24,7 @@ services:
       - ./demo.py:/demo.py:ro
       - history:/history
     healthcheck:
-      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:4748/api/v1/metrics"]
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:4749/metrics"]
       interval: 2s
       start_period: 120s
 

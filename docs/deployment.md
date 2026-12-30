@@ -80,14 +80,20 @@ Discover suggests new songs once a day based on likes and plays. Candidates come
 
 ## Monitoring
 
-mukke exports Prometheus metrics. They are only available inside the Docker network, not through the proxy. Put Prometheus in the same network and add:
+mukke can export Prometheus metrics on a separate port. It is off by default and has no login, so don't publish the port or point your proxy at it. To turn it on, run:
+
+```sh
+echo MUKKE_METRICS_BIND=0.0.0.0:4748 >> .env
+docker compose up -d
+```
+
+Put Prometheus in the same Docker network as mukke and add:
 
 ```yaml
 scrape_configs:
   - job_name: mukke
-    metrics_path: /api/v1/metrics
     static_configs:
-      - targets: [mukke:4747]
+      - targets: [mukke:4748]
 ```
 
 Then import [mukke.json](../docker/monitoring/dashboards/mukke.json) into Grafana.

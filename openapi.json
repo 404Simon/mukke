@@ -1067,27 +1067,6 @@
         }
       }
     },
-    "/api/v1/metrics": {
-      "get": {
-        "tags": [
-          "ops"
-        ],
-        "operationId": "metrics",
-        "responses": {
-          "200": {
-            "description": "Prometheus metrics",
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                },
-                "example": "# mukke\n"
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/playlists": {
       "post": {
         "tags": [

@@ -2,15 +2,14 @@ mod backup;
 pub(crate) mod metrics;
 pub(crate) mod web;
 
-use std::net::SocketAddr;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use axum::Json;
-use axum::extract::{ConnectInfo, State};
-use axum::http::HeaderMap;
+use axum::extract::State;
 use axum::response::Response;
+use axum::routing::get;
+use axum::{Json, Router};
 use mukke_api::ops::VersionInfo;
 use tokio::sync::{Notify, watch};
 use utoipa_axum::router::OpenApiRouter;
@@ -34,7 +33,6 @@ const INGEST_GRACE: Duration = Duration::from_secs(20);
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(healthz))
-        .routes(routes!(metrics))
         .routes(routes!(version))
 }
 
@@ -55,24 +53,13 @@ async fn healthz(State(state): State<AppState>) -> Result<&'static str, ApiError
     Ok("ok")
 }
 
-#[utoipa::path(
-    get,
-    path = "/metrics",
-    responses((status = 200, description = "Prometheus metrics", body = String, content_type = "text/plain", example = json!("# mukke\n"))),
-    tag = "ops"
-)]
-async fn metrics(
-    State(state): State<AppState>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
-    headers: HeaderMap,
-) -> Result<Response, ApiError> {
-    let ip = peer.ip();
-    let trusted = ip.is_loopback() || state.config.is_trusted_proxy(ip);
-    if !trusted || headers.contains_key("x-forwarded-for") {
-        return Err(ApiError::forbidden(
-            "Metrics are only available from trusted addresses",
-        ));
-    }
+pub fn metrics_router(state: AppState) -> Router {
+    Router::new()
+        .route("/metrics", get(serve_metrics))
+        .with_state(state)
+}
+
+async fn serve_metrics(State(state): State<AppState>) -> Result<Response, ApiError> {
     metrics::collect(&state).await?;
     metrics::render()
 }

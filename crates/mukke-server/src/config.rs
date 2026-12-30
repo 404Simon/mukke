@@ -7,6 +7,7 @@ use ipnet::IpNet;
 #[derive(Clone, Debug)]
 pub struct Config {
     pub bind: SocketAddr,
+    pub metrics_bind: Option<SocketAddr>,
     pub data_dir: PathBuf,
     pub music_dir: PathBuf,
     pub public_url: Option<String>,
@@ -26,6 +27,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             bind: "0.0.0.0:4747".parse().expect("valid default bind address"),
+            metrics_bind: None,
             data_dir: PathBuf::from("/data"),
             music_dir: PathBuf::from("/music"),
             public_url: None,
@@ -46,13 +48,6 @@ impl Default for Config {
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         let default = Self::default();
-        let bind = env("MUKKE_BIND")
-            .map(|v| {
-                v.parse()
-                    .with_context(|| format!("invalid MUKKE_BIND: {v}"))
-            })
-            .transpose()?
-            .unwrap_or(default.bind);
         let trusted_proxies = match env("MUKKE_TRUSTED_PROXIES") {
             Some(raw) => raw
                 .split(',')
@@ -66,7 +61,8 @@ impl Config {
             None => default.trusted_proxies,
         };
         let config = Self {
-            bind,
+            bind: parse_address("MUKKE_BIND")?.unwrap_or(default.bind),
+            metrics_bind: parse_address("MUKKE_METRICS_BIND")?,
             data_dir: std::path::absolute(
                 env("MUKKE_DATA_DIR").map_or(default.data_dir, PathBuf::from),
             )?,
@@ -98,6 +94,12 @@ impl Config {
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+fn parse_address(name: &str) -> anyhow::Result<Option<SocketAddr>> {
+    env(name)
+        .map(|v| v.parse().with_context(|| format!("invalid {name}: {v}")))
+        .transpose()
 }
 
 fn parse_bool(name: &str, default: bool) -> anyhow::Result<bool> {
