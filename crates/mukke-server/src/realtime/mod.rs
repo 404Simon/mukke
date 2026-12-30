@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -102,10 +102,6 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn open_sockets(state: &AppState) -> usize {
-    hub_for(state).open_sockets.load(Ordering::SeqCst)
-}
-
 pub async fn shutdown(state: &AppState) {
     let hub = hub_for(state);
     let senders = hub.senders();
@@ -151,7 +147,6 @@ struct HubInner {
     db: Arc<Db>,
     owners: Mutex<HashMap<Owner, mpsc::Sender<ActorMsg>>>,
     next_conn_id: AtomicU64,
-    open_sockets: Arc<AtomicUsize>,
 }
 
 impl HubInner {
@@ -160,7 +155,6 @@ impl HubInner {
             db,
             owners: Mutex::new(HashMap::new()),
             next_conn_id: AtomicU64::new(1),
-            open_sockets: Arc::new(AtomicUsize::new(0)),
         }
     }
 
@@ -174,7 +168,7 @@ impl HubInner {
             return tx.clone();
         }
         let (tx, rx) = mpsc::channel(1024);
-        let actor = UserActor::new(self.db.clone(), owner, Arc::clone(&self.open_sockets));
+        let actor = UserActor::new(self.db.clone(), owner);
         tokio::spawn(actor.run(rx));
         owners.insert(owner, tx.clone());
         tx
@@ -473,6 +467,14 @@ struct Handover {
     deadline: tokio::time::Instant,
 }
 
+fn open_sockets(client: DeviceClient) -> metrics::Gauge {
+    metrics::gauge!("mukke_open_sockets", "client" => client.as_str())
+}
+
+fn listeners(client: DeviceClient) -> metrics::Gauge {
+    metrics::gauge!("mukke_listeners", "client" => client.as_str())
+}
+
 struct UserActor {
     db: Arc<Db>,
     owner: Owner,
@@ -486,15 +488,14 @@ struct UserActor {
     dirty: bool,
     shutdown_persist: bool,
     last_persist: tokio::time::Instant,
-    open_sockets: Arc<AtomicUsize>,
+    listening: Option<DeviceClient>,
 }
 
 impl UserActor {
-    fn new(db: Arc<Db>, owner: Owner, open_sockets: Arc<AtomicUsize>) -> Self {
+    fn new(db: Arc<Db>, owner: Owner) -> Self {
         Self {
             db,
             owner,
-            open_sockets,
             session: None,
             shuffle_original: None,
             connections: BTreeMap::new(),
@@ -505,6 +506,7 @@ impl UserActor {
             dirty: false,
             shutdown_persist: false,
             last_persist: tokio::time::Instant::now(),
+            listening: None,
         }
     }
 
@@ -532,6 +534,7 @@ impl UserActor {
                     if revert_at.is_some_and(|at| at <= now) {
                         self.revert_handover();
                         self.pump();
+                        self.track_listening();
                     }
                     if persist_at.is_some_and(|at| at <= now) {
                         self.persist_now(false).await;
@@ -541,6 +544,7 @@ impl UserActor {
                 Wake::Message(Some(message)) => {
                     self.handle(message).await;
                     self.pump();
+                    self.track_listening();
                     if self.shutdown_persist {
                         self.shutdown_persist = false;
                         self.persist_now(true).await;
@@ -614,6 +618,29 @@ impl UserActor {
         if self.session.is_some() {
             self.dirty = true;
         }
+    }
+
+    fn track_listening(&mut self) {
+        let listening = self
+            .session
+            .as_ref()
+            .filter(|session| session.playing)
+            .and_then(|session| {
+                self.connections
+                    .values()
+                    .find(|connection| session.active_device_id == Some(connection.device_id))
+            })
+            .map(|connection| connection.client);
+        if listening == self.listening {
+            return;
+        }
+        if let Some(client) = self.listening {
+            listeners(client).decrement(1.0);
+        }
+        if let Some(client) = listening {
+            listeners(client).increment(1.0);
+        }
+        self.listening = listening;
     }
 
     fn active_online(&self) -> bool {
@@ -727,7 +754,7 @@ impl UserActor {
             return;
         }
         let conn_id = new.conn_id;
-        self.open_sockets.fetch_add(1, Ordering::SeqCst);
+        open_sockets(new.client).increment(1.0);
         self.connections.insert(
             conn_id,
             Connection {
@@ -1146,7 +1173,7 @@ impl UserActor {
         let Some(connection) = self.connections.remove(&conn_id) else {
             return;
         };
-        self.open_sockets.fetch_sub(1, Ordering::SeqCst);
+        open_sockets(connection.client).decrement(1.0);
         if logout {
             if connection.tx.try_send(Outbound::Logout).is_err() {
                 connection.close.close();

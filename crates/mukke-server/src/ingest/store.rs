@@ -307,6 +307,7 @@ pub async fn finish_job(
     )
     .execute(&mut *writer)
     .await?;
+    metrics::counter!("mukke_ingest_jobs_finished_total", "status" => status.as_str()).increment(1);
     Ok(())
 }
 

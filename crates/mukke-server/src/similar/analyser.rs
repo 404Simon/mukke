@@ -5,6 +5,9 @@ use std::time::Duration;
 use anyhow::{Context, ensure};
 use tokio::process::Command;
 
+use crate::ingest::cancel::Cancel;
+use crate::ops::metrics::observe;
+
 pub const DIMENSIONS: usize = 512;
 const SAMPLE_RATE: usize = 24_000;
 const WINDOW_BYTES: usize = SAMPLE_RATE * 10 * size_of::<i16>();
@@ -49,17 +52,20 @@ impl Analyser {
     pub async fn embed(&self, input: &Path) -> anyhow::Result<Embedding> {
         let pcm = excerpts(&decode(input).await?);
         ensure!(!pcm.is_empty(), "the file has no audio");
-        let response = self
-            .http
-            .post(format!("{}/embed", self.url))
-            .body(pcm)
-            .send()
-            .await?
-            .error_for_status()?;
-        Ok(Embedding {
-            model: model_of(&response)?,
-            vector: average(&response.bytes().await?)?,
+        observe("analyser", &Cancel::new(), async {
+            let response = self
+                .http
+                .post(format!("{}/embed", self.url))
+                .body(pcm)
+                .send()
+                .await?
+                .error_for_status()?;
+            Ok(Embedding {
+                model: model_of(&response)?,
+                vector: average(&response.bytes().await?)?,
+            })
         })
+        .await
     }
 }
 

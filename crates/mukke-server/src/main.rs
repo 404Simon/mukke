@@ -12,6 +12,8 @@ use mukke_server::db::Db;
 use mukke_server::id::Id;
 use mukke_server::ops;
 use mukke_server::time::now_ms;
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -32,8 +34,10 @@ async fn main() -> anyhow::Result<()> {
 
 async fn serve(mock: bool) -> anyhow::Result<()> {
     let config = Config::from_env()?;
-    tracing_subscriber::fmt()
-        .with_env_filter(tracing_subscriber::EnvFilter::new(&config.log))
+    tracing_subscriber::registry()
+        .with(tracing_subscriber::EnvFilter::new(&config.log))
+        .with(tracing_subscriber::fmt::layer())
+        .with(ops::LogMetrics)
         .init();
     tracing::info!("mukke {} ({})", ops::VERSION, ops::COMMIT);
     let paths = Paths::new(&config);

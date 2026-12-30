@@ -19,6 +19,8 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::error::ApiError;
 
+pub use metrics::LogMetrics;
+
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const COMMIT: &str = match option_env!("MUKKE_COMMIT") {
     Some(commit) => commit,
@@ -71,7 +73,7 @@ async fn metrics(
             "Metrics are only available from trusted addresses",
         ));
     }
-    metrics::collect(&state).await;
+    metrics::collect(&state).await?;
     metrics::render()
 }
 
@@ -112,7 +114,7 @@ pub(crate) fn eternal_core_version() -> String {
 
 #[allow(clippy::unused_async)]
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
-    metrics::init();
+    metrics::start_upkeep();
     backup::start(state);
     Ok(())
 }

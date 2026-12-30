@@ -183,7 +183,13 @@ async fn request_scan_job(
 
 async fn run_worker(state: AppState, runtime: Arc<LibraryRuntime>, mut job: ScanJob) {
     loop {
+        let start = Instant::now();
         let result = run_scan(&state, &runtime, &job).await;
+        metrics::histogram!(
+            "mukke_scan_duration_seconds",
+            "scope" => if job.roots.is_none() { "library" } else { "folders" }
+        )
+        .record(start.elapsed());
         let mut inner = runtime.inner.lock().await;
         if let Err(error) = result {
             tracing::error!(%error, "scan failed");
@@ -191,6 +197,10 @@ async fn run_worker(state: AppState, runtime: Arc<LibraryRuntime>, mut job: Scan
                 path: String::new(),
                 message: error.to_string(),
             });
+        }
+        if job.roots.is_none() {
+            #[allow(clippy::cast_precision_loss)]
+            metrics::gauge!("mukke_scan_errors").set(inner.status.errors.len() as f64);
         }
         inner.status.running = false;
         inner.status.finished_at = Some(now_ms());

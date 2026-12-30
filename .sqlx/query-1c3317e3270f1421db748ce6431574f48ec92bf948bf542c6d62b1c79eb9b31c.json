@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COALESCE(SUM(status = 'queued'), 0) AS \"queued!: i64\",\n                  COALESCE(SUM(status = 'running'), 0) AS \"running!: i64\"\n           FROM ingest_jobs",
+  "describe": {
+    "columns": [
+      {
+        "name": "queued!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "running!: i64",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "1c3317e3270f1421db748ce6431574f48ec92bf948bf542c6d62b1c79eb9b31c"
+}
