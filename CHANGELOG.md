@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0](https://github.com/404Simon/mukke/compare/v0.6.0...v0.7.0) (2026-12-30)
+
+
+### Features
+
+* **ops:** add Grafana dashboard and test stack ([b75e8f6](https://github.com/404Simon/mukke/commit/b75e8f61b0b1a7551b69500c76d979e50e20020c))
+* **ops:** export detailed server metrics ([713536b](https://github.com/404Simon/mukke/commit/713536b27a88fc2767f06766310ab43ba540ced8))
+* **ops:** serve metrics on a separate port ([a9d555a](https://github.com/404Simon/mukke/commit/a9d555a48318b8687b9f7d3b8f947d8a6a0f7619))
+
 ## [0.6.0](https://github.com/404Simon/mukke/compare/v0.5.0...v0.6.0) (2026-12-27)
 
 
