@@ -878,6 +878,13 @@ async fn report_play(
     )
     .execute(&mut *writer)
     .await?;
+    drop(writer);
+    metrics::counter!(
+        "mukke_plays_total",
+        "completed" => if body.completed { "true" } else { "false" }
+    )
+    .increment(1);
+    metrics::counter!("mukke_played_milliseconds_total").increment(body.played_ms.unsigned_abs());
     Ok(StatusCode::NO_CONTENT)
 }
 

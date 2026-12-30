@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, bail};
 use mukke_api::Id;
@@ -1683,6 +1683,17 @@ async fn import_stage(
     })
 }
 
+async fn timed<T>(
+    stage: IngestStage,
+    work: impl Future<Output = Result<T, JobError>>,
+) -> Result<T, JobError> {
+    let start = Instant::now();
+    let result = work.await;
+    metrics::histogram!("mukke_ingest_stage_duration_seconds", "stage" => stage.as_str())
+        .record(start.elapsed());
+    result
+}
+
 pub async fn execute(
     state: &AppState,
     runtime: &IngestRuntime,
@@ -1691,26 +1702,58 @@ pub async fn execute(
     job_dir: &Path,
 ) -> Result<IngestStatus, JobError> {
     check_shutdown()?;
-    let (title, mut items) = resolve(state, runtime, job, job_dir, cancel).await?;
+    let (title, mut items) = timed(
+        IngestStage::Resolve,
+        resolve(state, runtime, job, job_dir, cancel),
+    )
+    .await?;
     check_shutdown()?;
     if title != job.title {
         store::update_job_title(state, job.id, &title)
             .await
             .map_err(JobError::from)?;
     }
-    download_stage(state, runtime, job, job_dir, &mut items, cancel).await?;
+    timed(
+        IngestStage::Download,
+        download_stage(state, runtime, job, job_dir, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    match_stage(state, runtime, job, &mut items, cancel).await?;
+    timed(
+        IngestStage::Match,
+        match_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    tag_stage(state, runtime, job, &mut items, cancel).await?;
+    timed(
+        IngestStage::Tag,
+        tag_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    lyrics_stage(state, runtime, job, &mut items, cancel).await?;
+    timed(
+        IngestStage::Lyrics,
+        lyrics_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    replaygain_stage(state, runtime, job, &mut items, cancel).await?;
+    timed(
+        IngestStage::Replaygain,
+        replaygain_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    dedup_stage(state, runtime, job, &mut items, cancel).await?;
+    timed(
+        IngestStage::Dedup,
+        dedup_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await?;
     check_shutdown()?;
-    import_stage(state, runtime, job, &mut items, cancel).await
+    timed(
+        IngestStage::Import,
+        import_stage(state, runtime, job, &mut items, cancel),
+    )
+    .await
 }
 
 impl From<anyhow::Error> for JobError {

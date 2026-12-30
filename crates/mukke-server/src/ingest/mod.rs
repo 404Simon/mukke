@@ -1,4 +1,4 @@
-mod cancel;
+pub(crate) mod cancel;
 mod clients;
 mod musicbrainz;
 mod pipeline;

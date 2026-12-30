@@ -842,6 +842,16 @@ async fn url_import_downloads_song() {
         .await
         .expect("title");
     assert_eq!(title, "Morning");
+    common::expect_metrics(
+        &app.base_url,
+        &[
+            "mukke_ingest_jobs_finished_total{status=\"done\"} 1",
+            "mukke_ingest_stage_duration_seconds_count{stage=\"download\"} 1",
+            "mukke_dependency_duration_seconds_count{dependency=\"rsgain\",outcome=\"ok\"} 1",
+            "mukke_library_tracks 1",
+        ],
+    )
+    .await;
 }
 
 #[tokio::test]

@@ -5,6 +5,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::task::{Context, Poll};
+use std::time::Instant;
 
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -35,6 +36,14 @@ pub(crate) struct TranscodeJob {
     key: String,
     temp_path: PathBuf,
     final_path: PathBuf,
+    started: Instant,
+}
+
+impl TranscodeJob {
+    fn record(&self, outcome: &'static str) {
+        metrics::histogram!("mukke_transcode_duration_seconds", "outcome" => outcome)
+            .record(self.started.elapsed());
+    }
 }
 
 pub(crate) enum JoinResult {
@@ -85,7 +94,13 @@ pub(crate) async fn serve(
     let key = format!("{hash}-{profile_name}");
     let final_path = manager.transcode_cache.join(format!("{key}.opus"));
     let etag = format!("\"{key}\"");
-    if final_path.exists() {
+    let cached = final_path.exists();
+    metrics::counter!(
+        "mukke_transcode_requests_total",
+        "cache" => if cached { "hit" } else { "miss" }
+    )
+    .increment(1);
+    if cached {
         touch_access(&final_path);
         return file::serve(
             &final_path,
@@ -206,6 +221,7 @@ impl MediaManager {
             key: key.to_owned(),
             temp_path,
             final_path: final_path.to_path_buf(),
+            started: Instant::now(),
         });
         jobs.insert(key.to_owned(), Arc::clone(&job));
         drop(jobs);
@@ -345,6 +361,7 @@ async fn run_job(
     match renamed {
         Some(Ok(())) => {
             touch_access(&job.final_path);
+            job.record("done");
             enforce_limit(&manager, false).await;
             job.progress
                 .send_modify(|progress| progress.done = Some(Ok(())));
@@ -359,6 +376,11 @@ async fn run_job(
 }
 
 fn finish_failed(manager: &Arc<MediaManager>, job: &Arc<TranscodeJob>, message: String) {
+    job.record(if job.cancelled.load(Ordering::SeqCst) {
+        "cancelled"
+    } else {
+        "failed"
+    });
     {
         let mut jobs = lock_jobs(&manager.jobs);
         if jobs
@@ -393,6 +415,7 @@ fn streaming_response(
 ) -> Response {
     let (sender, receiver) = mpsc::channel::<Result<Bytes, std::io::Error>>(8);
     let mut progress = job.progress.subscribe();
+    let sent = metrics::counter!("mukke_media_sent_bytes_total", "content_type" => "audio/ogg");
     tokio::spawn(async move {
         let mut file = tokio::fs::File::from_std(file);
         let mut offset = 0u64;
@@ -414,6 +437,7 @@ fn streaming_response(
                         {
                             break;
                         }
+                        sent.increment(count as u64);
                         continue;
                     }
                     Err(error) => {

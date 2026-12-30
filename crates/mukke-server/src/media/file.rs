@@ -6,6 +6,7 @@ use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
+use tokio_stream::StreamExt;
 use tokio_util::io::ReaderStream;
 
 use crate::error::ApiError;
@@ -97,7 +98,11 @@ pub(crate) async fn serve(
         if start > 0 {
             file.seek(SeekFrom::Start(start)).await?;
         }
-        Body::from_stream(ReaderStream::new(file.take(length)))
+        let sent = metrics::counter!("mukke_media_sent_bytes_total", "content_type" => content_type.to_owned());
+        Body::from_stream(
+            ReaderStream::new(file.take(length))
+                .map(move |chunk| chunk.inspect(|bytes| sent.increment(bytes.len() as u64))),
+        )
     };
     builder
         .body(body)

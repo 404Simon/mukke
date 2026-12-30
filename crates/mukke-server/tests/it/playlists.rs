@@ -879,6 +879,14 @@ async fn plays_history_paging_and_stats() {
     assert_eq!(play_row.started_at, 1000);
     assert_eq!(play_row.played_ms, 1000);
     assert_eq!(play_row.completed, 1);
+    common::expect_metrics(
+        &app.base_url,
+        &[
+            "mukke_plays_total{completed=\"true\"} 1",
+            "mukke_played_milliseconds_total 1000",
+        ],
+    )
+    .await;
     assert!(play_row.device_id.is_some());
 
     let timestamps = [2000_i64, 3000, 3000, 4000, 4000, 5000];

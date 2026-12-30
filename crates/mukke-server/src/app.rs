@@ -128,6 +128,7 @@ pub fn api() -> OpenApiRouter<AppState> {
 }
 
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
+    ops::metrics::init();
     auth::start(state).await?;
     library::start(state).await?;
     catalog::start(state).await?;

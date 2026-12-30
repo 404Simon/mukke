@@ -17,6 +17,25 @@ use tempfile::TempDir;
 
 pub mod fakes;
 
+pub async fn metrics(base_url: &str) -> String {
+    reqwest::get(format!("{base_url}/api/v1/metrics"))
+        .await
+        .expect("metrics")
+        .text()
+        .await
+        .expect("metrics body")
+}
+
+pub async fn expect_metrics(base_url: &str, samples: &[&str]) {
+    let body = metrics(base_url).await;
+    for sample in samples {
+        assert!(
+            body.lines().any(|line| line == *sample),
+            "missing {sample} in:\n{body}"
+        );
+    }
+}
+
 pub struct TestApp {
     pub base_url: String,
     pub state: AppState,

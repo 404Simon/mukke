@@ -72,6 +72,19 @@ pub enum IngestStatus {
     Cancelled,
 }
 
+impl IngestStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Failed => "failed",
+            Self::Duplicate => "duplicate",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "sqlx", derive(sqlx::Type), sqlx(rename_all = "lowercase"))]
@@ -84,6 +97,21 @@ pub enum IngestStage {
     Replaygain,
     Dedup,
     Import,
+}
+
+impl IngestStage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Resolve => "resolve",
+            Self::Download => "download",
+            Self::Match => "match",
+            Self::Tag => "tag",
+            Self::Lyrics => "lyrics",
+            Self::Replaygain => "replaygain",
+            Self::Dedup => "dedup",
+            Self::Import => "import",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]

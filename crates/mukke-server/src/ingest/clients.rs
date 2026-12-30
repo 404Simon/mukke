@@ -14,6 +14,8 @@ use tokio::io::AsyncReadExt;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
 
+use crate::ops::metrics::observe;
+
 use super::cancel::Cancel;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -324,18 +326,21 @@ pub struct DeezerArtist {
 
 impl Catalogs {
     pub async fn previews(&self, artist: &str, title: &str) -> anyhow::Result<Vec<DeezerTrack>> {
-        let query = format!("{artist} {title}");
-        let found: DeezerSearch = self
-            .http
-            .get(format!("{}/search", self.deezer_url))
-            .query(&[("q", query.as_str()), ("limit", "5")])
-            .timeout(CATALOG_TIMEOUT)
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
-        Ok(found.data)
+        observe("deezer", &Cancel::new(), async {
+            let query = format!("{artist} {title}");
+            let found: DeezerSearch = self
+                .http
+                .get(format!("{}/search", self.deezer_url))
+                .query(&[("q", query.as_str()), ("limit", "5")])
+                .timeout(CATALOG_TIMEOUT)
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
+            Ok(found.data)
+        })
+        .await
     }
 
     pub async fn preview_audio(&self, url: &str) -> anyhow::Result<Vec<u8>> {
@@ -630,30 +635,33 @@ impl MusicBrainz for HttpMusicBrainz {
             }
             *last_request = Some(Instant::now());
             drop(last_request);
-            let url = format!("{}/ws/2/recording", self.base_url);
-            let user_agent = format!("mukke/{}", env!("CARGO_PKG_VERSION"));
-            let request = self
-                .client
-                .get(url)
-                .query(&[("query", query), ("fmt", "json"), ("limit", "5")])
-                .header(reqwest::header::USER_AGENT, user_agent)
-                .send();
-            let response = tokio::select! {
-                biased;
-                () = cancel.cancelled() => bail!("cancelled"),
-                response = request => response.context("musicbrainz request")?,
-            };
-            if !response.status().is_success() {
-                bail!("musicbrainz status {}", response.status());
-            }
-            let body = tokio::select! {
-                biased;
-                () = cancel.cancelled() => bail!("cancelled"),
-                body = response.bytes() => body.context("musicbrainz body")?,
-            };
-            let parsed: MbSearchResponse =
-                serde_json::from_slice(&body).context("parse musicbrainz")?;
-            Ok(parsed.recordings)
+            observe("musicbrainz", cancel, async {
+                let url = format!("{}/ws/2/recording", self.base_url);
+                let user_agent = format!("mukke/{}", env!("CARGO_PKG_VERSION"));
+                let request = self
+                    .client
+                    .get(url)
+                    .query(&[("query", query), ("fmt", "json"), ("limit", "5")])
+                    .header(reqwest::header::USER_AGENT, user_agent)
+                    .send();
+                let response = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => bail!("cancelled"),
+                    response = request => response.context("musicbrainz request")?,
+                };
+                if !response.status().is_success() {
+                    bail!("musicbrainz status {}", response.status());
+                }
+                let body = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => bail!("cancelled"),
+                    body = response.bytes() => body.context("musicbrainz body")?,
+                };
+                let parsed: MbSearchResponse =
+                    serde_json::from_slice(&body).context("parse musicbrainz")?;
+                Ok(parsed.recordings)
+            })
+            .await
         })
     }
 }
@@ -670,25 +678,28 @@ impl CoverArtArchive for HttpCoverArt {
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<Option<Vec<u8>>>> {
         Box::pin(async move {
-            let url = format!("{}/release/{release_mbid}/front-1200", self.base_url);
-            let request = self.client.get(url).send();
-            let response = tokio::select! {
-                biased;
-                () = cancel.cancelled() => bail!("cancelled"),
-                response = request => response.context("cover art request")?,
-            };
-            if response.status() == reqwest::StatusCode::NOT_FOUND {
-                return Ok(None);
-            }
-            if !response.status().is_success() {
-                bail!("cover art status {}", response.status());
-            }
-            let bytes = tokio::select! {
-                biased;
-                () = cancel.cancelled() => bail!("cancelled"),
-                bytes = response.bytes() => bytes.context("cover art body")?,
-            };
-            Ok(Some(bytes.to_vec()))
+            observe("coverartarchive", cancel, async {
+                let url = format!("{}/release/{release_mbid}/front-1200", self.base_url);
+                let request = self.client.get(url).send();
+                let response = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => bail!("cancelled"),
+                    response = request => response.context("cover art request")?,
+                };
+                if response.status() == reqwest::StatusCode::NOT_FOUND {
+                    return Ok(None);
+                }
+                if !response.status().is_success() {
+                    bail!("cover art status {}", response.status());
+                }
+                let bytes = tokio::select! {
+                    biased;
+                    () = cancel.cancelled() => bail!("cancelled"),
+                    bytes = response.bytes() => bytes.context("cover art body")?,
+                };
+                Ok(Some(bytes.to_vec()))
+            })
+            .await
         })
     }
 }
@@ -730,32 +741,35 @@ impl HttpLrclib {
         params: &[(&str, String)],
         cancel: &Cancel,
     ) -> anyhow::Result<Option<serde_json::Value>> {
-        let request = self
-            .client
-            .get(format!("{}{path}", self.base_url))
-            .query(params)
-            .header(
-                reqwest::header::USER_AGENT,
-                format!("mukke/{}", env!("CARGO_PKG_VERSION")),
-            )
-            .send();
-        let response = tokio::select! {
-            biased;
-            () = cancel.cancelled() => bail!("cancelled"),
-            response = request => response.context("lrclib request")?,
-        };
-        if response.status() == reqwest::StatusCode::NOT_FOUND {
-            return Ok(None);
-        }
-        if !response.status().is_success() {
-            bail!("lrclib status {}", response.status());
-        }
-        let body = tokio::select! {
-            biased;
-            () = cancel.cancelled() => bail!("cancelled"),
-            body = response.bytes() => body.context("lrclib body")?,
-        };
-        Ok(Some(serde_json::from_slice(&body).context("parse lrclib")?))
+        observe("lrclib", cancel, async {
+            let request = self
+                .client
+                .get(format!("{}{path}", self.base_url))
+                .query(params)
+                .header(
+                    reqwest::header::USER_AGENT,
+                    format!("mukke/{}", env!("CARGO_PKG_VERSION")),
+                )
+                .send();
+            let response = tokio::select! {
+                biased;
+                () = cancel.cancelled() => bail!("cancelled"),
+                response = request => response.context("lrclib request")?,
+            };
+            if response.status() == reqwest::StatusCode::NOT_FOUND {
+                return Ok(None);
+            }
+            if !response.status().is_success() {
+                bail!("lrclib status {}", response.status());
+            }
+            let body = tokio::select! {
+                biased;
+                () = cancel.cancelled() => bail!("cancelled"),
+                body = response.bytes() => body.context("lrclib body")?,
+            };
+            Ok(Some(serde_json::from_slice(&body).context("parse lrclib")?))
+        })
+        .await
     }
 }
 
@@ -881,6 +895,15 @@ pub(super) struct CliOutput {
 }
 
 pub(super) async fn run_cli(
+    program: &Path,
+    args: &[OsString],
+    cancel: &Cancel,
+) -> anyhow::Result<CliOutput> {
+    let name = program.file_name().unwrap_or_default().to_string_lossy();
+    observe(&name, cancel, run_program(program, args, cancel)).await
+}
+
+async fn run_program(
     program: &Path,
     args: &[OsString],
     cancel: &Cancel,

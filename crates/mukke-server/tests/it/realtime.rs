@@ -586,6 +586,36 @@ async fn a_device_that_plays_keeps_playback() {
 }
 
 #[tokio::test]
+async fn metrics_count_sockets_and_listeners() {
+    let app = TestApp::spawn().await;
+    let (mut a, _, mut b, _) = handed_over(&app).await;
+    b.send(playing_at(5_000, None)).await;
+    next_session(&mut b).await;
+    common::expect_metrics(
+        &app.base_url,
+        &[
+            "mukke_open_sockets{client=\"web\"} 2",
+            "mukke_listeners{client=\"web\"} 1",
+        ],
+    )
+    .await;
+    b.close().await;
+    a.next_matching(|frame| match frame {
+        ServerMessage::Session { session } => (!session.playing).then_some(()),
+        _ => None,
+    })
+    .await;
+    common::expect_metrics(
+        &app.base_url,
+        &[
+            "mukke_open_sockets{client=\"web\"} 1",
+            "mukke_listeners{client=\"web\"} 0",
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
 async fn transfer_extrapolates_position() {
     let app = TestApp::spawn().await;
     let user = create_user(&app.state, UserRole::User).await;

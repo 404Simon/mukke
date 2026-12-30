@@ -635,6 +635,18 @@ async fn transcode_cache_lru_evicts_oldest_after_new_file() {
             .join(format!("{}-opus-64.opus", track.hash))
             .exists()
     );
+    common::expect_metrics(
+        &app.base_url,
+        &[
+            "mukke_transcode_requests_total{cache=\"miss\"} 1",
+            "mukke_transcode_duration_seconds_count{outcome=\"done\"} 1",
+            &format!(
+                "mukke_media_sent_bytes_total{{content_type=\"audio/ogg\"}} {}",
+                body.len()
+            ),
+        ],
+    )
+    .await;
 }
 
 #[tokio::test]

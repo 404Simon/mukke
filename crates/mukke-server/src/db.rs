@@ -1,14 +1,25 @@
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection, SqliteJournalMode, SqliteSynchronous};
 use sqlx::{Connection, SqlitePool};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
 
 pub struct Db {
     pub reader: SqlitePool,
-    pub writer: Mutex<SqliteConnection>,
+    pub writer: Writer,
+}
+
+pub struct Writer(Mutex<SqliteConnection>);
+
+impl Writer {
+    pub async fn lock(&self) -> MutexGuard<'_, SqliteConnection> {
+        let start = Instant::now();
+        let connection = self.0.lock().await;
+        metrics::histogram!("mukke_database_write_wait_seconds").record(start.elapsed());
+        connection
+    }
 }
 
 impl Db {
@@ -38,7 +49,7 @@ impl Db {
             .context("connect reader pool")?;
         Ok(Self {
             reader,
-            writer: Mutex::new(writer),
+            writer: Writer(Mutex::new(writer)),
         })
     }
 }

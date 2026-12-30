@@ -45,16 +45,25 @@ async fn health_version_metrics_and_api_404() {
             .is_some_and(|value| value.starts_with("text/plain"))
     );
     let body = metrics.text().await.expect("metrics body");
-    for name in [
-        "mukke_http_requests",
-        "mukke_http_request_duration_seconds",
-        "mukke_open_sockets",
-        "mukke_scan_duration_seconds",
-        "mukke_ingest_jobs",
-        "mukke_transcode_cache_bytes",
+    for sample in [
+        "mukke_http_requests_total{route=\"/api/v1/healthz\",method=\"GET\",status=\"200\"} 1",
+        "mukke_http_request_duration_seconds_bucket",
+        "mukke_database_write_wait_seconds_bucket",
+        "mukke_open_sockets{client=\"web\"} 0",
+        "mukke_listeners{client=\"web\"} 0",
+        "mukke_plays_total{completed=\"true\"} 0",
+        "mukke_library_tracks 0",
+        "mukke_ingest_jobs{status=\"queued\"} 0",
+        "mukke_soundcloud_likes{status=\"waiting\"} 0",
+        "mukke_scan_duration_seconds_count{scope=\"library\"} 1",
+        "mukke_scan_errors 0",
+        "mukke_cache_bytes{cache=\"transcode\"} 0",
+        "mukke_disk_free_bytes{volume=\"music\"}",
         "mukke_database_bytes",
+        "mukke_build_info",
+        "process_resident_memory_bytes",
     ] {
-        assert!(body.contains(name), "missing metric {name} in:\n{body}");
+        assert!(body.contains(sample), "missing {sample} in:\n{body}");
     }
 
     let proxied = reqwest::Client::new()
@@ -81,6 +90,20 @@ async fn health_version_metrics_and_api_404() {
 }
 
 #[tokio::test]
+async fn metrics_group_unknown_methods() {
+    let app = common::TestApp::spawn().await;
+    let method = reqwest::Method::from_bytes(b"MADEUP").expect("method");
+    reqwest::Client::new()
+        .request(method, app.url("/api/v1/healthz"))
+        .send()
+        .await
+        .expect("response");
+    let body = common::metrics(&app.base_url).await;
+    assert!(body.contains("method=\"other\",status=\"405\""), "{body}");
+    assert!(!body.contains("MADEUP"));
+}
+
+#[tokio::test]
 async fn backup_passes_integrity_check() {
     let app = common::TestApp::spawn().await;
     let _ = app.create_user(UserRole::Admin).await;
@@ -88,6 +111,11 @@ async fn backup_passes_integrity_check() {
     let backup = app.state.paths.backup().join("mukke.db");
     assert!(backup.exists());
     assert!(!app.state.paths.backup().join("mukke.db.tmp").exists());
+    assert!(
+        common::metrics(&app.base_url)
+            .await
+            .contains("mukke_last_backup_timestamp_seconds")
+    );
     let options = sqlx::sqlite::SqliteConnectOptions::new()
         .filename(&backup)
         .read_only(true);
