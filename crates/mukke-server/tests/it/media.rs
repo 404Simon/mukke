@@ -636,7 +636,7 @@ async fn transcode_cache_lru_evicts_oldest_after_new_file() {
             .exists()
     );
     common::expect_metrics(
-        &app.base_url,
+        &app.state,
         &[
             "mukke_transcode_requests_total{cache=\"miss\"} 1",
             "mukke_transcode_duration_seconds_count{outcome=\"done\"} 1",

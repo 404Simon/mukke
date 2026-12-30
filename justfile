@@ -15,6 +15,7 @@ dev:
     export MUKKE_DATA_DIR=dev-data/data
     export MUKKE_MUSIC_DIR=dev-data/music
     export MUKKE_COOKIE_SECURE=false
+    export MUKKE_METRICS_BIND=127.0.0.1:4748
     export MUKKE_YTDLP_AUTO_UPDATE=false
     uv sync --project tools/ytm-search --frozen
     export PATH="$PWD/tools/ytm-search/.venv/bin:$PWD/tools/ytm-search:$PATH"

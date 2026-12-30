@@ -292,7 +292,7 @@ def main() -> None:
         def log_message(self, format: str, *args: object) -> None:
             return
 
-    HTTPServer(("127.0.0.1", 4748), Handler).serve_forever()
+    HTTPServer(("127.0.0.1", 4749), Handler).serve_forever()
 
 
 if __name__ == "__main__":

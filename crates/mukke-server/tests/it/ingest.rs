@@ -843,7 +843,7 @@ async fn url_import_downloads_song() {
         .expect("title");
     assert_eq!(title, "Morning");
     common::expect_metrics(
-        &app.base_url,
+        &app.state,
         &[
             "mukke_ingest_jobs_finished_total{status=\"done\"} 1",
             "mukke_ingest_stage_duration_seconds_count{stage=\"download\"} 1",

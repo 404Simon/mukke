@@ -61,6 +61,13 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
         .await
         .with_context(|| format!("bind {}", config.bind))?;
     tracing::info!("listening on http://{}", listener.local_addr()?);
+    if let Some(address) = config.metrics_bind {
+        let listener = tokio::net::TcpListener::bind(address)
+            .await
+            .with_context(|| format!("bind {address}"))?;
+        tracing::info!("metrics on http://{}/metrics", listener.local_addr()?);
+        tokio::spawn(axum::serve(listener, ops::metrics_router(state.clone())).into_future());
+    }
     let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
     let server = tokio::spawn(async move {
         axum::serve(

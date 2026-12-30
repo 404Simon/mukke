@@ -880,7 +880,7 @@ async fn plays_history_paging_and_stats() {
     assert_eq!(play_row.played_ms, 1000);
     assert_eq!(play_row.completed, 1);
     common::expect_metrics(
-        &app.base_url,
+        &app.state,
         &[
             "mukke_plays_total{completed=\"true\"} 1",
             "mukke_played_milliseconds_total 1000",

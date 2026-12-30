@@ -10,6 +10,7 @@ use mukke_server::auth::extract::{issue_token, token_hash};
 use mukke_server::bus::Bus;
 use mukke_server::config::Config;
 use mukke_server::db::Db;
+use mukke_server::ops;
 use mukke_server::time::now_ms;
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use sqlx::Connection;
@@ -17,17 +18,28 @@ use tempfile::TempDir;
 
 pub mod fakes;
 
-pub async fn metrics(base_url: &str) -> String {
-    reqwest::get(format!("{base_url}/api/v1/metrics"))
+pub async fn metrics(state: &AppState) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
-        .expect("metrics")
-        .text()
+        .expect("bind metrics");
+    let address = listener.local_addr().expect("metrics address");
+    let server =
+        tokio::spawn(axum::serve(listener, ops::metrics_router(state.clone())).into_future());
+    let response = reqwest::get(format!("http://{address}/metrics"))
         .await
-        .expect("metrics body")
+        .expect("metrics");
+    assert_eq!(response.status(), 200);
+    assert_eq!(
+        response.headers()["content-type"],
+        "text/plain; version=0.0.4; charset=utf-8"
+    );
+    let body = response.text().await.expect("metrics body");
+    server.abort();
+    body
 }
 
-pub async fn expect_metrics(base_url: &str, samples: &[&str]) {
-    let body = metrics(base_url).await;
+pub async fn expect_metrics(state: &AppState, samples: &[&str]) {
+    let body = metrics(state).await;
     for sample in samples {
         assert!(
             body.lines().any(|line| line == *sample),
