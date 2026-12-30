@@ -26,6 +26,10 @@ dev:
     pnpm -C apps/web build:wasm
     pnpm -C apps/web dev
 
+monitoring:
+    docker compose -f docker/monitoring/compose.yml up -d --wait
+    @echo "Grafana: http://localhost:3001"
+
 fmt:
     cargo fmt --all
 

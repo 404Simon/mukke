@@ -7,6 +7,12 @@ just dev
 
 Open http://localhost:5173 and log in as `dev` with password `dev`. Run `just check` before you push, and `just` to list the other commands.
 
+## Monitoring
+
+`just monitoring` starts Prometheus and Grafana on http://localhost:3001. The dashboard has two servers to choose from: `demo` has a day of made-up data, and `local` is the server from `just dev`. It needs Docker on Linux.
+
+Dashboard edits in Grafana are not written to disk. Export the JSON to `docker/monitoring/dashboards/mukke.json`. To remove the stack, run `docker compose -f docker/monitoring/compose.yml down -v`.
+
 ## Android
 
 `just android` tests the app and builds `apps/android/app/build/outputs/apk/release/app-release.apk`. It needs:
