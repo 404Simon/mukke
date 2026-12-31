@@ -32,6 +32,7 @@ pub(crate) struct MediaManager {
     pub transcode_limit: AtomicU64,
     pub jobs: Mutex<HashMap<String, Arc<transcode::TranscodeJob>>>,
     pub evict_lock: tokio::sync::Mutex<()>,
+    pub transcode_slots: tokio::sync::Semaphore,
     pub render_limit: Arc<tokio::sync::Semaphore>,
     pub analysis_limit: Arc<tokio::sync::Semaphore>,
 }
@@ -53,6 +54,7 @@ pub(crate) fn manager(state: &AppState) -> Arc<MediaManager> {
             transcode_limit: AtomicU64::new(limit_bytes(state)),
             jobs: Mutex::new(HashMap::new()),
             evict_lock: tokio::sync::Mutex::new(()),
+            transcode_slots: tokio::sync::Semaphore::new(4),
             render_limit: Arc::new(tokio::sync::Semaphore::new(4)),
             analysis_limit: Arc::new(tokio::sync::Semaphore::new(1)),
         })

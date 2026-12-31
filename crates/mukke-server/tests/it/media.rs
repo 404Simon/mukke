@@ -967,3 +967,32 @@ async fn very_tall_artwork_is_shortened() {
     let image = image::load_from_memory(&response.bytes().await.expect("bytes")).expect("webp");
     assert_eq!((image.width(), image.height()), (96, 384));
 }
+
+#[tokio::test]
+async fn few_transcodes_run_at_once() {
+    let app = TestApp::spawn().await;
+    let guest = app.client(&app.create_guest().await);
+    let long_path = app.directory().join("long.flac");
+    make_long_flac(&long_path);
+    let bytes = std::fs::read(&long_path).expect("read long");
+    let mut downloads = tokio::task::JoinSet::new();
+    for number in 0..12_u8 {
+        let unique = [bytes.as_slice(), &[number]].concat();
+        let track = insert_track_bytes(&app, &format!("{number}.flac"), "flac", &unique).await;
+        let request = guest.get(app.url(&format!("/api/v1/media/tracks/{}/transcode", track.id)));
+        downloads.spawn(async move {
+            let body = request.send().await.expect("transcode").bytes().await;
+            assert!(body.expect("body").starts_with(b"OggS"));
+        });
+    }
+    let needle = app.state.paths.music.to_string_lossy().into_owned();
+    let mut most = 0;
+    while !downloads.is_empty() {
+        most = most.max(ffmpeg_pids(&needle).len());
+        while let Some(download) = downloads.try_join_next() {
+            download.expect("download");
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!((1..=4).contains(&most), "{most} at once");
+}
