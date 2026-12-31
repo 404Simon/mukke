@@ -105,10 +105,13 @@ pub async fn remove_entity(
     Ok(())
 }
 
+const MAX_WORDS: usize = 16;
+
 pub fn fts_query(input: &str) -> Option<String> {
     let tokens: Vec<String> = input
         .split(|c: char| !c.is_alphanumeric())
         .filter(|token| !token.is_empty())
+        .take(MAX_WORDS)
         .map(|token| format!("\"{token}\"*"))
         .collect();
     if tokens.is_empty() {
@@ -224,4 +227,17 @@ pub async fn search(pool: &SqlitePool, q: &str, limit: u32) -> Result<SearchResu
         albums: albums.into_iter().map(AlbumRow::into_dto).collect(),
         tracks,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_first_words_are_searched() {
+        assert_eq!(
+            fts_query(&"a ".repeat(500)),
+            fts_query(&"a ".repeat(MAX_WORDS))
+        );
+    }
 }
