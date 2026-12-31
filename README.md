@@ -10,7 +10,7 @@ Self-hosted music server with a web app, an Android app and a Linux desktop app.
   <img src="docs/images/android-player.webp" width="30%" alt="Player in the Android app">
 </p>
 
-- Imports audio from URLs through yt-dlp, and accepts uploads.
+- Imports audio from YouTube, SoundCloud, Bandcamp, Mixcloud and the Internet Archive through yt-dlp, and accepts uploads.
 - Keeps your public SoundCloud likes in sync.
 - Tags files from MusicBrainz and adds cover art, synced lyrics and ReplayGain.
 - Plays gapless, and can loop a song endlessly in Eternal Jukebox mode.

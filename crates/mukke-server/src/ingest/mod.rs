@@ -3,6 +3,7 @@ mod clients;
 mod musicbrainz;
 mod pipeline;
 mod runner;
+mod sites;
 mod soundcloud;
 mod store;
 mod tag;
@@ -30,6 +31,7 @@ use crate::library::matching;
 
 pub(crate) use clients::Clients;
 pub use clients::{ClientConfig, configure_clients_for_test};
+use sites::SiteUrl;
 
 pub const UPLOAD_LIMIT: usize = 2 * 1024 * 1024 * 1024;
 const ALLOWED_UPLOAD_EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
@@ -224,9 +226,7 @@ fn validate_source(source: &IngestSource) -> Result<(), ApiError> {
             }
         }
         IngestSource::Url { url } => {
-            if url.trim().is_empty() {
-                return Err(ApiError::bad_request("Missing url"));
-            }
+            SiteUrl::parse(url).map_err(|error| ApiError::bad_request(error.to_string()))?;
         }
         IngestSource::Upload => {
             return Err(ApiError::bad_request("Use /ingest/uploads for uploads"));

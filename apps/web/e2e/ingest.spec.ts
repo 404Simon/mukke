@@ -209,10 +209,10 @@ test("pasted URL switches to import mode, remembers playlist and imports", async
   await expect(page.getByLabel("Target playlist")).toContainText(playlistName);
 
   const search = page.getByLabel("Search YouTube Music");
-  await search.fill("https://example.test/url-import");
+  await search.fill("https://youtu.be/url-import");
   const urlInput = page.getByLabel("Import URL");
   await expect(urlInput).toBeVisible();
-  await expect(urlInput).toHaveValue("https://example.test/url-import");
+  await expect(urlInput).toHaveValue("https://youtu.be/url-import");
   await expect(urlInput).toBeFocused();
   const created = page.waitForResponse(
     (response) =>

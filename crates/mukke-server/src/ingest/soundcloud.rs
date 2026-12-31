@@ -24,6 +24,7 @@ use crate::time::now_ms;
 
 use super::cancel::Cancel;
 use super::runner::{self, IngestRuntime};
+use super::sites::SiteUrl;
 use super::{pipeline, store, user_id};
 
 const SYNC_INTERVAL_MS: i64 = 60 * 60 * 1000;
@@ -78,7 +79,7 @@ fn parse_profile(input: &str) -> Option<String> {
 }
 
 async fn fetch_likes(runtime: &IngestRuntime, profile: &str) -> anyhow::Result<Vec<ListedLike>> {
-    let url = format!("https://soundcloud.com/{profile}/likes");
+    let url = SiteUrl::parse(&format!("https://soundcloud.com/{profile}/likes"))?;
     let output = runtime.clients.ytdlp.list(&url, &Cancel::new()).await?;
     let mut likes = output
         .lines()
@@ -433,7 +434,8 @@ fn describe(status: IngestStatus, error: Option<String>) -> String {
 
 async fn find_on_ytmusic(runtime: &IngestRuntime, url: &str) -> Option<String> {
     let cancel = Cancel::new();
-    let dump = runtime.clients.ytdlp.dump(url, &cancel).await.ok()?;
+    let link = SiteUrl::parse(url).ok()?;
+    let dump = runtime.clients.ytdlp.dump(&link, &cancel).await.ok()?;
     let tags = pipeline::describe_download(&serde_json::from_str(dump.trim()).ok()?, url);
     let query = format!("{} {}", tags.artists.join(" "), tags.title);
     let songs = runtime.clients.ytmusic.search_songs(&query).await.ok()?;

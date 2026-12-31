@@ -19,8 +19,11 @@ use super::cancel::Cancel;
 use super::clients::{LyricsQuery, LyricsResult, YtMusicAlbumTrack};
 use super::musicbrainz::{self, LookupMeta};
 use super::runner::{IngestRuntime, publish_job};
+use super::sites::SiteUrl;
 use super::store::{self, ClaimedJob, ItemRecord};
 use super::tag::{self, GainValues, TrackTags};
+
+const MAX_THUMBNAIL_BYTES: usize = 10 * 1024 * 1024;
 
 #[derive(Debug)]
 pub enum JobError {
@@ -415,7 +418,8 @@ async fn resolve(
         } => match kind {
             mukke_api::ingest::IngestKind::Song => {
                 let url = format!("https://music.youtube.com/watch?v={source_id}");
-                let dump = map_result(runtime.clients.ytdlp.dump(&url, cancel).await, cancel)?;
+                let link = SiteUrl::parse(&url)?;
+                let dump = map_result(runtime.clients.ytdlp.dump(&link, cancel).await, cancel)?;
                 let value: Value = serde_json::from_str(dump.trim())
                     .map_err(|error| JobError::Failed(format!("parse yt-dlp json: {error}")))?;
                 let (title, source_url, mut tags, mut thumbnail) =
@@ -542,7 +546,10 @@ async fn resolve(
             }
         },
         IngestSource::Url { url } => {
-            let dump = map_result(runtime.clients.ytdlp.list(url, cancel).await, cancel)?;
+            let shares = &runtime.clients.soundcloud_shares;
+            let link = map_result(shares.expand(SiteUrl::parse(url)?, cancel).await, cancel)?;
+            let url = link.as_str();
+            let dump = map_result(runtime.clients.ytdlp.list(&link, cancel).await, cancel)?;
             let (playlist_title, entries) = parse_ytdlp_entries(&dump, url)
                 .map_err(|error| JobError::Failed(error.to_string()))?;
             let multiple = entries.len() > 1;
@@ -698,7 +705,7 @@ fn looks_like_extractor_failure(message: &str) -> bool {
 
 async fn download_once(
     runtime: &IngestRuntime,
-    url: &str,
+    url: &SiteUrl,
     template: &str,
     cancel: &Cancel,
 ) -> Result<(), anyhow::Error> {
@@ -711,6 +718,7 @@ async fn download_with_retries(
     template: &str,
     cancel: &Cancel,
 ) -> Result<(), JobError> {
+    let url = &SiteUrl::parse(url)?;
     let mut last_error = String::new();
     for attempt in 0..3 {
         match download_once(runtime, url, template, cancel).await {
@@ -1056,24 +1064,23 @@ async fn match_stage(
 }
 
 async fn fetch_thumbnail(url: &str, cancel: &Cancel) -> Option<Vec<u8>> {
-    let client = reqwest::Client::builder().build().ok()?;
-    let request = client.get(url).send();
-    let response = tokio::select! {
-        biased;
-        () = cancel.cancelled() => return None,
-        response = request => response.ok()?,
-    };
-    if !response.status().is_success() {
-        return None;
-    }
     tokio::select! {
         biased;
         () = cancel.cancelled() => None,
-        bytes = response.bytes() => bytes
-            .ok()
-            .filter(|bytes| image::guess_format(bytes).is_ok())
-            .map(|bytes| bytes.to_vec()),
+        image = download_image(url) => image,
     }
+}
+
+async fn download_image(url: &str) -> Option<Vec<u8>> {
+    let mut response = reqwest::get(url).await.ok()?.error_for_status().ok()?;
+    let mut image = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if image.len() + chunk.len() > MAX_THUMBNAIL_BYTES {
+            return None;
+        }
+        image.extend_from_slice(&chunk);
+    }
+    image::guess_format(&image).is_ok().then_some(image)
 }
 
 async fn tag_stage(

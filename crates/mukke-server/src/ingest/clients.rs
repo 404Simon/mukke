@@ -17,6 +17,7 @@ use tokio::time::sleep;
 use crate::ops::metrics::observe;
 
 use super::cancel::Cancel;
+use super::sites::{EXTRACTORS, SiteUrl};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -26,6 +27,7 @@ pub struct ClientConfig {
     pub cover_art_url: String,
     pub lrclib_url: String,
     pub deezer_url: String,
+    pub soundcloud_share_url: String,
     pub bin_dir: Option<PathBuf>,
 }
 
@@ -36,6 +38,7 @@ impl Default for ClientConfig {
             cover_art_url: "https://coverartarchive.org".to_owned(),
             lrclib_url: "https://lrclib.net".to_owned(),
             deezer_url: "https://api.deezer.com".to_owned(),
+            soundcloud_share_url: "https://on.soundcloud.com".to_owned(),
             bin_dir: None,
         }
     }
@@ -258,17 +261,17 @@ struct YtMusicSongPayload {
 pub trait YtDlp: Send + Sync {
     fn dump<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<String>>;
     fn list<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<String>>;
     fn download<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         template: &'a str,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<()>>;
@@ -299,6 +302,7 @@ pub trait Lrclib: Send + Sync {
     ) -> BoxFuture<'a, anyhow::Result<Option<LyricsResult>>>;
 }
 
+const MAX_DOWNLOAD_SIZE: &str = "2G";
 const CATALOG_TIMEOUT: Duration = Duration::from_secs(20);
 
 pub struct Catalogs {
@@ -350,6 +354,30 @@ impl Catalogs {
     }
 }
 
+pub struct SoundcloudShares {
+    http: reqwest::Client,
+    base_url: String,
+}
+
+impl SoundcloudShares {
+    pub async fn expand(&self, link: SiteUrl, cancel: &Cancel) -> anyhow::Result<SiteUrl> {
+        let Some(path) = link.soundcloud_share_path() else {
+            return Ok(link);
+        };
+        let request = self.http.get(format!("{}{path}", self.base_url)).send();
+        let response = tokio::select! {
+            biased;
+            () = cancel.cancelled() => bail!("cancelled"),
+            response = request => response.context("soundcloud share link")?,
+        };
+        let target = response
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .context("This SoundCloud link does not exist")?;
+        SiteUrl::parse(target.to_str()?)
+    }
+}
+
 pub trait RsGain: Send + Sync {
     fn scan<'a>(
         &'a self,
@@ -376,6 +404,7 @@ pub struct Clients {
     pub cover_art: std::sync::Arc<dyn CoverArtArchive>,
     pub lrclib: std::sync::Arc<dyn Lrclib>,
     pub catalogs: std::sync::Arc<Catalogs>,
+    pub soundcloud_shares: std::sync::Arc<SoundcloudShares>,
     pub rsgain: std::sync::Arc<dyn RsGain>,
     #[allow(dead_code)]
     pub fpcalc: std::sync::Arc<dyn Fpcalc>,
@@ -414,6 +443,14 @@ impl Clients {
             catalogs: std::sync::Arc::new(Catalogs {
                 http,
                 deezer_url: config.deezer_url,
+            }),
+            soundcloud_shares: std::sync::Arc::new(SoundcloudShares {
+                http: reqwest::Client::builder()
+                    .redirect(reqwest::redirect::Policy::none())
+                    .timeout(CATALOG_TIMEOUT)
+                    .build()
+                    .expect("http client"),
+                base_url: config.soundcloud_share_url,
             }),
             rsgain: std::sync::Arc::new(CliRsGain {
                 program: program("rsgain"),
@@ -542,17 +579,19 @@ struct CliYtDlp {
 impl YtDlp for CliYtDlp {
     fn dump<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<String>> {
         Box::pin(async move {
             let args = vec![
+                OsString::from("--use-extractors"),
+                OsString::from(EXTRACTORS),
                 OsString::from("--dump-json"),
                 OsString::from("--no-playlist"),
                 OsString::from("--ignore-no-formats-error"),
                 OsString::from("--no-warnings"),
                 OsString::from("--"),
-                OsString::from(url),
+                OsString::from(url.as_str()),
             ];
             let output = run_cli(&self.program, &args, cancel).await?;
             Ok(output.stdout)
@@ -561,16 +600,18 @@ impl YtDlp for CliYtDlp {
 
     fn list<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<String>> {
         Box::pin(async move {
             let args = vec![
+                OsString::from("--use-extractors"),
+                OsString::from(EXTRACTORS),
                 OsString::from("--dump-json"),
                 OsString::from("--flat-playlist"),
                 OsString::from("--no-warnings"),
                 OsString::from("--"),
-                OsString::from(url),
+                OsString::from(url.as_str()),
             ];
             let output = run_cli(&self.program, &args, cancel).await?;
             Ok(output.stdout)
@@ -579,12 +620,16 @@ impl YtDlp for CliYtDlp {
 
     fn download<'a>(
         &'a self,
-        url: &'a str,
+        url: &'a SiteUrl,
         template: &'a str,
         cancel: &'a Cancel,
     ) -> BoxFuture<'a, anyhow::Result<()>> {
         Box::pin(async move {
             let args = vec![
+                OsString::from("--use-extractors"),
+                OsString::from(EXTRACTORS),
+                OsString::from("--max-filesize"),
+                OsString::from(MAX_DOWNLOAD_SIZE),
                 OsString::from("-f"),
                 OsString::from("bestaudio[format_id!*=preview]"),
                 OsString::from("--no-playlist"),
@@ -593,7 +638,7 @@ impl YtDlp for CliYtDlp {
                 OsString::from("-o"),
                 OsString::from(template),
                 OsString::from("--"),
-                OsString::from(url),
+                OsString::from(url.as_str()),
             ];
             run_cli(&self.program, &args, cancel).await?;
             Ok(())

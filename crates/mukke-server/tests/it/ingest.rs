@@ -825,7 +825,7 @@ async fn url_import_downloads_song() {
         &client,
         &app,
         IngestSource::Url {
-            url: "https://example.test/watch?v=abc".to_owned(),
+            url: "https://youtu.be/abc".to_owned(),
         },
         None,
         None,
@@ -855,7 +855,7 @@ async fn url_import_downloads_song() {
 }
 
 #[tokio::test]
-async fn url_import_never_passes_the_url_as_an_option() {
+async fn url_import_restricts_ytdlp_to_supported_sites() {
     let fake = FakeEnv::start().await;
     let script = std::fs::read_to_string(fake.path("yt-dlp")).expect("fake yt-dlp");
     fake.write_script(
@@ -869,13 +869,14 @@ async fn url_import_never_passes_the_url_as_an_option() {
     let app = IngestApp::spawn(fake.clients()).await;
     let (_user, token) = app.create_user(UserRole::User).await;
     let client = app.client(&token);
-    let url = "--version".to_owned();
+    let url = "https://youtu.be/abc".to_owned();
     let source = IngestSource::Url { url: url.clone() };
     let job = create_job(&client, &app, source, None, None).await;
     wait_job(&client, &app, job.id, 60).await;
     let calls = std::fs::read_to_string(fake.path("calls")).expect("calls");
     assert_eq!(calls.lines().count(), 2, "{calls}");
     for call in calls.lines() {
+        assert!(call.starts_with("--use-extractors youtube.*,"), "{call}");
         assert!(call.ends_with(&format!(" -- {url}")), "{call}");
     }
 }
@@ -1701,4 +1702,63 @@ async fn upload_text_fields_are_small() {
         .await
         .expect("upload");
     assert_eq!(response.status(), 413);
+}
+
+#[tokio::test]
+async fn only_links_to_supported_sites_are_imported() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    for url in [
+        "--version",
+        "http://analyser:8000",
+        "http://127.0.0.1:8000?x.bandcamp.com/track/1",
+    ] {
+        let response = app
+            .client(&token)
+            .post(app.url("/api/v1/ingest/jobs"))
+            .json(&json!({ "source": IngestSource::Url { url: url.to_owned() } }))
+            .send()
+            .await
+            .expect("create job");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{url}");
+    }
+}
+
+#[tokio::test]
+async fn soundcloud_share_links_are_expanded_within_supported_sites() {
+    let fake = FakeEnv::start().await;
+    fake.write_script(
+        "yt-dlp",
+        r#"#!/usr/bin/env bash
+echo "${!#}" >> "$(dirname "$0")/links.log"
+exit 1
+"#,
+    );
+    let shares = wiremock::MockServer::start().await;
+    for (path, target) in [
+        ("/song", "https://soundcloud.com/label/open"),
+        ("/internal", "http://127.0.0.1:8000/a.mp3"),
+    ] {
+        wiremock::Mock::given(wiremock::matchers::path(path))
+            .respond_with(wiremock::ResponseTemplate::new(302).insert_header("location", target))
+            .mount(&shares)
+            .await;
+    }
+    let app = IngestApp::spawn(ClientConfig {
+        soundcloud_share_url: shares.uri(),
+        ..fake.clients()
+    })
+    .await;
+    let (_user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    for path in ["song", "internal"] {
+        let source = IngestSource::Url {
+            url: format!("https://on.soundcloud.com/{path}"),
+        };
+        let job = create_job(&client, &app, source, None, None).await;
+        wait_job(&client, &app, job.id, 60).await;
+    }
+    let requested = std::fs::read_to_string(fake.path("links.log")).expect("links");
+    assert_eq!(requested, "https://soundcloud.com/label/open\n");
 }
