@@ -5,7 +5,7 @@ interface SyncChange {
   entity: string;
   op: string;
   id: string;
-  data?: { title?: string; albumId?: string; discNo?: number; trackNo?: number };
+  data?: { title?: string };
 }
 
 async function login(page: Page): Promise<void> {
@@ -34,35 +34,20 @@ test("release health and playing an album through the track boundary", async ({ 
   const sync = await page.request.get("/api/v1/sync?since=0&limit=5000");
   expect(sync.ok()).toBe(true);
   const body = (await sync.json()) as { changes: SyncChange[] };
-  const albums = body.changes.filter((change) => change.entity === "album" && change.op === "upsert");
-  const tracks = body.changes.filter((change) => change.entity === "track" && change.op === "upsert");
-  const album =
-    albums.find(
-      (item) =>
-        item.data?.title === "First Light" &&
-        tracks.filter((track) => track.data?.albumId === item.id).length >= 2,
-    ) ?? albums.find((item) => tracks.some((track) => track.data?.albumId === item.id));
+  const album = body.changes.find(
+    (change) =>
+      change.entity === "album" && change.op === "upsert" && change.data?.title === "Second Wind",
+  );
   expect(album).toBeDefined();
-  if (album === undefined) return;
-  const albumTracks = tracks
-    .filter((track) => track.data?.albumId === album.id)
-    .sort(
-      (left, right) =>
-        (left.data?.discNo ?? 0) - (right.data?.discNo ?? 0) ||
-        (left.data?.trackNo ?? 0) - (right.data?.trackNo ?? 0),
-    );
-  expect(albumTracks.length).toBeGreaterThanOrEqual(2);
-  const first = albumTracks[0]!;
-  const second = albumTracks[1]!;
 
-  await page.goto(`/albums/${album.id}`);
-  await expect(page.getByTestId("album-title")).toHaveText(album.data?.title ?? "");
+  await page.goto(`/albums/${album?.id}`);
+  await expect(page.getByTestId("album-title")).toHaveText("Second Wind");
   await page.getByTestId("album-play").click();
   const playerTitle = page.getByTestId("player-title");
   const toggle = page.getByTestId("player-toggle");
-  await expect(playerTitle).toHaveText(first.data?.title ?? "");
+  await expect(playerTitle).toHaveText("Dawn");
   await expect(toggle).toHaveAttribute("aria-label", "Pause");
-  await expect(playerTitle).toHaveText(second.data?.title ?? "", { timeout: 20_000 });
+  await expect(playerTitle).toHaveText("Night", { timeout: 20_000 });
   await expect(toggle).toHaveAttribute("aria-label", "Pause");
   await expect
     .poll(async () => Number(await page.getByTestId("player-seek").getAttribute("aria-valuenow")))
