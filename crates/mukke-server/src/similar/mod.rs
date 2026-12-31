@@ -28,6 +28,7 @@ use random::Random;
 const RETRY: Duration = Duration::from_secs(60);
 const DEFAULT_LIMIT: usize = 25;
 const MAX_LIMIT: usize = 100;
+const MAX_SEEDS: usize = 50;
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -196,10 +197,11 @@ async fn start_radio(
 ) -> Result<Json<TrackIds>, ApiError> {
     let index = Index::load(&state).await?;
     let exclude = request.exclude.into_iter().collect();
+    let seeds = &request.seeds[request.seeds.len().saturating_sub(MAX_SEEDS)..];
     Ok(Json(TrackIds {
         track_ids: radio::sequence(
             &index,
-            &request.seeds,
+            seeds,
             &exclude,
             limit(request.limit),
             &mut Random::new(),

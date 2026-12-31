@@ -96,6 +96,18 @@ async fn tracks_are_analysed_and_answer_similarity() {
         .await
         .expect("track ids");
     assert_eq!(radio.track_ids, []);
+    let mut seeds = vec![seed];
+    seeds.resize(51, far);
+    let long: TrackIds = guest
+        .post(app.url("/api/v1/radio"))
+        .json(&json!({ "seeds": seeds, "exclude": [] }))
+        .send()
+        .await
+        .expect("radio")
+        .json()
+        .await
+        .expect("track ids");
+    assert_eq!(long.track_ids, [], "only the last 50 seeds count");
 }
 
 pub async fn analysed(app: &TestApp, client: &reqwest::Client) -> i64 {
