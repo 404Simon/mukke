@@ -257,6 +257,7 @@ test("tracks table sorts, multi-selects and uses the context menu", async ({ pag
   const playlist = (await playlistResponse.json()) as { id: string; name: string };
   await page.reload();
   await expect(page.locator("main [data-slot='spinner']")).toHaveCount(0);
+  await expect(page.getByTestId("player-bar-component")).toBeVisible();
   const sidebarLink = page
     .locator('[data-testid="sidebar-playlist"]')
     .filter({ hasText: playlist.name });
