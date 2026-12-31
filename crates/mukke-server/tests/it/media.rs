@@ -952,3 +952,18 @@ async fn eternal_rejects_tracks_it_cannot_loop() {
         assert_eq!(response.status(), expected);
     }
 }
+
+#[tokio::test]
+async fn very_tall_artwork_is_shortened() {
+    let app = TestApp::spawn().await;
+    let guest = app.client(&app.create_guest().await);
+    let (id, _) = insert_artwork(&app, 1, 8192).await;
+    let response = guest
+        .get(app.url(&format!("/api/v1/media/artwork/{id}?size=96")))
+        .send()
+        .await
+        .expect("artwork");
+    assert_eq!(response.status(), StatusCode::OK);
+    let image = image::load_from_memory(&response.bytes().await.expect("bytes")).expect("webp");
+    assert_eq!((image.width(), image.height()), (96, 384));
+}
