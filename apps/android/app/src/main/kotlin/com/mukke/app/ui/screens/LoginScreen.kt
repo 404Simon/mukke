@@ -52,7 +52,7 @@ import com.mukke.app.ui.Submission
 import com.mukke.app.ui.poster
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-private const val PIN_LENGTH = 8
+private const val PIN_LENGTH = 12
 
 private enum class Step { SERVER, ACCOUNT, GUEST }
 

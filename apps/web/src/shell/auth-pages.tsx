@@ -140,6 +140,7 @@ export function LoginPage() {
   );
 }
 
+const PIN_LENGTH = 12;
 const KEYPAD_DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
 export function GuestPage() {
@@ -149,15 +150,15 @@ export function GuestPage() {
   const searchStr = useRouterState({ select: (state) => state.location.searchStr });
   const [pin, setPin] = useState(() => {
     const initial = new URLSearchParams(searchStr).get("pin");
-    return initial !== null && /^\d{0,8}$/.test(initial) ? initial : "";
+    return initial !== null && /^\d*$/.test(initial) ? initial.slice(0, PIN_LENGTH) : "";
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submitPin(value: string) {
     if (busy) return;
-    if (value.length !== 8) {
-      setError("Enter all 8 digits");
+    if (value.length !== PIN_LENGTH) {
+      setError(`Enter all ${PIN_LENGTH} digits`);
       return;
     }
     setBusy(true);
@@ -172,10 +173,10 @@ export function GuestPage() {
   }
 
   function updatePin(value: string) {
-    const digits = value.replace(/\D/g, "").slice(0, 8);
+    const digits = value.replace(/\D/g, "").slice(0, PIN_LENGTH);
     setPin(digits);
     setError(null);
-    if (digits.length === 8) void submitPin(digits);
+    if (digits.length === PIN_LENGTH) void submitPin(digits);
   }
 
   function pressDigit(digit: string) {
@@ -189,7 +190,7 @@ export function GuestPage() {
   if (status === "authenticated") return null;
 
   return (
-    <AuthLayout title="Guest access" subtitle="Enter the 8-digit PIN to listen.">
+    <AuthLayout title="Guest access" subtitle={`Enter the ${PIN_LENGTH}-digit PIN to listen.`}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -208,7 +209,7 @@ export function GuestPage() {
             autoComplete="one-time-code"
             required
             aria-label="PIN"
-            placeholder="00000000"
+            placeholder={"0".repeat(PIN_LENGTH)}
             className="text-center h-13 text-xl font-semibold tracking-[0.4em] tabular"
             value={pin}
             onChange={(event) => updatePin(event.target.value)}
@@ -243,7 +244,7 @@ export function GuestPage() {
           </Button>
         </div>
         <FormError message={error} />
-        <Button type="submit" size="lg" className="w-full" disabled={busy || pin.length !== 8}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || pin.length !== PIN_LENGTH}>
           {busy && <Spinner />}
           Continue
         </Button>

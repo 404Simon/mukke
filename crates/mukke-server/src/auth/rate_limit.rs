@@ -11,47 +11,26 @@ use crate::app::AppState;
 
 const WINDOW: Duration = Duration::from_secs(60);
 
-#[derive(Default)]
-struct Bucket {
-    global: VecDeque<Instant>,
-    per_ip: HashMap<IpAddr, VecDeque<Instant>>,
+type Attempts = HashMap<(PathBuf, Client), VecDeque<Instant>>;
+
+#[derive(PartialEq, Eq, Hash)]
+enum Client {
+    Network(IpAddr),
+    User(Id),
 }
 
-static BUCKETS: LazyLock<Mutex<HashMap<PathBuf, Bucket>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static ATTEMPTS: LazyLock<Mutex<Attempts>> = LazyLock::new(Mutex::default);
 
 pub fn check(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<(), u64> {
-    let ip = network(client_ip(state, peer, headers));
-    let now = Instant::now();
-    let mut buckets = BUCKETS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let bucket = buckets.entry(state.paths.data.clone()).or_default();
-    prune(&mut bucket.global, now);
-    bucket.per_ip.retain(|_, queue| {
-        prune(queue, now);
-        !queue.is_empty()
-    });
-    let ip_retry = bucket
-        .per_ip
-        .get(&ip)
-        .filter(|queue| queue.len() >= state.config.login_limit)
-        .map(|queue| retry_after(queue, now));
-    let global_retry = (bucket.global.len() >= state.config.login_limit * 6)
-        .then(|| retry_after(&bucket.global, now));
-    match (ip_retry, global_retry) {
-        (Some(per_ip), Some(global)) => return Err(per_ip.max(global)),
-        (Some(retry), None) | (None, Some(retry)) => return Err(retry),
-        (None, None) => {}
-    }
-    bucket.global.push_back(now);
-    bucket.per_ip.entry(ip).or_default().push_back(now);
-    Ok(())
+    let network = network(client_ip(state, peer, headers));
+    attempt(state, Client::Network(network))
 }
 
 pub fn check_user(state: &AppState, user_id: Id) -> Result<(), u64> {
-    static ATTEMPTS: LazyLock<Mutex<HashMap<Id, VecDeque<Instant>>>> =
-        LazyLock::new(|| Mutex::new(HashMap::new()));
+    attempt(state, Client::User(user_id))
+}
+
+fn attempt(state: &AppState, client: Client) -> Result<(), u64> {
     let now = Instant::now();
     let mut attempts = ATTEMPTS
         .lock()
@@ -60,7 +39,9 @@ pub fn check_user(state: &AppState, user_id: Id) -> Result<(), u64> {
         prune(queue, now);
         !queue.is_empty()
     });
-    let queue = attempts.entry(user_id).or_default();
+    let queue = attempts
+        .entry((state.paths.data.clone(), client))
+        .or_default();
     if queue.len() >= state.config.login_limit {
         return Err(retry_after(queue, now));
     }

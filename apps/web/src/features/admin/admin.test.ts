@@ -63,8 +63,8 @@ describe("admin helpers", () => {
   });
 
   test("builds guest login URLs from the public origin and sorts users", () => {
-    expect(guestLoginUrl("https://music.example.org", "01234567")).toBe(
-      "https://music.example.org/guest?pin=01234567",
+    expect(guestLoginUrl("https://music.example.org", "012345678901")).toBe(
+      "https://music.example.org/guest?pin=012345678901",
     );
     expect(
       sortUsers([user("1", "Zoe", "user"), user("2", "alice", "admin")]).map((item) => item.username),
@@ -93,7 +93,7 @@ describe("QrCode", () => {
     act(() => {
       root?.render(
         createElement(QrCode, {
-          value: "https://music.example.org/guest?pin=01234567",
+          value: "https://music.example.org/guest?pin=012345678901",
           label: "Guest QR",
         }),
       );

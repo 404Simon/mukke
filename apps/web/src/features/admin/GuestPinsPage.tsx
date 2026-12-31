@@ -193,7 +193,7 @@ function CreatedPinDialog({
           <p className="text-sm font-medium text-muted-foreground">{created.label}</p>
           <p
             data-testid="new-pin-value"
-            className="font-mono text-3xl font-semibold tracking-[0.25em] tabular sm:text-4xl"
+            className="font-mono text-2xl font-semibold tracking-[0.2em] tabular sm:text-3xl"
           >
             {created.pin}
           </p>

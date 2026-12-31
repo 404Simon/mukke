@@ -253,9 +253,9 @@ fn pin_created(p: &Palette, pin: &CreatedGuestPin, url: &str, code: Option<&Rc<Q
         .build(p, "pin-done")
         .on_press(|s: &mut State| s.dialog = None);
     let style = TextStyle {
-        size: 36.0,
-        line_height: 44.0,
-        tracking: 8.0,
+        size: 28.0,
+        line_height: 36.0,
+        tracking: 6.0,
         ..theme::BODY_STRONG
     };
     col()

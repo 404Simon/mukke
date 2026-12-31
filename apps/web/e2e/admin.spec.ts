@@ -112,7 +112,7 @@ test("create user, log in as them, create guest PIN, log in and revoke it", asyn
   const createdDialog = adminPage.getByTestId("created-pin-dialog");
   await expect(createdDialog).toBeVisible();
   const pin = ((await adminPage.getByTestId("new-pin-value").textContent()) ?? "").trim();
-  expect(pin).toMatch(/^\d{8}$/);
+  expect(pin).toMatch(/^\d{12}$/);
   await expect(adminPage.getByTestId("pin-qr")).toBeVisible();
   await expect(createdDialog.getByRole("button", { name: "Copy PIN" })).toBeVisible();
   await createdDialog.getByRole("button", { name: "Done" }).click();

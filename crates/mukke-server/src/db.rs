@@ -148,4 +148,39 @@ mod tests {
                 .unwrap();
         assert_eq!(logged, [(key.clone(), second), (key, first)]);
     }
+
+    #[tokio::test]
+    async fn short_guest_pins_stop_working() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        migrate(&mut conn, 0..=1599).await;
+        let user = insert_user(&mut conn, "admin").await;
+        let pin = Id::new();
+        sqlx::query("INSERT INTO guest_pins VALUES (?, 'Kitchen', '', x'00', ?, NULL, NULL, 0)")
+            .bind(pin)
+            .bind(user)
+            .execute(&mut conn)
+            .await
+            .unwrap();
+        for (user, pin) in [(Some(user), None), (None, Some(pin))] {
+            sqlx::query("INSERT INTO devices VALUES (?, ?, ?, '', 'web', ?, 0, 0, NULL)")
+                .bind(Id::new())
+                .bind(user)
+                .bind(pin)
+                .bind(Id::new())
+                .execute(&mut conn)
+                .await
+                .unwrap();
+        }
+        migrate(&mut conn, 1600..=1600).await;
+        let active: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM guest_pins WHERE revoked_at IS NULL")
+                .fetch_one(&mut conn)
+                .await
+                .unwrap();
+        let signed_in: Vec<Option<Id>> = sqlx::query_scalar("SELECT user_id FROM devices")
+            .fetch_all(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!((active, signed_in), (0, vec![Some(user)]));
+    }
 }

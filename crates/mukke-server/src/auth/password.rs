@@ -3,8 +3,11 @@ use std::sync::OnceLock;
 use anyhow::Context;
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use tokio::sync::Semaphore;
 
 pub const MIN_PASSWORD_LENGTH: usize = 10;
+
+static HASH_SLOTS: Semaphore = Semaphore::const_new(4);
 
 pub fn check_password_policy(password: &str) -> Result<(), String> {
     if password.chars().count() < MIN_PASSWORD_LENGTH {
@@ -18,9 +21,19 @@ pub fn check_password_policy(password: &str) -> Result<(), String> {
 
 pub async fn hash_password(password: &str) -> anyhow::Result<String> {
     let password = password.to_owned();
-    tokio::task::spawn_blocking(move || hash_blocking(&password))
-        .await
-        .context("password task")?
+    in_hash_slot(move || hash_blocking(&password)).await
+}
+
+async fn in_hash_slot<T: Send + 'static>(
+    task: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
+) -> anyhow::Result<T> {
+    let slot = HASH_SLOTS.acquire().await.context("password slot")?;
+    tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        task()
+    })
+    .await
+    .context("password task")?
 }
 
 fn hash_blocking(password: &str) -> anyhow::Result<String> {
@@ -37,9 +50,7 @@ fn hash_blocking(password: &str) -> anyhow::Result<String> {
 pub async fn verify_password(password: &str, hash: &str) -> anyhow::Result<bool> {
     let password = password.to_owned();
     let hash = hash.to_owned();
-    tokio::task::spawn_blocking(move || verify_blocking(&password, &hash))
-        .await
-        .context("password task")?
+    in_hash_slot(move || verify_blocking(&password, &hash)).await
 }
 
 fn verify_blocking(password: &str, hash: &str) -> anyhow::Result<bool> {

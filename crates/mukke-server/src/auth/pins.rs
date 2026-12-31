@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use crate::app::AppState;
 use crate::error::ApiError;
 
-const PIN_LENGTH: usize = 8;
+const PIN_LENGTH: usize = 12;
 
 pub fn pin_lookup(secret: &[u8], pin: &str) -> Vec<u8> {
     hmac_sha256(secret, pin.as_bytes())

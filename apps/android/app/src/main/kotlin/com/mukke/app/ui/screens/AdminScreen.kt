@@ -402,7 +402,7 @@ private fun PinCreated(created: CreatedGuestPin, close: () -> Unit) {
             ) {
                 Text("Copy the PIN or share the QR code now. It will not be shown again.", style = Small)
                 Line(created.label, muted = true)
-                Text(created.pin, style = poster(48.sp).copy(letterSpacing = 6.sp))
+                Text(created.pin, style = poster(32.sp).copy(letterSpacing = 2.sp))
                 QrCodeImage(url)
                 Text(url, style = Small, textAlign = TextAlign.Center)
             }
