@@ -37,6 +37,9 @@ fmt:
 fmt-check:
     cargo fmt --all -- --check
 
+deny:
+    cargo deny check
+
 lint:
     RUSTC_WRAPPER="{{sccache}}" cargo clippy --workspace --all-targets -- -D warnings
 
@@ -67,7 +70,7 @@ android:
     cd apps/android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
 
 desktop:
-    cd apps/desktop && cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release
+    cd apps/desktop && cargo fmt --all -- --check && cargo deny check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo build --release
 
 toolchain:
     @want=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml); rustc --version | grep -q "^rustc $want " || { echo "rustc $want required (rust-toolchain.toml), found $(rustc --version)"; exit 1; }
@@ -76,7 +79,7 @@ budgets:
     cargo nextest run -p mukke-server --profile budgets
     MUKKE_BUDGETS=1 pnpm -C apps/web vitest run --project unit -t budget
 
-check: toolchain fmt-check lint test sqlx-check web
+check: toolchain fmt-check deny lint test sqlx-check web
 
 gen-api:
     cargo run -q -p mukke-server -- openapi > openapi.json
