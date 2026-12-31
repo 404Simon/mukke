@@ -11,12 +11,12 @@ use mukke_api::auth::{
     LoginResponse, MeResponse, PasswordChange, UpdateUser,
 };
 use mukke_api::entities::{Device, DeviceClient, User, UserRole};
-use sqlx::Connection;
+use sqlx::{Connection, SqliteConnection};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::app::AppState;
-use crate::auth::extract::{AdminAuth, UserAuth, Viewer, issue_token};
+use crate::auth::extract::{AdminAuth, MAX_IDLE_MS, UserAuth, Viewer, issue_token};
 use crate::bus::Event;
 use crate::config::Config;
 use crate::error::ApiError;
@@ -52,7 +52,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
         loop {
             interval.tick().await;
             if let Err(error) = cleanup_expired_devices(&cleanup_state).await {
-                tracing::warn!(%error, "failed to delete expired guest devices");
+                tracing::warn!(%error, "failed to delete expired devices");
             }
         }
     });
@@ -105,29 +105,18 @@ async fn bootstrap_admin(state: &AppState) -> anyhow::Result<()> {
 
 pub async fn cleanup_expired_devices(state: &AppState) -> anyhow::Result<()> {
     let now = now_ms();
+    let idle_since = now - MAX_IDLE_MS;
     let mut writer = state.db.writer.lock().await;
-    let mut tx = writer.begin().await?;
     let device_ids = sqlx::query_scalar!(
-        r#"SELECT id AS "id!: Id" FROM devices
-           WHERE guest_pin_id IS NOT NULL AND expires_at IS NOT NULL AND expires_at <= ?"#,
-        now
+        r#"DELETE FROM devices WHERE expires_at <= ? OR last_seen_at <= ?
+           RETURNING id AS "id!: Id""#,
+        now,
+        idle_since
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut *writer)
     .await?;
-    if !device_ids.is_empty() {
-        sqlx::query!(
-            "DELETE FROM devices
-             WHERE guest_pin_id IS NOT NULL AND expires_at IS NOT NULL AND expires_at <= ?",
-            now
-        )
-        .execute(&mut *tx)
-        .await?;
-    }
-    tx.commit().await?;
     drop(writer);
-    for device_id in device_ids {
-        state.bus.publish(Event::DeviceRevoked { device_id });
-    }
+    publish_revoked(state, device_ids);
     Ok(())
 }
 
@@ -447,6 +436,9 @@ async fn change_password(
     )
     .execute(&mut *writer)
     .await?;
+    let revoked = delete_other_devices(&mut writer, user_id, auth.0.device_id).await?;
+    drop(writer);
+    publish_revoked(&state, revoked);
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -583,13 +575,7 @@ async fn update_user(
         )
         .execute(&mut *writer)
         .await?;
-        revoked = sqlx::query_scalar!(
-            r#"DELETE FROM devices WHERE user_id = ? AND id != ? RETURNING id AS "id!: Id""#,
-            id,
-            admin.0.device_id
-        )
-        .fetch_all(&mut *writer)
-        .await?;
+        revoked = delete_other_devices(&mut writer, id, admin.0.device_id).await?;
     } else {
         sqlx::query!(
             "UPDATE users SET role = ?, updated_at = ? WHERE id = ?",
@@ -601,9 +587,7 @@ async fn update_user(
         .await?;
     }
     drop(writer);
-    for device_id in revoked {
-        state.bus.publish(Event::DeviceRevoked { device_id });
-    }
+    publish_revoked(&state, revoked);
     Ok(Json(User {
         id: existing.id,
         username: existing.username,
@@ -668,9 +652,7 @@ async fn delete_user(
     for pin_id in pin_ids {
         state.bus.publish(Event::GuestPinRevoked { pin_id });
     }
-    for device_id in device_ids {
-        state.bus.publish(Event::DeviceRevoked { device_id });
-    }
+    publish_revoked(&state, device_ids);
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -806,10 +788,28 @@ async fn delete_guest_pin(
     tx.commit().await?;
     drop(writer);
     state.bus.publish(Event::GuestPinRevoked { pin_id: id });
+    publish_revoked(&state, device_ids);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete_other_devices(
+    writer: &mut SqliteConnection,
+    user_id: Id,
+    current_device: Id,
+) -> sqlx::Result<Vec<Id>> {
+    sqlx::query_scalar!(
+        r#"DELETE FROM devices WHERE user_id = ? AND id != ? RETURNING id AS "id!: Id""#,
+        user_id,
+        current_device
+    )
+    .fetch_all(writer)
+    .await
+}
+
+fn publish_revoked(state: &AppState, device_ids: Vec<Id>) {
     for device_id in device_ids {
         state.bus.publish(Event::DeviceRevoked { device_id });
     }
-    Ok(StatusCode::NO_CONTENT)
 }
 
 fn login_response(
