@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.8.0](https://github.com/404Simon/mukke/compare/v0.7.0...v0.8.0) (2026-12-31)
+
+
+### Features
+
+* **desktop:** install released builds with Nix ([540f31b](https://github.com/404Simon/mukke/commit/540f31bdc7b319344928be9439a31af7489faec9))
+* **server:** limit storage and imports per user ([fb659b2](https://github.com/404Simon/mukke/commit/fb659b27b3ba21cd4030894cdcea01c11d00c1d0))
+* **server:** warn about untrusted proxies ([d359d10](https://github.com/404Simon/mukke/commit/d359d1042488ebc3c982478187710b6288bb7818))
+
+
+### Bug Fixes
+
+* **desktop:** open the file dialog for uploads ([f642ef7](https://github.com/404Simon/mukke/commit/f642ef7302a2474d19d1bbcfc3934ef37f363e83))
+* **desktop:** update zbus ([d4ee98b](https://github.com/404Simon/mukke/commit/d4ee98b1d19a0276dfd1c807bbafde7e9c7a90ca))
+* keep strangers from blocking logins ([5de72ea](https://github.com/404Simon/mukke/commit/5de72ea729b618769bce2bbf5ad27cec031dbee7))
+* **server:** apply role changes to open sockets ([4555578](https://github.com/404Simon/mukke/commit/4555578257af37484d67e576ac4a7c62fb6108f9))
+* **server:** bound the size of resized artwork ([d9ae95e](https://github.com/404Simon/mukke/commit/d9ae95e3e7c44fff26ab9d5bd1444a6ec0a61d9e))
+* **server:** decode at most 15 minutes for analysis ([c4a4c3e](https://github.com/404Simon/mukke/commit/c4a4c3e4935e8f41be5316acd04a5c9ac9f42603))
+* **server:** end stolen and unused sessions ([6ca88b8](https://github.com/404Simon/mukke/commit/6ca88b8c180a4ba4519a7068e0474a6e9a1e7742))
+* **server:** import only from supported sites ([5f02e48](https://github.com/404Simon/mukke/commit/5f02e480a82ffd23e68050a6ab7d57bb085b184b))
+* **server:** limit logins and password guesses ([1aaed91](https://github.com/404Simon/mukke/commit/1aaed914ad431890bec00775518c45a2460970b6))
+* **server:** limit text fields in uploads ([99147df](https://github.com/404Simon/mukke/commit/99147df5deb09b94c02fc9a711905bbb6b38969b))
+* **server:** run at most four transcodes at once ([163d762](https://github.com/404Simon/mukke/commit/163d762489a4ac98b49379044e5cd68bb79495e1))
+* **server:** search for at most 16 words ([e26a4dc](https://github.com/404Simon/mukke/commit/e26a4dc5d523d0c56362b91a31a65faa8e620765))
+* **server:** use at most 50 radio seeds ([4e93501](https://github.com/404Simon/mukke/commit/4e93501d40b9f15da694216f3784d40ff559649e))
+
 ## [0.7.0](https://github.com/404Simon/mukke/compare/v0.6.0...v0.7.0) (2026-12-30)
 
 
