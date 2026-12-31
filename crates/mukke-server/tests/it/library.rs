@@ -63,7 +63,7 @@ async fn start_scan(client: &reqwest::Client, app: &TestApp, full: bool) -> Scan
     wait_scan(client, app).await
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
+async fn count(app: &TestApp, sql: &'static str) -> i64 {
     sqlx::query_scalar::<_, i64>(sql)
         .fetch_one(&app.state.db.reader)
         .await

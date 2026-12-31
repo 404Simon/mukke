@@ -6,32 +6,68 @@
       {
         "name": "user_id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "user_id"
+          }
+        }
       },
       {
         "name": "soundcloud_id!: String",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "soundcloud_id"
+          }
+        }
       },
       {
         "name": "url!: String",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "url"
+          }
+        }
       },
       {
         "name": "title!: String",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "title"
+          }
+        }
       },
       {
         "name": "liked_at!: i64",
         "ordinal": 4,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "liked_at"
+          }
+        }
       },
       {
         "name": "attempts!: i64",
         "ordinal": 5,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_likes",
+            "name": "attempts"
+          }
+        }
       }
     ],
     "parameters": {

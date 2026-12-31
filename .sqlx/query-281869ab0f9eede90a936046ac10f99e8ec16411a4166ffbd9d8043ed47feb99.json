@@ -6,17 +6,25 @@
       {
         "name": "id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "plays",
+            "name": "track_id"
+          }
+        }
       },
       {
         "name": "plays!: i64",
         "ordinal": 1,
-        "type_info": "Null"
+        "type_info": "Integer",
+        "origin": "Expression"
       },
       {
         "name": "played_ms!: i64",
         "ordinal": 2,
-        "type_info": "Null"
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -24,8 +32,8 @@
     },
     "nullable": [
       false,
-      null,
-      null
+      false,
+      false
     ]
   },
   "hash": "281869ab0f9eede90a936046ac10f99e8ec16411a4166ffbd9d8043ed47feb99"

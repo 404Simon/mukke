@@ -6,17 +6,35 @@
       {
         "name": "profile!: String",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_accounts",
+            "name": "profile"
+          }
+        }
       },
       {
         "name": "synced_at!: i64",
         "ordinal": 1,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_accounts",
+            "name": "synced_at"
+          }
+        }
       },
       {
         "name": "error: String",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_accounts",
+            "name": "error"
+          }
+        }
       }
     ],
     "parameters": {

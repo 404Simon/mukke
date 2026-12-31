@@ -6,12 +6,24 @@
       {
         "name": "source_id!: String",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "suggestions",
+            "name": "source_id"
+          }
+        }
       },
       {
         "name": "preview!: String",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "suggestions",
+            "name": "preview"
+          }
+        }
       }
     ],
     "parameters": {
