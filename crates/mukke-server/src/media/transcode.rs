@@ -196,19 +196,6 @@ impl MediaManager {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .kill_on_drop(true);
-        let mut child = match command.spawn() {
-            Ok(child) => child,
-            Err(error) => {
-                let _ = std::fs::remove_file(&temp_path);
-                return Err(ApiError::internal(format!("spawn ffmpeg: {error}")));
-            }
-        };
-        let Some(stdout) = child.stdout.take() else {
-            let _ = child.start_kill();
-            let _ = std::fs::remove_file(&temp_path);
-            return Err(ApiError::internal("ffmpeg stdout unavailable"));
-        };
-        let stderr = child.stderr.take();
         let (progress, _) = watch::channel(Progress {
             written: 0,
             done: None,
@@ -233,9 +220,7 @@ impl MediaManager {
         tokio::spawn(run_job(
             Arc::clone(self),
             Arc::clone(&job),
-            child,
-            stdout,
-            stderr,
+            command,
             write_file,
         ));
         Ok(JoinResult::Streaming {
@@ -265,11 +250,28 @@ impl MediaManager {
 async fn run_job(
     manager: Arc<MediaManager>,
     job: Arc<TranscodeJob>,
-    mut child: tokio::process::Child,
-    mut stdout: tokio::process::ChildStdout,
-    stderr: Option<tokio::process::ChildStderr>,
+    mut command: Command,
     write_file: std::fs::File,
 ) {
+    let _slot = tokio::select! {
+        () = job.cancel.notified() => {
+            finish_failed(&manager, &job, "cancelled".to_owned());
+            return;
+        }
+        slot = manager.transcode_slots.acquire() => slot,
+    };
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(error) => {
+            finish_failed(&manager, &job, format!("spawn ffmpeg: {error}"));
+            return;
+        }
+    };
+    let Some(mut stdout) = child.stdout.take() else {
+        finish_failed(&manager, &job, "ffmpeg stdout unavailable".to_owned());
+        return;
+    };
+    let stderr = child.stderr.take();
     let mut writer = tokio::fs::File::from_std(write_file);
     let stderr_task = tokio::spawn(async move {
         let mut output = Vec::new();
