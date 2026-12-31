@@ -332,7 +332,7 @@ async fn login_rate_limit() {
     let guest = reqwest::Client::new()
         .post(app.url("/api/v1/auth/guest"))
         .json(&json!({
-            "pin": "00000000",
+            "pin": "000000000000",
             "deviceName": "guest device",
             "client": "web"
         }))
@@ -387,7 +387,7 @@ async fn guest_login_and_pin_revocation() {
     assert_eq!(created.status(), 200);
     let created_body: serde_json::Value = created.json().await.expect("created body");
     let pin = created_body["pin"].as_str().expect("pin").to_owned();
-    assert_eq!(pin.len(), 8);
+    assert_eq!(pin.len(), 12);
     assert!(pin.chars().all(|c| c.is_ascii_digit()));
     let pin_id = created_body["id"].as_str().expect("pin id").to_owned();
 
@@ -884,7 +884,7 @@ async fn missing_pin_is_unauthorized() {
     let response = reqwest::Client::new()
         .post(app.url("/api/v1/auth/guest"))
         .json(&json!({
-            "pin": "12345678",
+            "pin": "123456789012",
             "deviceName": "guest device",
             "client": "desktop"
         }))
@@ -918,6 +918,36 @@ async fn one_ipv6_network_shares_one_rate_limit() {
         statuses.push(response.status().as_u16());
     }
     assert_eq!(statuses, [401, 401, 401, 401, 401, 429]);
+}
+
+#[tokio::test]
+async fn failed_logins_elsewhere_do_not_block_a_login() {
+    let app = TestApp::spawn_with(false, |config| Config {
+        trusted_proxies: vec!["127.0.0.0/8".parse().expect("proxy network")],
+        ..config
+    })
+    .await;
+    seed_user(&app, "carol", "correct-horse", UserRole::User).await;
+    for (network, count, password, status) in [
+        ("203.0.113", 40, "bad-password", 401),
+        ("198.51.100", 1, "correct-horse", 200),
+    ] {
+        for host in 0..count {
+            let response = reqwest::Client::new()
+                .post(app.url("/api/v1/auth/login"))
+                .header("x-forwarded-for", format!("{network}.{host}"))
+                .json(&json!({
+                    "username": "carol",
+                    "password": password,
+                    "deviceName": "test",
+                    "client": "web"
+                }))
+                .send()
+                .await
+                .expect("login");
+            assert_eq!(response.status(), status);
+        }
+    }
 }
 
 #[tokio::test]
