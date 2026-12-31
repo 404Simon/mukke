@@ -42,6 +42,7 @@ impl IngestApp {
             data_dir: dir.path().join("data"),
             music_dir: dir.path().join("music"),
             cookie_secure: false,
+            min_free_disk_gb: 0,
             ytdlp_auto_update: false,
             ingest_workers: 2,
             ..Config::default()

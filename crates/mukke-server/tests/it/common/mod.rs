@@ -70,6 +70,7 @@ impl TestApp {
             data_dir: dir.path().join("data"),
             music_dir: dir.path().join("music"),
             cookie_secure: false,
+            min_free_disk_gb: 0,
             ..Config::default()
         });
         std::fs::create_dir_all(&config.data_dir).expect("data dir");

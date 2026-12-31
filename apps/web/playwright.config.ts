@@ -16,6 +16,7 @@ const env = {
   MUKKE_MUSIC_DIR: `${data}/music`,
   MUKKE_COOKIE_SECURE: "false",
   MUKKE_LOGIN_LIMIT: "1000",
+  MUKKE_MIN_FREE_DISK_GB: "0",
   MUKKE_FAKE_BIN_DIR: binDir,
   MUKKE_FAKE_STATE_DIR: `${data}/fake-state`,
   MUKKE_MUSICBRAINZ_URL: fakes,
