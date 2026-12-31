@@ -1,4 +1,5 @@
 use mukke_api::Id;
+use mukke_api::entities::UserRole;
 use mukke_api::ingest::IngestJob;
 use mukke_api::library::ScanStatus;
 use tokio::sync::broadcast;
@@ -10,6 +11,7 @@ pub enum Event {
     JobRemoved { user_id: Id, id: Id },
     Scan { status: ScanStatus },
     DeviceRevoked { device_id: Id },
+    RoleChanged { user_id: Id, role: UserRole },
     GuestPinRevoked { pin_id: Id },
 }
 

@@ -588,6 +588,12 @@ async fn update_user(
     }
     drop(writer);
     publish_revoked(&state, revoked);
+    if new_role != existing.role {
+        state.bus.publish(Event::RoleChanged {
+            user_id: id,
+            role: new_role,
+        });
+    }
     Ok(Json(User {
         id: existing.id,
         username: existing.username,

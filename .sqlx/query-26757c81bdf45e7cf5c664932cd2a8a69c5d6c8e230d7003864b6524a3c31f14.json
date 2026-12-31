@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT u.role AS \"role?: UserRole\"\n               FROM devices d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "role?: UserRole",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "26757c81bdf45e7cf5c664932cd2a8a69c5d6c8e230d7003864b6524a3c31f14"
+}
