@@ -24,6 +24,7 @@ docker run --rm --name "$name" \
   -e MUKKE_MUSIC_DIR=/music \
   -e MUKKE_COOKIE_SECURE=false \
   -e MUKKE_LOGIN_LIMIT=1000 \
+  -e MUKKE_MIN_FREE_DISK_GB=0 \
   -e MUKKE_ADMIN_USERNAME=dev \
   -e MUKKE_ADMIN_PASSWORD=dev-password-123 \
   -e MUKKE_FAKE_BIN_DIR=/fakes/bin \
