@@ -63,7 +63,7 @@ mod tests {
     async fn migrate(conn: &mut SqliteConnection, versions: std::ops::RangeInclusive<i64>) {
         for migration in sqlx::migrate!("./migrations").iter() {
             if versions.contains(&migration.version) {
-                sqlx::raw_sql(&migration.sql)
+                sqlx::raw_sql(migration.sql.clone())
                     .execute(&mut *conn)
                     .await
                     .unwrap();

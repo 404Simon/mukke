@@ -6,12 +6,24 @@
       {
         "name": "hash!: Vec<u8>",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "artwork",
+            "name": "hash"
+          }
+        }
       },
       {
         "name": "mime!: String",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "artwork",
+            "name": "mime"
+          }
+        }
       }
     ],
     "parameters": {

@@ -6,12 +6,24 @@
       {
         "name": "track_id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "track_artists",
+            "name": "track_id"
+          }
+        }
       },
       {
         "name": "artist_id!: Id",
         "ordinal": 1,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "track_artists",
+            "name": "artist_id"
+          }
+        }
       }
     ],
     "parameters": {

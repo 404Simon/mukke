@@ -6,7 +6,13 @@
       {
         "name": "artist_id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "albums",
+            "name": "artist_id"
+          }
+        }
       }
     ],
     "parameters": {

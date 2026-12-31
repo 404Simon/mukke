@@ -6,14 +6,20 @@
       {
         "name": "role?: UserRole",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "role"
+          }
+        }
       }
     ],
     "parameters": {
       "Right": 1
     },
     "nullable": [
-      false
+      true
     ]
   },
   "hash": "26757c81bdf45e7cf5c664932cd2a8a69c5d6c8e230d7003864b6524a3c31f14"

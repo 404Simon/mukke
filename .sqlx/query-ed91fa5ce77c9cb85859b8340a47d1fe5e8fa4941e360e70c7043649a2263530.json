@@ -6,117 +6,255 @@
       {
         "name": "id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "id"
+          }
+        }
       },
       {
         "name": "album_id!: Id",
         "ordinal": 1,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "album_id"
+          }
+        }
       },
       {
         "name": "title!: String",
         "ordinal": 2,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "title"
+          }
+        }
       },
       {
         "name": "sort_title!: String",
         "ordinal": 3,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "sort_title"
+          }
+        }
       },
       {
         "name": "disc_no!: i64",
         "ordinal": 4,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "disc_no"
+          }
+        }
       },
       {
         "name": "track_no: i64",
         "ordinal": 5,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "track_no"
+          }
+        }
       },
       {
         "name": "duration_ms!: i64",
         "ordinal": 6,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "duration_ms"
+          }
+        }
       },
       {
         "name": "format!: String",
         "ordinal": 7,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "format"
+          }
+        }
       },
       {
         "name": "sample_rate!: i64",
         "ordinal": 8,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "sample_rate"
+          }
+        }
       },
       {
         "name": "channels!: i64",
         "ordinal": 9,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "channels"
+          }
+        }
       },
       {
         "name": "bitrate: i64",
         "ordinal": 10,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "bitrate"
+          }
+        }
       },
       {
         "name": "content_hash!: Vec<u8>",
         "ordinal": 11,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "content_hash"
+          }
+        }
       },
       {
         "name": "artwork_id: Id",
         "ordinal": 12,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "artwork_id"
+          }
+        }
       },
       {
         "name": "has_lyrics!: i64",
         "ordinal": 13,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "has_lyrics"
+          }
+        }
       },
       {
         "name": "rg_track_gain: f64",
         "ordinal": 14,
-        "type_info": "Float"
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "rg_track_gain"
+          }
+        }
       },
       {
         "name": "rg_track_peak: f64",
         "ordinal": 15,
-        "type_info": "Float"
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "rg_track_peak"
+          }
+        }
       },
       {
         "name": "rg_album_gain: f64",
         "ordinal": 16,
-        "type_info": "Float"
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "rg_album_gain"
+          }
+        }
       },
       {
         "name": "rg_album_peak: f64",
         "ordinal": 17,
-        "type_info": "Float"
+        "type_info": "Float",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "rg_album_peak"
+          }
+        }
       },
       {
         "name": "mbid: String",
         "ordinal": 18,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "mbid"
+          }
+        }
       },
       {
         "name": "isrc: String",
         "ordinal": 19,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "isrc"
+          }
+        }
       },
       {
         "name": "genre: String",
         "ordinal": 20,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "genre"
+          }
+        }
       },
       {
         "name": "added_at!: i64",
         "ordinal": 21,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "added_at"
+          }
+        }
       },
       {
         "name": "updated_at!: i64",
         "ordinal": 22,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "tracks",
+            "name": "updated_at"
+          }
+        }
       }
     ],
     "parameters": {

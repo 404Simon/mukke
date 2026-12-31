@@ -6,7 +6,13 @@
       {
         "name": "guest_pin_id: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "devices",
+            "name": "guest_pin_id"
+          }
+        }
       }
     ],
     "parameters": {

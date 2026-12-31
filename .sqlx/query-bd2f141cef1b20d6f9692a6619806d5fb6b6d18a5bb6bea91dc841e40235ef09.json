@@ -6,12 +6,24 @@
       {
         "name": "user_id!: Id",
         "ordinal": 0,
-        "type_info": "Blob"
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_accounts",
+            "name": "user_id"
+          }
+        }
       },
       {
         "name": "profile!: String",
         "ordinal": 1,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "soundcloud_accounts",
+            "name": "profile"
+          }
+        }
       }
     ],
     "parameters": {
