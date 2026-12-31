@@ -1178,3 +1178,27 @@ async fn cross_origin_upgrade_is_rejected() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_demoted_admin_stops_receiving_admin_events() {
+    let app = TestApp::spawn().await;
+    let admin = create_user(&app.state, UserRole::Admin).await;
+    let demoted = create_user(&app.state, UserRole::Admin).await;
+    let (_, admin_token) = add_device(&app.state, admin.id, "admin").await;
+    let (device, token) = add_device(&app.state, demoted.id, "demoted").await;
+    let (mut client, _) = join(&app.base_url, &token, device, true).await;
+
+    let response = app
+        .client(&admin_token)
+        .patch(app.url(&format!("/api/v1/admin/users/{}", demoted.id)))
+        .json(&serde_json::json!({ "role": "user" }))
+        .send()
+        .await
+        .expect("demote");
+    assert_eq!(response.status(), 200);
+    app.state.bus.publish(Event::JobRemoved {
+        user_id: admin.id,
+        id: Id::new(),
+    });
+    client.expect_no_frame(Duration::from_millis(150)).await;
+}

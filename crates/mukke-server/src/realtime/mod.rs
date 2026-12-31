@@ -329,7 +329,6 @@ async fn run_socket(mut socket: WebSocket, context: SocketContext) {
                                 name: context.device_name.clone(),
                                 client,
                                 can_play,
-                                role: context.role,
                                 tx: out_tx.clone(),
                                 close: close.clone(),
                             });
@@ -404,7 +403,6 @@ struct NewConnection {
     name: String,
     client: DeviceClient,
     can_play: bool,
-    role: UserRole,
     tx: mpsc::Sender<Outbound>,
     close: Arc<CloseSignal>,
 }
@@ -743,16 +741,17 @@ impl UserActor {
     }
 
     async fn handle_connect(&mut self, new: NewConnection) {
-        let device = sqlx::query_scalar!(
-            r#"SELECT id AS "id!: Id" FROM devices WHERE id = ?"#,
+        let device = sqlx::query!(
+            r#"SELECT u.role AS "role?: UserRole"
+               FROM devices d LEFT JOIN users u ON u.id = d.user_id WHERE d.id = ?"#,
             new.auth_device_id
         )
         .fetch_optional(&self.db.reader)
         .await;
-        if !matches!(device, Ok(Some(_))) {
+        let Ok(Some(device)) = device else {
             let _ = new.tx.try_send(Outbound::Logout);
             return;
-        }
+        };
         let conn_id = new.conn_id;
         open_sockets(new.client).increment(1.0);
         self.connections.insert(
@@ -764,7 +763,7 @@ impl UserActor {
                 name: new.name,
                 client: new.client,
                 can_play: new.can_play,
-                role: new.role,
+                role: device.role.unwrap_or(UserRole::Guest),
                 tx: new.tx,
                 close: new.close,
             },
@@ -838,6 +837,13 @@ impl UserActor {
                     .collect();
                 for id in ids {
                     self.detach(id, true);
+                }
+            }
+            Event::RoleChanged { user_id, role } => {
+                if self.owner == Owner::User(user_id) {
+                    for connection in self.connections.values_mut() {
+                        connection.role = role;
+                    }
                 }
             }
             Event::GuestPinRevoked { pin_id } => {
