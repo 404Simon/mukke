@@ -77,8 +77,8 @@ gen-api:
     cargo run -q -p mukke-server -- openapi > openapi.json
     pnpm -C apps/web gen:api
 
-test-e2e:
-    pnpm -C apps/web playwright test
+test-e2e *args:
+    pnpm -C apps/web playwright test {{ args }}
 
 watch:
     #!/usr/bin/env bash
