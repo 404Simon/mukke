@@ -41,6 +41,18 @@ The server reads the admin login only while the database has no users. Changing 
 
 The apps can send custom HTTP headers, so you don't have to disable authentication in a reverse proxy like Pangolin. Add them on the login screen or with `mukke login -H 'Name: value'`.
 
+## Storage limits
+
+Songs a user adds count towards their quota of 25 GB. Admins have no quota. Uploads and imports stop for everyone when less than 5 GB of disk space is free. To change the limits, run:
+
+```sh
+cat >> .env <<END
+MUKKE_USER_QUOTA_GB=50
+MUKKE_MIN_FREE_DISK_GB=10
+END
+docker compose up -d
+```
+
 ## Update
 
 ```sh

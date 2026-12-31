@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT COUNT(*) AS \"count!: i64\"\n           FROM ingest_jobs j JOIN users u ON u.id = j.user_id\n           WHERE u.id = ? AND u.role != 'admin' AND j.status IN ('queued', 'running')",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: i64",
+        "ordinal": 0,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "afcaf8b694c0bdd2f770a643c165452265f6ff6b7d3ed21ace1297cb5ef0c243"
+}

@@ -33,15 +33,19 @@ struct IngestApp {
 
 impl IngestApp {
     async fn spawn(clients: ClientConfig) -> Self {
+        Self::spawn_with(clients, |config| config).await
+    }
+
+    async fn spawn_with(clients: ClientConfig, configure: impl FnOnce(Config) -> Config) -> Self {
         let dir = tempfile::tempdir().expect("temp dir");
-        let config = Config {
+        let config = configure(Config {
             data_dir: dir.path().join("data"),
             music_dir: dir.path().join("music"),
             cookie_secure: false,
             ytdlp_auto_update: false,
             ingest_workers: 2,
             ..Config::default()
-        };
+        });
         std::fs::create_dir_all(&config.data_dir).expect("data dir");
         std::fs::create_dir_all(&config.music_dir).expect("music dir");
         let paths = Paths::new(&config);
@@ -1761,4 +1765,138 @@ exit 1
     }
     let requested = std::fs::read_to_string(fake.path("links.log")).expect("links");
     assert_eq!(requested, "https://soundcloud.com/label/open\n");
+}
+
+async fn upload(app: &IngestApp, token: &str, bytes: Vec<u8>) -> reqwest::Response {
+    let file = reqwest::multipart::Part::bytes(bytes).file_name("song.mp3");
+    app.client(token)
+        .post(app.url("/api/v1/ingest/uploads"))
+        .multipart(reqwest::multipart::Form::new().part("files[]", file))
+        .send()
+        .await
+        .expect("upload")
+}
+
+#[tokio::test]
+async fn storage_quota_limits_users_but_not_admins() {
+    const GB: i64 = 1024 * 1024 * 1024;
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn_with(fake.clients(), |config| Config {
+        user_quota_gb: 1,
+        ..config
+    })
+    .await;
+    let morning = std::fs::read(common::fixture(
+        "The Testers/First Light (2024)/01 - Morning.mp3",
+    ))
+    .expect("fixture");
+    let (user, user_token) = app.create_user(UserRole::User).await;
+    let (admin, admin_token) = app.create_user(UserRole::Admin).await;
+
+    let first = upload(&app, &user_token, morning.clone()).await;
+    assert_eq!(first.status(), StatusCode::OK);
+    let job: IngestJob = first.json().await.expect("job");
+    let job = wait_job(&app.client(&user_token), &app, job.id, 60).await;
+    assert_eq!(job.status, IngestStatus::Done, "{:?}", job.error);
+
+    for (owner, token, expected, files) in [
+        (user, &user_token, StatusCode::CONFLICT, 0),
+        (admin, &admin_token, StatusCode::OK, 1),
+    ] {
+        sqlx::query("UPDATE tracks SET added_by = ?, size = ?")
+            .bind(owner)
+            .bind(GB - 1000)
+            .execute(&mut *app.state.db.writer.lock().await)
+            .await
+            .expect("fill storage");
+        let response = upload(&app, token, morning.clone()).await;
+        assert_eq!(response.status(), expected);
+        let kept = std::fs::read_dir(app.state.paths.ingest())
+            .expect("ingest dir")
+            .count();
+        assert!(kept <= files, "a rejected upload stays on disk");
+    }
+}
+
+#[tokio::test]
+async fn a_full_quota_stops_downloads() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn_with(fake.clients(), |config| Config {
+        user_quota_gb: 0,
+        ..config
+    })
+    .await;
+    let (user, token) = app.create_user(UserRole::User).await;
+    let client = app.client(&token);
+    let source = IngestSource::Url {
+        url: "https://youtu.be/abc".to_owned(),
+    };
+    let rejected = client
+        .post(app.url("/api/v1/ingest/jobs"))
+        .json(&json!({ "source": source }))
+        .send()
+        .await
+        .expect("create job");
+    assert_eq!(rejected.status(), StatusCode::CONFLICT);
+
+    let id = Id::new();
+    insert_queued_jobs(&app, user, &source, &[id]).await;
+    let job = wait_job(&client, &app, id, 60).await;
+    assert_eq!(job.status, IngestStatus::Failed);
+    assert_eq!(job.error.as_deref(), Some("Your 0 GB of storage are full"));
+}
+
+#[tokio::test]
+async fn imports_stop_before_the_disk_is_full() {
+    let fake = FakeEnv::start().await;
+    let app = IngestApp::spawn_with(fake.clients(), |config| Config {
+        min_free_disk_gb: u64::MAX,
+        ..config
+    })
+    .await;
+    let (_admin, token) = app.create_user(UserRole::Admin).await;
+    let response = upload(&app, &token, vec![0; 16]).await;
+    assert_eq!(response.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn unfinished_imports_are_limited() {
+    let fake = FakeEnv::start().await;
+    fake.write_script("yt-dlp", "#!/usr/bin/env bash\nexec sleep 30\n");
+    let app = IngestApp::spawn(fake.clients()).await;
+    let (user, token) = app.create_user(UserRole::User).await;
+    let source = IngestSource::Url {
+        url: "https://youtu.be/abc".to_owned(),
+    };
+    let ids: Vec<Id> = (0..99).map(|_| Id::new()).collect();
+    insert_queued_jobs(&app, user, &source, &ids).await;
+    for expected in [StatusCode::OK, StatusCode::CONFLICT] {
+        let response = app
+            .client(&token)
+            .post(app.url("/api/v1/ingest/jobs"))
+            .json(&json!({ "source": source }))
+            .send()
+            .await
+            .expect("create job");
+        assert_eq!(response.status(), expected);
+    }
+}
+
+async fn insert_queued_jobs(app: &IngestApp, user: Id, source: &IngestSource, ids: &[Id]) {
+    let source = serde_json::to_string(source).expect("source");
+    let mut writer = app.state.db.writer.lock().await;
+    let mut tx = writer.begin().await.expect("begin");
+    for id in ids {
+        sqlx::query(
+            "INSERT INTO ingest_jobs (id, user_id, source, status, title, created_at, updated_at)
+             VALUES (?, ?, ?, 'queued', 'Song', 0, 0)",
+        )
+        .bind(id)
+        .bind(user)
+        .bind(&source)
+        .execute(&mut *tx)
+        .await
+        .expect("insert job");
+    }
+    tx.commit().await.expect("commit");
 }

@@ -14,6 +14,7 @@ use crate::time::now_ms;
 use super::cancel::Cancel;
 use super::clients::Clients;
 use super::pipeline::{self, JobError};
+use super::quota::RunningUploads;
 use super::soundcloud;
 use super::store::{self, ClaimedJob};
 
@@ -25,6 +26,7 @@ pub struct IngestRuntime {
     cancellations: Mutex<HashMap<Id, Cancel>>,
     notify: tokio::sync::Notify,
     pub(super) soundcloud: tokio::sync::Notify,
+    pub(super) uploads: Arc<RunningUploads>,
     publish_times: StdMutex<HashMap<Id, Instant>>,
     started: Mutex<bool>,
 }
@@ -42,6 +44,7 @@ pub(super) fn runtime(state: &AppState) -> Arc<IngestRuntime> {
                 cancellations: Mutex::new(HashMap::new()),
                 notify: tokio::sync::Notify::new(),
                 soundcloud: tokio::sync::Notify::new(),
+                uploads: Arc::default(),
                 publish_times: StdMutex::new(HashMap::new()),
                 started: Mutex::new(false),
             })

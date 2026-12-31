@@ -9,6 +9,7 @@ use sqlx::Connection;
 use tokio::time::sleep;
 
 use crate::app::AppState;
+use crate::error::ApiError;
 use crate::library;
 use crate::library::layout;
 use crate::library::matching;
@@ -18,6 +19,7 @@ use crate::playlists;
 use super::cancel::Cancel;
 use super::clients::{LyricsQuery, LyricsResult, YtMusicAlbumTrack};
 use super::musicbrainz::{self, LookupMeta};
+use super::quota;
 use super::runner::{IngestRuntime, publish_job};
 use super::sites::SiteUrl;
 use super::store::{self, ClaimedJob, ItemRecord};
@@ -813,6 +815,7 @@ async fn download_stage(
         user_id: job.user_id,
     };
     if matches!(&job.source, IngestSource::Upload) {
+        quota::free_storage(state, job.user_id).await?;
         return Ok(());
     }
     progress.stage(IngestStage::Download, 0.0).await;
@@ -823,6 +826,7 @@ async fn download_stage(
         let Some(url) = item.source_url.clone() else {
             return Err(JobError::Failed("missing download url".to_owned()));
         };
+        quota::free_storage(state, job.user_id).await?;
         store::mark_item_running(state, item.record.id, Some(&item.tags.title))
             .await
             .map_err(JobError::from)?;
@@ -1765,6 +1769,12 @@ pub async fn execute(
 
 impl From<anyhow::Error> for JobError {
     fn from(error: anyhow::Error) -> Self {
+        Self::Failed(error.to_string())
+    }
+}
+
+impl From<ApiError> for JobError {
+    fn from(error: ApiError) -> Self {
         Self::Failed(error.to_string())
     }
 }
