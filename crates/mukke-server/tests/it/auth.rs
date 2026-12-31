@@ -851,3 +851,47 @@ async fn missing_pin_is_unauthorized() {
         .expect("guest login");
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
+
+#[tokio::test]
+async fn one_ipv6_network_shares_one_rate_limit() {
+    let app = TestApp::spawn_with(false, |config| Config {
+        trusted_proxies: vec!["127.0.0.0/8".parse().expect("proxy network")],
+        ..config
+    })
+    .await;
+    let mut statuses = Vec::new();
+    for attempt in 0..6 {
+        let response = reqwest::Client::new()
+            .post(app.url("/api/v1/auth/login"))
+            .header("x-forwarded-for", format!("2001:db8::{attempt}"))
+            .json(&json!({
+                "username": "nobody",
+                "password": "bad-password",
+                "deviceName": "test",
+                "client": "web"
+            }))
+            .send()
+            .await
+            .expect("login");
+        statuses.push(response.status().as_u16());
+    }
+    assert_eq!(statuses, [401, 401, 401, 401, 401, 429]);
+}
+
+#[tokio::test]
+async fn password_change_guesses_are_limited() {
+    let app = TestApp::spawn().await;
+    seed_user(&app, "user", "user-password", UserRole::User).await;
+    let user = app.client(&login_token(&app, "user", "user-password").await);
+    let mut statuses = Vec::new();
+    for _ in 0..6 {
+        let response = user
+            .post(app.url("/api/v1/auth/password"))
+            .json(&json!({ "currentPassword": "wrong", "newPassword": "another-password" }))
+            .send()
+            .await
+            .expect("password change");
+        statuses.push(response.status().as_u16());
+    }
+    assert_eq!(statuses, [400, 400, 400, 400, 400, 429]);
+}

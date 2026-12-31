@@ -1,10 +1,11 @@
 use std::collections::{HashMap, VecDeque};
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 use axum::http::HeaderMap;
+use mukke_api::Id;
 
 use crate::app::AppState;
 
@@ -20,7 +21,7 @@ static BUCKETS: LazyLock<Mutex<HashMap<PathBuf, Bucket>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 pub fn check(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<(), u64> {
-    let ip = client_ip(state, peer, headers);
+    let ip = network(client_ip(state, peer, headers));
     let now = Instant::now();
     let mut buckets = BUCKETS
         .lock()
@@ -48,6 +49,25 @@ pub fn check(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<
     Ok(())
 }
 
+pub fn check_user(state: &AppState, user_id: Id) -> Result<(), u64> {
+    static ATTEMPTS: LazyLock<Mutex<HashMap<Id, VecDeque<Instant>>>> =
+        LazyLock::new(|| Mutex::new(HashMap::new()));
+    let now = Instant::now();
+    let mut attempts = ATTEMPTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    attempts.retain(|_, queue| {
+        prune(queue, now);
+        !queue.is_empty()
+    });
+    let queue = attempts.entry(user_id).or_default();
+    if queue.len() >= state.config.login_limit {
+        return Err(retry_after(queue, now));
+    }
+    queue.push_back(now);
+    Ok(())
+}
+
 fn prune(queue: &mut VecDeque<Instant>, now: Instant) {
     while queue
         .front()
@@ -63,6 +83,13 @@ fn retry_after(queue: &VecDeque<Instant>, now: Instant) -> u64 {
         let seconds = u64::try_from(remaining.as_millis().div_ceil(1000)).unwrap_or(1);
         seconds.max(1)
     })
+}
+
+fn network(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() & !u128::from(u64::MAX)).into(),
+        ip @ IpAddr::V4(_) => ip,
+    }
 }
 
 fn client_ip(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {

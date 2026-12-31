@@ -423,8 +423,11 @@ async fn change_password(
     State(state): State<AppState>,
     auth: UserAuth,
     Json(body): Json<PasswordChange>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Response, ApiError> {
     let user_id = auth.0.user_id.ok_or(ApiError::Unauthorized)?;
+    if let Err(retry_after) = rate_limit::check_user(&state, user_id) {
+        return Ok(rate_limited(retry_after));
+    }
     let hash = sqlx::query_scalar!("SELECT password_hash FROM users WHERE id = ?", user_id)
         .fetch_optional(&state.db.reader)
         .await?
@@ -444,7 +447,7 @@ async fn change_password(
     )
     .execute(&mut *writer)
     .await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 #[utoipa::path(
