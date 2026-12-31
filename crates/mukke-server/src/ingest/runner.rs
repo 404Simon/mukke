@@ -254,7 +254,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
         if let Err(error) = cleanup_expired_failed(&state_cleanup).await {
             tracing::warn!(%error, "cleanup ingest failed jobs failed");
         }
-        let mut interval = tokio::time::interval(Duration::from_secs(60 * 60));
+        let mut interval = tokio::time::interval(Duration::from_hours(1));
         interval.tick().await;
         loop {
             interval.tick().await;
@@ -271,7 +271,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
                 if let Err(error) = clients.ytdlp.update(&cancel).await {
                     tracing::warn!(%error, "yt-dlp update failed");
                 }
-                sleep(Duration::from_secs(24 * 60 * 60)).await;
+                sleep(Duration::from_hours(24)).await;
             }
         });
     }

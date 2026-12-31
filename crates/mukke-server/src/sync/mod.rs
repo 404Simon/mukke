@@ -581,7 +581,7 @@ pub async fn start(state: &AppState) -> anyhow::Result<()> {
     compact(state).await?;
     let state = state.clone();
     tokio::spawn(async move {
-        let mut interval = tokio::time::interval(Duration::from_secs(24 * 60 * 60));
+        let mut interval = tokio::time::interval(Duration::from_hours(24));
         interval.tick().await;
         loop {
             interval.tick().await;

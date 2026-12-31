@@ -33,7 +33,7 @@ use taste::Taste;
 const REFRESH_AFTER_MS: i64 = 24 * 60 * 60 * 1000;
 const ACTIVE_WITHIN_MS: i64 = 14 * REFRESH_AFTER_MS;
 const SONG_RESULTS_EXPIRE_MS: i64 = 7 * REFRESH_AFTER_MS;
-const CHECK_INTERVAL: Duration = Duration::from_secs(10 * 60);
+const CHECK_INTERVAL: Duration = Duration::from_mins(10);
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
