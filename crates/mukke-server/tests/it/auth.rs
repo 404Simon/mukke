@@ -665,9 +665,10 @@ async fn admin_manages_users_and_devices() {
 }
 
 #[tokio::test]
-async fn password_change_keeps_other_devices_logged_in() {
+async fn password_change_signs_other_devices_out() {
     let app = TestApp::spawn().await;
     seed_user(&app, "erin", "erin-password", UserRole::User).await;
+    let stolen = app.client(&login_token(&app, "erin", "erin-password").await);
     let token = login_token(&app, "erin", "erin-password").await;
     let client = app.client(&token);
 
@@ -711,6 +712,15 @@ async fn password_change_keeps_other_devices_logged_in() {
             .expect("old token still valid")
             .status(),
         200
+    );
+    assert_eq!(
+        stolen
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("other device")
+            .status(),
+        401
     );
     let old_login = login(&app, "erin", "erin-password", "desktop").await;
     assert_eq!(old_login.status(), 401);
@@ -834,6 +844,38 @@ async fn expired_guest_devices_are_deleted() {
     .await
     .expect("remaining");
     assert!(remaining.is_none());
+}
+
+#[tokio::test]
+async fn unused_sessions_expire() {
+    const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+    let app = TestApp::spawn().await;
+    for (idle_days, status, devices) in [(89, 200, 1), (91, 401, 0)] {
+        let (user, token) = app.create_user(UserRole::User).await;
+        let last_seen_at = now_ms() - idle_days * DAY_MS;
+        sqlx::query("UPDATE devices SET last_seen_at = ? WHERE user_id = ?")
+            .bind(last_seen_at)
+            .bind(user.id)
+            .execute(&mut *app.state.db.writer.lock().await)
+            .await
+            .expect("age session");
+        let response = app
+            .client(&token)
+            .get(app.url("/api/v1/auth/me"))
+            .send()
+            .await
+            .expect("me");
+        assert_eq!(response.status(), status, "{idle_days} days");
+        mukke_server::auth::cleanup_expired_devices(&app.state)
+            .await
+            .expect("cleanup");
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM devices WHERE user_id = ?")
+            .bind(user.id)
+            .fetch_one(&app.state.db.reader)
+            .await
+            .expect("devices");
+        assert_eq!(remaining, devices, "{idle_days} days");
+    }
 }
 
 #[tokio::test]

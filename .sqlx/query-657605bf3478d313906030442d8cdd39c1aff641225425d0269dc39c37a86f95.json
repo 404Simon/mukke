@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM devices WHERE expires_at <= ? OR last_seen_at <= ?\n           RETURNING id AS \"id!: Id\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: Id",
+        "ordinal": 0,
+        "type_info": "Blob"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "657605bf3478d313906030442d8cdd39c1aff641225425d0269dc39c37a86f95"
+}

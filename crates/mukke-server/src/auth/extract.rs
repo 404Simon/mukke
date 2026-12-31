@@ -10,6 +10,7 @@ use crate::error::ApiError;
 use crate::id::Id;
 use crate::time::now_ms;
 
+pub const MAX_IDLE_MS: i64 = 90 * 24 * 60 * 60 * 1000;
 const COOKIE: &str = "mukke_session";
 const SAFE_METHODS: [Method; 3] = [Method::GET, Method::HEAD, Method::OPTIONS];
 
@@ -77,7 +78,7 @@ impl FromRequestParts<AppState> for Viewer {
             return Err(ApiError::Unauthorized);
         };
         let now = now_ms();
-        if row.expires_at.is_some_and(|at| at <= now) {
+        if row.expires_at.is_some_and(|at| at <= now) || now - row.last_seen_at >= MAX_IDLE_MS {
             return Err(ApiError::Unauthorized);
         }
         let role = if row.guest_pin_id.is_some() {
