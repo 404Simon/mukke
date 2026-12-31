@@ -372,6 +372,33 @@ async fn forged_forwarded_addresses_share_one_rate_limit() {
 }
 
 #[tokio::test]
+async fn an_untrusted_local_proxy_is_logged_once() {
+    let log = tempfile::NamedTempFile::new().expect("log file");
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(Arc::new(log.reopen().expect("log writer")))
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    let app = TestApp::spawn().await;
+    for _ in 0..2 {
+        reqwest::Client::new()
+            .post(app.url("/api/v1/auth/login"))
+            .header("x-forwarded-for", "203.0.113.1")
+            .json(&json!({
+                "username": "nobody",
+                "password": "bad-password",
+                "deviceName": "test",
+                "client": "web"
+            }))
+            .send()
+            .await
+            .expect("login");
+    }
+    let logged = std::fs::read_to_string(log.path()).expect("log");
+    let warning = "127.0.0.1 looks like a reverse proxy but is not in MUKKE_TRUSTED_PROXIES";
+    assert_eq!(logged.matches(warning).count(), 1, "{logged}");
+}
+
+#[tokio::test]
 async fn guest_login_and_pin_revocation() {
     let app = TestApp::spawn().await;
     let admin_id = seed_user(&app, "admin", "admin-password", UserRole::Admin).await;

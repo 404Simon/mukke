@@ -1,7 +1,7 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{LazyLock, Mutex, Once};
 use std::time::{Duration, Instant};
 
 use axum::http::HeaderMap;
@@ -10,6 +10,7 @@ use mukke_api::Id;
 use crate::app::AppState;
 
 const WINDOW: Duration = Duration::from_secs(60);
+const FORWARDED_FOR: &str = "x-forwarded-for";
 
 type Attempts = HashMap<(PathBuf, Client), VecDeque<Instant>>;
 
@@ -20,6 +21,7 @@ enum Client {
 }
 
 static ATTEMPTS: LazyLock<Mutex<Attempts>> = LazyLock::new(Mutex::default);
+static UNTRUSTED_PROXY_WARNING: Once = Once::new();
 
 pub fn check(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> Result<(), u64> {
     let network = network(client_ip(state, peer, headers));
@@ -75,10 +77,13 @@ fn network(ip: IpAddr) -> IpAddr {
 
 fn client_ip(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr {
     if !state.config.is_trusted_proxy(peer.ip()) {
+        if is_local(peer.ip()) && headers.contains_key(FORWARDED_FOR) {
+            UNTRUSTED_PROXY_WARNING.call_once(|| warn_about_untrusted_proxy(peer.ip()));
+        }
         return peer.ip();
     }
     headers
-        .get_all("x-forwarded-for")
+        .get_all(FORWARDED_FOR)
         .iter()
         .rev()
         .filter_map(|value| value.to_str().ok())
@@ -86,4 +91,18 @@ fn client_ip(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> IpAddr 
         .filter_map(|part| part.trim().parse::<IpAddr>().ok())
         .find(|ip| !state.config.is_trusted_proxy(*ip))
         .unwrap_or_else(|| peer.ip())
+}
+
+fn is_local(ip: IpAddr) -> bool {
+    match ip.to_canonical() {
+        IpAddr::V4(ip) => ip.is_private() || ip.is_loopback(),
+        IpAddr::V6(ip) => ip.is_unique_local() || ip.is_loopback(),
+    }
+}
+
+fn warn_about_untrusted_proxy(peer: IpAddr) {
+    tracing::warn!(
+        "{peer} looks like a reverse proxy but is not in MUKKE_TRUSTED_PROXIES, \
+         so everyone behind it shares one login limit"
+    );
 }
