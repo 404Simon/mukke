@@ -1,4 +1,5 @@
-use chrono::{DateTime, Local, TimeZone};
+use jiff::ZonedDateTime;
+use jiff::civil::Date;
 use tokio::time::sleep;
 
 use crate::app::AppState;
@@ -7,10 +8,9 @@ pub(crate) fn start(state: &AppState) {
     let state = state.clone();
     tokio::spawn(async move {
         loop {
-            let now = Local::now();
-            let target = next_run(now);
-            let wait = (target - now).to_std().unwrap_or_default();
-            sleep(wait).await;
+            let now = ZonedDateTime::now();
+            let wait = next_run(&now).duration_since(&now);
+            sleep(wait.unsigned_abs()).await;
             if let Err(error) = run(&state).await {
                 tracing::error!(%error, "nightly backup failed");
             }
@@ -18,18 +18,17 @@ pub(crate) fn start(state: &AppState) {
     });
 }
 
-fn next_run(now: DateTime<Local>) -> DateTime<Local> {
-    let mut day = now.date_naive();
-    loop {
-        let naive = day
-            .and_hms_opt(3, 30, 0)
-            .expect("03:30 is a valid local time");
-        if let Some(target) = Local.from_local_datetime(&naive).earliest()
-            && target > now
-        {
-            return target;
-        }
-        day = day.succ_opt().unwrap_or(day);
+fn next_run(now: &ZonedDateTime) -> ZonedDateTime {
+    let run_on = |date: Date| {
+        date.at(3, 30, 0, 0)
+            .to_zoned_datetime(now.time_zone().clone())
+            .expect("every day has a backup time")
+    };
+    let today = run_on(now.date());
+    if today > *now {
+        today
+    } else {
+        run_on(now.date().tomorrow().expect("there is a next day"))
     }
 }
 
@@ -59,16 +58,17 @@ pub(crate) async fn run(state: &AppState) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::civil::date;
+    use jiff::tz::TimeZone;
+
     use super::*;
 
     #[test]
-    fn next_run_rolls_to_next_day_after_0330() {
-        let now = Local
-            .with_ymd_and_hms(2026, 1, 1, 4, 0, 0)
-            .single()
-            .expect("local time");
-        let target = next_run(now);
-        assert_eq!(target.date_naive().to_string(), "2026-01-02");
-        assert_eq!(target.format("%H:%M").to_string(), "03:30");
+    fn the_backup_runs_at_the_next_0330() {
+        for (hour, minute, day) in [(3, 29, 1), (3, 30, 2), (4, 0, 2)] {
+            let now = date(2026, 1, 1).at(hour, minute, 0, 0);
+            let next = next_run(&now.to_zoned_datetime(TimeZone::UTC).expect("a time"));
+            assert_eq!(next.datetime(), date(2026, 1, day).at(3, 30, 0, 0));
+        }
     }
 }
