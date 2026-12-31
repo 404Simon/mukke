@@ -1,0 +1,32 @@
+name: setup-web
+description: Install the tools that build and test the web app
+runs:
+  using: composite
+  steps:
+    - run: rustup show active-toolchain || rustup toolchain install
+      shell: bash
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: wasm-pack
+    - uses: pnpm/action-setup@v6
+      with:
+        version: 10
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+        cache-dependency-path: apps/web/pnpm-lock.yaml
+    - id: playwright-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+    - run: pnpm -C apps/web install --frozen-lockfile
+      shell: bash
+    - run: pnpm -C apps/web exec playwright install --with-deps chromium
+      shell: bash
+    - if: github.ref == 'refs/heads/main' && steps.playwright-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ms-playwright
+        key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/pnpm-lock.yaml') }}

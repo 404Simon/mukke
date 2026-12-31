@@ -27,7 +27,7 @@ jobs:
         with:
           filters: |
             rust: ['crates/**', 'Cargo.*', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
-            web: ['apps/web/**', 'openapi.json', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
+            web: ['apps/web/**', 'openapi.json', '.github/actions/**', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
             android: ['apps/android/**', 'crates/eternal-jni/**', 'crates/eternal-walk/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
             desktop: ['apps/desktop/**', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 
@@ -58,39 +58,48 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: ./.github/actions/setup-web
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-pack
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 10
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: apps/web/pnpm-lock.yaml
-      - id: playwright-cache
-        uses: actions/cache/restore@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
-      - run: pnpm -C apps/web install --frozen-lockfile
-      - run: pnpm -C apps/web exec playwright install --with-deps chromium
-      - if: github.ref == 'refs/heads/main' && steps.playwright-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
       - run: pnpm -C apps/web build:wasm
       - run: pnpm -C apps/web gen:api
       - run: pnpm -C apps/web lint
       - run: pnpm -C apps/web typecheck
       - run: pnpm -C apps/web test
       - run: pnpm -C apps/web build
+
+  browser:
+    name: browser (${{ matrix.tests }})
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.web == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - --project app --shard 1/2
+          - --project app --shard 2/2
+          - --project performance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-web
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: browser
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: AnimMouse/setup-ffmpeg@v1
+      - run: cargo build -p mukke-server
+      - run: pnpm -C apps/web build:wasm
+      - run: pnpm -C apps/web gen:api
+      - run: pnpm -C apps/web playwright test ${{ matrix.tests }}
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-traces-${{ strategy.job-index }}
+          path: apps/web/test-results
+          if-no-files-found: ignore
+          retention-days: 14
 
   android:
     needs: changes

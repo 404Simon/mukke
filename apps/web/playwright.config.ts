@@ -10,6 +10,7 @@ const fakes = `http://127.0.0.1:${fakePort}`;
 const binDir = fileURLToPath(new URL("./e2e/fakes/bin", import.meta.url));
 const fakeServer = fileURLToPath(new URL("./e2e/fakes/server.js", import.meta.url));
 const container = fileURLToPath(new URL("../../scripts/bench/e2e-container.sh", import.meta.url));
+const performance = "perf.spec.ts";
 const env = {
   MUKKE_BIND: `127.0.0.1:${api}`,
   MUKKE_DATA_DIR: `${data}/data`,
@@ -59,11 +60,18 @@ const webServer = release
 
 export default defineConfig({
   testDir: "e2e",
-  testIgnore: release ? ["perf.spec.ts"] : [],
+  forbidOnly: process.env.CI !== undefined,
   globalTeardown: release ? "./e2e/global-teardown.ts" : undefined,
   timeout: 60_000,
   expect: { timeout: 10_000 },
   workers: 1,
-  use: { baseURL: release ? "http://127.0.0.1:4920" : `http://localhost:${web}` },
+  use: {
+    baseURL: release ? "http://127.0.0.1:4920" : `http://localhost:${web}`,
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "app", testIgnore: performance },
+    ...(release ? [] : [{ name: "performance", testMatch: performance }]),
+  ],
   webServer,
 });
