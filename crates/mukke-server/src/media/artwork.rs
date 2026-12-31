@@ -6,12 +6,17 @@ use axum::http::HeaderMap;
 use axum::response::Response;
 use fast_image_resize::images::Image;
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use image::{DynamicImage, ImageReader, Limits};
 use mukke_api::Id;
 
 use crate::app::AppState;
 use crate::error::ApiError;
 use crate::media::file;
 use crate::media::manager;
+
+const MAX_SIDE: u32 = 8192;
+const MAX_DECODED_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_ASPECT_RATIO: u32 = 4;
 
 fn parse_size(raw: Option<&str>) -> Result<u32, ApiError> {
     let value = raw.unwrap_or("256");
@@ -84,15 +89,28 @@ pub(crate) async fn serve(
     .await
 }
 
+fn decode(path: &Path) -> anyhow::Result<DynamicImage> {
+    let mut reader = ImageReader::open(path)
+        .with_context(|| format!("read {}", path.display()))?
+        .with_guessed_format()?;
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_SIDE);
+    limits.max_image_height = Some(MAX_SIDE);
+    limits.max_alloc = Some(MAX_DECODED_BYTES);
+    reader.limits(limits);
+    reader.decode().context("decode artwork")
+}
+
 fn render(original: &Path, output: &Path, size: u32) -> anyhow::Result<()> {
-    let bytes = std::fs::read(original).with_context(|| format!("read {}", original.display()))?;
-    let image = image::load_from_memory(&bytes).context("decode artwork")?;
+    let image = decode(original)?;
     let rgba = image.to_rgba8();
     let (source_width, source_height) = rgba.dimensions();
     ensure!(source_width > 0 && source_height > 0, "empty artwork");
     let height = (u64::from(source_height) * u64::from(size) + u64::from(source_width) / 2)
         / u64::from(source_width);
-    let height = u32::try_from(height.max(1)).context("artwork height overflow")?;
+    let height = u32::try_from(height)
+        .unwrap_or(u32::MAX)
+        .clamp(1, size * MAX_ASPECT_RATIO);
     let raw = rgba.into_raw();
     let resized = if source_width == size && source_height == height {
         raw
