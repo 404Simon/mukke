@@ -33,6 +33,7 @@ pub use clients::{ClientConfig, configure_clients_for_test};
 
 pub const UPLOAD_LIMIT: usize = 2 * 1024 * 1024 * 1024;
 const ALLOWED_UPLOAD_EXTENSIONS: [&str; 5] = ["mp3", "opus", "ogg", "flac", "m4a"];
+const MAX_TEXT_FIELD_BYTES: usize = 1024;
 const DEFAULT_LIMIT: u32 = 50;
 const MAX_LIMIT: u32 = 500;
 
@@ -303,6 +304,21 @@ fn parse_bool_field(raw: &str) -> Option<bool> {
     }
 }
 
+async fn read_text(field: &mut axum::extract::multipart::Field<'_>) -> Result<String, ApiError> {
+    let mut text = Vec::new();
+    while let Some(chunk) = field
+        .chunk()
+        .await
+        .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
+    {
+        if text.len() + chunk.len() > MAX_TEXT_FIELD_BYTES {
+            return Err(ApiError::PayloadTooLarge);
+        }
+        text.extend_from_slice(&chunk);
+    }
+    String::from_utf8(text).map_err(|_| ApiError::bad_request("Text field is not UTF-8"))
+}
+
 async fn drain_field(field: &mut axum::extract::multipart::Field<'_>) -> Result<(), ApiError> {
     while let Some(_chunk) = field
         .chunk()
@@ -332,89 +348,84 @@ async fn upload(
     let mut uploaded_titles: Vec<String> = Vec::new();
     let mut playlist_id: Option<Id> = None;
     let mut force = false;
-    let result: Result<(), ApiError> =
-        async {
-            while let Some(mut field) = form
-                .next_field()
-                .await
-                .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
-            {
-                let name = field.name().unwrap_or_default().to_owned();
-                match name.as_str() {
-                    "files[]" | "files" => {
-                        let raw_name = field.file_name().unwrap_or("upload").to_owned();
-                        let file_name = Path::new(&raw_name)
-                            .file_name()
-                            .and_then(|name| name.to_str())
-                            .unwrap_or("upload")
-                            .to_owned();
-                        let extension = Path::new(&file_name)
-                            .extension()
-                            .and_then(|ext| ext.to_str())
-                            .map(str::to_ascii_lowercase)
-                            .filter(|ext| ALLOWED_UPLOAD_EXTENSIONS.contains(&ext.as_str()))
-                            .ok_or_else(|| ApiError::bad_request("Unsupported audio format"))?;
-                        let index = uploaded_titles.len();
-                        let title = Path::new(&file_name)
-                            .file_stem()
-                            .and_then(|stem| stem.to_str())
-                            .filter(|stem| !stem.trim().is_empty())
-                            .unwrap_or("Upload")
-                            .to_owned();
-                        let destination = input_dir.join(format!("{index:04}.{extension}"));
-                        let mut file = tokio::fs::File::create(&destination).await?;
-                        let mut total = 0usize;
-                        while let Some(chunk) = field
-                            .chunk()
-                            .await
-                            .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
-                        {
-                            total += chunk.len();
-                            if total > UPLOAD_LIMIT {
-                                return Err(ApiError::PayloadTooLarge);
-                            }
-                            tokio::io::AsyncWriteExt::write_all(&mut file, &chunk).await?;
+    let result: Result<(), ApiError> = async {
+        while let Some(mut field) = form
+            .next_field()
+            .await
+            .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
+        {
+            let name = field.name().unwrap_or_default().to_owned();
+            match name.as_str() {
+                "files[]" | "files" => {
+                    let raw_name = field.file_name().unwrap_or("upload").to_owned();
+                    let file_name = Path::new(&raw_name)
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or("upload")
+                        .to_owned();
+                    let extension = Path::new(&file_name)
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .map(str::to_ascii_lowercase)
+                        .filter(|ext| ALLOWED_UPLOAD_EXTENSIONS.contains(&ext.as_str()))
+                        .ok_or_else(|| ApiError::bad_request("Unsupported audio format"))?;
+                    let index = uploaded_titles.len();
+                    let title = Path::new(&file_name)
+                        .file_stem()
+                        .and_then(|stem| stem.to_str())
+                        .filter(|stem| !stem.trim().is_empty())
+                        .unwrap_or("Upload")
+                        .to_owned();
+                    let destination = input_dir.join(format!("{index:04}.{extension}"));
+                    let mut file = tokio::fs::File::create(&destination).await?;
+                    let mut total = 0usize;
+                    while let Some(chunk) = field
+                        .chunk()
+                        .await
+                        .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
+                    {
+                        total += chunk.len();
+                        if total > UPLOAD_LIMIT {
+                            return Err(ApiError::PayloadTooLarge);
                         }
-                        tokio::io::AsyncWriteExt::flush(&mut file).await?;
-                        drop(file);
-                        if total == 0 {
-                            return Err(ApiError::bad_request("Empty upload"));
-                        }
-                        uploaded_titles.push(title);
+                        tokio::io::AsyncWriteExt::write_all(&mut file, &chunk).await?;
                     }
-                    "playlistId" => {
-                        let text = field.text().await.map_err(|error| {
-                            ApiError::bad_request(format!("multipart: {error}"))
-                        })?;
-                        let text = text.trim();
-                        if !text.is_empty() {
-                            playlist_id = Some(
-                                text.parse::<Id>()
-                                    .map_err(|_| ApiError::bad_request("Invalid playlistId"))?,
-                            );
-                        }
+                    tokio::io::AsyncWriteExt::flush(&mut file).await?;
+                    drop(file);
+                    if total == 0 {
+                        return Err(ApiError::bad_request("Empty upload"));
                     }
-                    "force" => {
-                        let text = field.text().await.map_err(|error| {
-                            ApiError::bad_request(format!("multipart: {error}"))
-                        })?;
-                        if !text.trim().is_empty() {
-                            force = parse_bool_field(&text)
-                                .ok_or_else(|| ApiError::bad_request("Invalid force"))?;
-                        }
-                    }
-                    _ => drain_field(&mut field).await?,
+                    uploaded_titles.push(title);
                 }
+                "playlistId" => {
+                    let text = read_text(&mut field).await?;
+                    let text = text.trim();
+                    if !text.is_empty() {
+                        playlist_id = Some(
+                            text.parse::<Id>()
+                                .map_err(|_| ApiError::bad_request("Invalid playlistId"))?,
+                        );
+                    }
+                }
+                "force" => {
+                    let text = read_text(&mut field).await?;
+                    if !text.trim().is_empty() {
+                        force = parse_bool_field(&text)
+                            .ok_or_else(|| ApiError::bad_request("Invalid force"))?;
+                    }
+                }
+                _ => drain_field(&mut field).await?,
             }
-            if uploaded_titles.is_empty() {
-                return Err(ApiError::bad_request("No files"));
-            }
-            if let Some(playlist_id) = playlist_id {
-                require_playlist_owner(&state, playlist_id, owner).await?;
-            }
-            Ok(())
         }
-        .await;
+        if uploaded_titles.is_empty() {
+            return Err(ApiError::bad_request("No files"));
+        }
+        if let Some(playlist_id) = playlist_id {
+            require_playlist_owner(&state, playlist_id, owner).await?;
+        }
+        Ok(())
+    }
+    .await;
     if let Err(error) = result {
         let _ = std::fs::remove_dir_all(&job_dir);
         return Err(error);

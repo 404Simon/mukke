@@ -1687,3 +1687,18 @@ async fn no_matches() -> MockServer {
         .await;
     server
 }
+
+#[tokio::test]
+async fn upload_text_fields_are_small() {
+    let app = common::TestApp::spawn().await;
+    let (_, token) = app.create_user(UserRole::User).await;
+    let form = reqwest::multipart::Form::new().text("force", "a".repeat(2048));
+    let response = app
+        .client(&token)
+        .post(app.url("/api/v1/ingest/uploads"))
+        .multipart(form)
+        .send()
+        .await
+        .expect("upload");
+    assert_eq!(response.status(), 413);
+}
