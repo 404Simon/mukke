@@ -20,6 +20,7 @@ use crate::ops::eternal_core_version;
 pub mod artwork;
 pub mod eternal;
 pub mod file;
+pub(crate) mod pcm;
 pub mod transcode;
 pub mod waveform;
 
@@ -267,7 +268,7 @@ async fn eternal(
     let cached = manager.eternal_cache.join(&name);
     eternal::ensure_cached(
         &manager,
-        state.paths.music.join(&row.path),
+        &state.paths.music.join(&row.path),
         &cached,
         threshold,
     )
