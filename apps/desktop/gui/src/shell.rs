@@ -281,6 +281,11 @@ fn destination_icon(s: &State, p: &Palette, item: &Destination, ink: Color) -> E
     el().size(ICON, ICON).child(icon).children(count)
 }
 
+fn highlight(link: El, p: &Palette, current: bool) -> El {
+    let (rest, hovered) = if current { (0.1, 0.1) } else { (0.0, 0.07) };
+    link.fill(p.wash(rest)).hover_fill(p.wash(hovered))
+}
+
 fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
     let current = is_open(s, item.route);
     let ink = if current {
@@ -299,9 +304,8 @@ fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
         .px(12.0)
         .gap(12.0)
         .items_center()
-        .radius(RADIUS)
-        .fill(p.wash(if current { 0.1 } else { 0.0 }));
-    pressable(element, true)
+        .radius(RADIUS);
+    pressable(highlight(element, p, current), true)
         .child(destination_icon(s, p, item, ink))
         .child(
             text(item.label)
@@ -355,18 +359,19 @@ fn sidebar_playlists(s: &State, p: &Palette) -> El {
             .px(12.0)
             .gap(12.0)
             .items_center()
-            .radius(RADIUS)
-            .fill(if over {
-                p.primary
-            } else {
-                p.wash(if current { 0.1 } else { 0.0 })
-            });
+            .radius(RADIUS);
+        let element = if over {
+            element.fill(p.primary)
+        } else {
+            highlight(element, p, current)
+        };
         let element = pressable(element, true)
             .child(cover(s, p, playlist_artwork(s, id), &item.name, 36.0))
             .child(
                 text(item.name.clone())
                     .font(theme::SMALL_MEDIUM)
                     .color(ink)
+                    .group_color(if over { ink } else { p.foreground })
                     .truncate()
                     .grow(1.0),
             )
@@ -471,13 +476,13 @@ fn navigation_rail(s: &State, p: &Palette) -> El {
                 .key(format!("rail-{}", item.label))
                 .role("link")
                 .label(item.label)
+                .hover_group()
                 .w_full()
                 .py(8.0)
                 .gap(4.0)
                 .items_center()
-                .radius(12.0)
-                .fill(p.wash(if current { 0.1 } else { 0.0 }));
-            pressable(element, true)
+                .radius(12.0);
+            pressable(highlight(element, p, current), true)
                 .child(destination_icon(s, p, item, ink))
                 .child(
                     text(item.label)
@@ -486,6 +491,7 @@ fn navigation_rail(s: &State, p: &Palette) -> El {
                             ..theme::TINY_STRONG
                         })
                         .color(ink)
+                        .group_color(p.foreground)
                         .truncate(),
                 )
                 .on_press(|s: &mut State, tx: &mut Tx| s.open(item.route, tx))

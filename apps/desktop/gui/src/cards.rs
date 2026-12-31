@@ -5,7 +5,7 @@ use mukke_api::Id;
 use mukke_api::entities::{Album, Artist, LikeKind, Playlist};
 use mukke_api::realtime::EnqueueMode;
 use mukke_desktop_core::protocol::Pin;
-use rune::{Align, Cursor, El, ScrollPos, Tx, col, el, row, text};
+use rune::{Align, Color, Cursor, El, ScrollPos, Tx, col, el, row, text};
 
 use crate::dialogs::Dialog;
 use crate::format::{count, long_time};
@@ -188,12 +188,14 @@ pub fn card(s: &State, p: &Palette, item: Item, scope: &str, size: f32) -> El {
     };
     let round = matches!(item, Item::Artist(_));
     let align = if round { Align::Center } else { Align::Start };
-    let image = cover(s, p, card.artwork, &card.title, size).radius(if round {
-        size / 2.0
-    } else {
-        RADIUS
-    });
-    let mut picture = el().size(size, size).child(image);
+    let radius = if round { size / 2.0 } else { RADIUS };
+    let image = cover(s, p, card.artwork, &card.title, size).radius(radius);
+    let highlight = el()
+        .size(size, size)
+        .absolute(0.0, 0.0)
+        .radius(radius)
+        .group_fill(Color::WHITE.alpha(0.1));
+    let mut picture = el().size(size, size).child(image).child(highlight);
     if !round {
         let title = card.title.clone();
         picture = picture.child(
