@@ -133,6 +133,16 @@ sudo dnf install mukke
 
 ### Nix
 
+Add the flake to your inputs:
+
+```nix
+inputs.mukke.url = "github:404Simon/mukke";
+```
+
+Then import `mukke.nixosModules.default` in NixOS or `mukke.homeModules.default` in Home Manager. The module installs both programs and starts the player when you log in. `nix flake update mukke` gets the newest release.
+
+Without either:
+
 ```sh
 nix profile install github:404Simon/mukke
 ```

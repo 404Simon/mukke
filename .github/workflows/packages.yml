@@ -140,6 +140,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+      - name: Point the Nix package to this release
+        run: |
+          digest=$(openssl dgst -sha256 -binary "packages/release/mukke-desktop-$TAG-linux-x86_64.tar.gz" | base64)
+          jq --null-input --arg version "${TAG#v}" --arg hash "sha256-$digest" '{ $version, $hash }' > release.json
+          gh api --method PUT "$RELEASE_FILE" \
+              --raw-field "message=chore(nix): package $TAG" \
+              --raw-field "content=$(base64 --wrap=0 release.json)" \
+              --raw-field "sha=$(gh api "$RELEASE_FILE" --jq .sha)"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_FILE: repos/${{ github.repository }}/contents/packaging/nix/release.json
+          TAG: ${{ inputs.tag }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: packages/newer
