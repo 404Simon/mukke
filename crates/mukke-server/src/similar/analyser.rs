@@ -1,18 +1,16 @@
 use std::path::Path;
-use std::process::Stdio;
 use std::time::Duration;
 
 use anyhow::{Context, ensure};
-use tokio::process::Command;
 
 use crate::ingest::cancel::Cancel;
+use crate::media::pcm;
 use crate::ops::metrics::observe;
 
 pub const DIMENSIONS: usize = 512;
-const SAMPLE_RATE: usize = 24_000;
-const WINDOW_BYTES: usize = SAMPLE_RATE * 10 * size_of::<i16>();
+const SAMPLE_RATE: u32 = 24_000;
+const WINDOW_BYTES: usize = SAMPLE_RATE as usize * 10 * size_of::<i16>();
 const WINDOWS: usize = 8;
-const MAX_SECONDS: &str = "900";
 const TIMEOUT: Duration = Duration::from_secs(300);
 
 pub type Vector = Vec<f32>;
@@ -50,7 +48,7 @@ impl Analyser {
     }
 
     pub async fn embed(&self, input: &Path) -> anyhow::Result<Embedding> {
-        let pcm = excerpts(&decode(input).await?);
+        let pcm = excerpts(&pcm::decode_mono(input, SAMPLE_RATE).await?);
         ensure!(!pcm.is_empty(), "the file has no audio");
         observe("analyser", &Cancel::new(), async {
             let response = self
@@ -75,27 +73,6 @@ fn model_of(response: &reqwest::Response) -> anyhow::Result<String> {
         .get("x-model")
         .context("the analyser named no model")?;
     Ok(model.to_str()?.to_owned())
-}
-
-async fn decode(input: &Path) -> anyhow::Result<Vec<u8>> {
-    let output = Command::new("ffmpeg")
-        .args(["-v", "error", "-nostdin", "-i"])
-        .arg(input)
-        .args(["-map", "0:a:0", "-t", MAX_SECONDS, "-ac", "1", "-ar"])
-        .arg(SAMPLE_RATE.to_string())
-        .args(["-f", "s16le", "-"])
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .output()
-        .await
-        .context("start ffmpeg")?;
-    ensure!(
-        output.status.success(),
-        "ffmpeg exited with {}",
-        output.status
-    );
-    Ok(output.stdout)
 }
 
 fn excerpts(pcm: &[u8]) -> Vec<u8> {
