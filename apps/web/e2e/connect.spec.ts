@@ -137,11 +137,11 @@ test("two browsers share one session, control it, reorder and hand off eternal m
 
     await pageA.getByRole("button", { name: "Play Night" }).click();
     await expect(pageA.getByTestId("player-title")).toHaveText("Night");
+    await expect(pageB.getByTestId("player-title")).toHaveText("Night", { timeout: 10_000 });
     await expect(pageA.getByTestId("player-toggle")).toHaveAttribute("aria-label", "Pause");
     await expect
       .poll(async () => Number(await pageA.getByTestId("player-seek").getAttribute("aria-valuenow")))
       .toBeGreaterThanOrEqual(1);
-    await expect(pageB.getByTestId("player-title")).toHaveText("Night", { timeout: 10_000 });
 
     await pageA.getByTestId("connect-device-picker").click();
     const itemB = pageA.locator(
