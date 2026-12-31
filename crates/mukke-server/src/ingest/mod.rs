@@ -2,6 +2,7 @@ pub(crate) mod cancel;
 mod clients;
 mod musicbrainz;
 mod pipeline;
+mod quota;
 mod runner;
 mod sites;
 mod soundcloud;
@@ -9,6 +10,7 @@ mod store;
 mod tag;
 
 use std::path::Path;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Multipart, Path as AxumPath, Query, State};
@@ -31,6 +33,7 @@ use crate::library::matching;
 
 pub(crate) use clients::Clients;
 pub use clients::{ClientConfig, configure_clients_for_test};
+use quota::UploadMeter;
 use sites::SiteUrl;
 
 pub const UPLOAD_LIMIT: usize = 2 * 1024 * 1024 * 1024;
@@ -273,6 +276,7 @@ pub(crate) async fn enqueue(
     owner: Id,
     body: &CreateIngestJob,
 ) -> Result<IngestJob, ApiError> {
+    quota::check_new_job(state, owner).await?;
     let force = body.force.unwrap_or(false);
     let title = initial_title(&body.source);
     let job_id = Id::new();
@@ -341,6 +345,8 @@ async fn upload(
     mut form: Multipart,
 ) -> Result<Json<IngestJob>, ApiError> {
     let owner = user_id(&auth)?;
+    let runtime = runner::runtime(&state);
+    let mut meter = UploadMeter::start(&state, Arc::clone(&runtime.uploads), owner).await?;
     let job_id = Id::new();
     let job_dir = runner::job_directory(&state, job_id);
     let input_dir = job_dir.join("input");
@@ -384,6 +390,7 @@ async fn upload(
                         .await
                         .map_err(|error| ApiError::bad_request(format!("multipart: {error}")))?
                     {
+                        meter.receive(chunk.len())?;
                         total += chunk.len();
                         if total > UPLOAD_LIMIT {
                             return Err(ApiError::PayloadTooLarge);
@@ -451,7 +458,6 @@ async fn upload(
         let _ = std::fs::remove_dir_all(&job_dir);
         return Err(ApiError::from(error));
     }
-    let runtime = runner::runtime(&state);
     let job = store::load_job(&state, job_id)
         .await?
         .ok_or_else(|| ApiError::internal("missing job"))?;
@@ -585,6 +591,7 @@ async fn retry_job(
     if !matches!(job.status, IngestStatus::Failed | IngestStatus::Cancelled) {
         return Err(ApiError::conflict("Job cannot be retried"));
     }
+    quota::check_new_job(&state, owner).await?;
     store::reset_job_for_retry(&state, id, body.force).await?;
     let runtime = runner::runtime(&state);
     let job = store::load_job(&state, id)

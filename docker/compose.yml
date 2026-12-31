@@ -16,6 +16,8 @@ services:
       MUKKE_ADMIN_PASSWORD: ${MUKKE_ADMIN_PASSWORD:?}
       MUKKE_ANALYSER_URL: ${MUKKE_ANALYSER_URL:-}
       MUKKE_METRICS_BIND: ${MUKKE_METRICS_BIND:-}
+      MUKKE_USER_QUOTA_GB: ${MUKKE_USER_QUOTA_GB:-}
+      MUKKE_MIN_FREE_DISK_GB: ${MUKKE_MIN_FREE_DISK_GB:-}
     volumes:
       - ./data:/data
       - ./music:/music
