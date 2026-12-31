@@ -38,8 +38,8 @@ const SidebarPlaylist = memo(function SidebarPlaylist({ playlist }: { playlist: 
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
       className={cn(
-        "flex h-12 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground *:pointer-events-none hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
-        over && "bg-primary text-primary-foreground hover:text-primary-foreground",
+        "flex h-12 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground *:pointer-events-none hover:bg-foreground/7 hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground",
+        over && "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
       )}
     >
       <PlaylistCover playlistId={playlist.id} name={playlist.name} sizes="36px" className="size-9" />

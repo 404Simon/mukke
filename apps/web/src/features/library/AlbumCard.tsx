@@ -40,7 +40,10 @@ export function MediaCard({
         className="block rounded-md transition-transform duration-(--quick) ease-(--ease-out) active:scale-[0.97]"
         aria-label={title}
       >
-        <div ref={hero.ref} className={cn("overflow-hidden", round ? "rounded-full" : "rounded-md")}>
+        <div
+          ref={hero.ref}
+          className={cn("overflow-hidden group-hover:brightness-110", round ? "rounded-full" : "rounded-md")}
+        >
           {cover}
         </div>
         <p className={cn("mt-2.5 truncate font-semibold", round && "text-center")}>{title}</p>
@@ -92,7 +95,7 @@ export function CollectionRow({
         onClick={hero.prepare}
         data-testid={testId}
         data-id={id}
-        className="mx-2 flex items-center gap-3 rounded-md px-2 py-2 active:bg-foreground/11"
+        className="mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-foreground/7 active:bg-foreground/11"
       >
         <div ref={hero.ref} className={cn("size-14 shrink-0 overflow-hidden", round ? "rounded-full" : "rounded-md")}>
           <Cover artworkId={artworkId} alt={title} sizes="56px" className="size-full" />

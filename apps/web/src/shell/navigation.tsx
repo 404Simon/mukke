@@ -38,7 +38,7 @@ function SidebarLink({ item }: { item: NavItem }) {
     <a
       {...useNavLink(item.to)}
       data-nav-id={item.id}
-      className="flex h-(--control-h) items-center gap-3 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground"
+      className="flex h-(--control-h) items-center gap-3 rounded-md px-3 text-sm font-semibold text-muted-foreground hover:bg-foreground/7 hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground"
     >
       <Icon className="size-(--icon) shrink-0" />
       <span className="truncate">{item.label}</span>
@@ -140,7 +140,7 @@ function RailLink({ item }: { item: NavItem }) {
       {...useNavLink(item.to)}
       data-nav-id={item.id}
       title={item.label}
-      className="flex w-full shrink-0 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold text-muted-foreground hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground"
+      className="flex w-full shrink-0 flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-semibold text-muted-foreground hover:bg-foreground/7 hover:text-foreground aria-[current=page]:bg-foreground/10 aria-[current=page]:text-foreground"
     >
       <Icon className="size-(--icon)" />
       <span className="max-w-full truncate px-0.5">{item.label}</span>
