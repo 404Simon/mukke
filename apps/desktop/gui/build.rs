@@ -20,20 +20,13 @@ const FONTS: [(&str, &str, &str); 2] = [
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-env-changed=MUKKE_FONTS");
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("cargo sets OUT_DIR"));
-    let provided = env::var_os("MUKKE_FONTS").map(PathBuf::from);
     for (name, path, hash) in FONTS {
         let target = output.join(name);
         if is_intact(&target, hash) {
             continue;
         }
-        match &provided {
-            Some(folder) => {
-                fs::copy(folder.join(name), &target).expect("MUKKE_FONTS holds the fonts");
-            }
-            None => download(path, &target),
-        }
+        download(path, &target);
         assert!(is_intact(&target, hash), "{name} has the wrong checksum");
     }
 }

@@ -1,34 +1,15 @@
 {
   description = "mukke for the desktop";
 
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-    crane.url = "github:ipetkov/crane";
-    rust-overlay = {
-      url = "github:oxalica/rust-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
   outputs =
+    { nixpkgs, ... }:
     {
-      nixpkgs,
-      crane,
-      rust-overlay,
-      ...
-    }:
-    let
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-      ];
-    in
-    {
-      packages = nixpkgs.lib.genAttrs systems (system: {
-        default = nixpkgs.legacyPackages.${system}.callPackage ./apps/desktop/package.nix {
-          inherit crane;
-          rust-bin = rust-overlay.lib.mkRustBin { } nixpkgs.legacyPackages.${system};
-        };
-      });
+      packages.x86_64-linux.default =
+        nixpkgs.legacyPackages.x86_64-linux.callPackage ./packaging/nix/package.nix
+          { };
+      nixosModules.default = ./packaging/nix/nixos.nix;
+      homeModules.default = ./packaging/nix/home-manager.nix;
     };
 }
