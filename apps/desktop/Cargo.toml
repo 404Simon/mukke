@@ -6,6 +6,7 @@ members = ["core", "daemon", "gui"]
 version = "0.7.0"
 edition = "2024"
 rust-version = "1.100"
+license = "MIT"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
