@@ -26,10 +26,10 @@ jobs:
         id: filter
         with:
           filters: |
-            rust: ['crates/**', 'Cargo.*', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
+            rust: ['crates/**', 'Cargo.*', 'deny.toml', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
             web: ['apps/web/**', 'openapi.json', '.github/actions/**', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
             android: ['apps/android/**', 'crates/eternal-jni/**', 'crates/eternal-walk/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
-            desktop: ['apps/desktop/**', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
+            desktop: ['apps/desktop/**', 'deny.toml', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 
   rust:
     needs: changes
@@ -45,9 +45,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-nextest
+          tool: cargo-nextest,cargo-deny
       - uses: AnimMouse/setup-ffmpeg@v1
       - run: cargo fmt --all -- --check
+      - run: cargo deny check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo nextest run --workspace
       - run: cargo nextest run -p mukke-server --profile budgets
@@ -129,6 +130,10 @@ jobs:
         with:
           workspaces: apps/desktop
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
       - run: cargo fmt --all -- --check
+      - run: cargo deny check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
