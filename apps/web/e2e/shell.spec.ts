@@ -79,7 +79,7 @@ test("guest keypad login", async ({ page, request }) => {
   });
   expect(pinResponse.ok()).toBe(true);
   const { pin } = (await pinResponse.json()) as { pin: string };
-  expect(pin).toMatch(/^\d{8}$/);
+  expect(pin).toMatch(/^\d{12}$/);
 
   await page.goto("/guest");
   for (const digit of pin) {
