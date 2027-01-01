@@ -16,10 +16,10 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
-      web: ${{ steps.filter.outputs.web }}
-      android: ${{ steps.filter.outputs.android }}
-      desktop: ${{ steps.filter.outputs.desktop }}
+      rust: ${{ github.event_name == 'push' || steps.filter.outputs.rust }}
+      web: ${{ github.event_name == 'push' || steps.filter.outputs.web }}
+      android: ${{ github.event_name == 'push' || steps.filter.outputs.android }}
+      desktop: ${{ github.event_name == 'push' || steps.filter.outputs.desktop }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -27,9 +27,9 @@ jobs:
         with:
           filters: |
             rust: ['crates/**', 'Cargo.*', 'deny.toml', '.sqlx/**', 'rust-toolchain.toml', 'openapi.json', '.github/workflows/ci.yml']
-            web: ['apps/web/**', 'openapi.json', '.github/actions/**', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
+            web: ['apps/web/**', 'Cargo.*', 'openapi.json', '.github/actions/**', '.github/workflows/ci.yml', 'crates/eternal-wasm/**', 'rust-toolchain.toml']
             android: ['apps/android/**', 'crates/eternal-jni/**', 'crates/eternal-walk/**', 'Cargo.*', '.github/actions/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
-            desktop: ['apps/desktop/**', 'deny.toml', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
+            desktop: ['apps/desktop/**', 'Cargo.toml', 'deny.toml', 'crates/mukke-api/**', 'crates/eternal-walk/**', 'rust-toolchain.toml', '.github/workflows/ci.yml']
 
   rust:
     needs: changes
