@@ -1,8 +1,8 @@
 use mukke_api::Id;
 use rune::tok::TextStyle;
 use rune::{
-    Align, Color, Cursor, El, LoopSpec, Shadow, SurfaceFit, TextEdit, Transition, Tx, col, el, row,
-    text, text_input,
+    Align, Color, Cursor, El, Link, LinkPaint, LoopSpec, Shadow, SurfaceFit, TextEdit, Transition,
+    Tx, col, el, row, text, text_input,
 };
 
 use crate::artwork::Cover;
@@ -169,6 +169,19 @@ impl Button {
 
 pub fn hoverable(text: El) -> El {
     row().shrink().hover_group().child(text)
+}
+
+pub fn hover_wash(p: &Palette, radius: f32) -> El {
+    let edge = Some(0.0);
+    el().pin(edge, edge, edge, edge)
+        .radius(radius)
+        .group_fill(p.cover_hover())
+}
+
+pub fn text_link(p: &Palette, label: String) -> El {
+    let paint = LinkPaint::default().underline(p.foreground);
+    let link = Link::new(0..label.len(), "open").hover(paint);
+    text(label).color(p.foreground).link(link)
 }
 
 pub fn pressable(element: El, enabled: bool) -> El {

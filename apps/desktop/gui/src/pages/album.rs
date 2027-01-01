@@ -1,7 +1,7 @@
 use mukke_api::Id;
 use mukke_api::entities::LikeKind;
 use mukke_desktop_core::protocol::Pin;
-use rune::{Cursor, El, Tx, text};
+use rune::{El, Tx};
 
 use super::Page;
 use super::collection::{cover_size, detail, dot, header, title};
@@ -13,7 +13,7 @@ use crate::shell::{Frame, not_found};
 use crate::state::{Route, State};
 use crate::theme::{self, ICON, Palette};
 use crate::tracks::{Kind, TrackList, like_button, start_radio};
-use crate::widgets::{Button, Size, Variant, cover, icon_button};
+use crate::widgets::{Button, Size, Variant, cover, icon_button, text_link};
 
 pub fn play_buttons(p: &Palette, ids: &[Id], label: &str) -> [El; 2] {
     let (play, shuffle) = (ids.to_vec(), ids.to_vec());
@@ -80,14 +80,13 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
     let ids = s.library.album_tracks(id).to_vec();
     let artist = album.artist_id;
     let mut meta = vec![
-        text(s.library.artist_name(artist).to_owned())
+        text_link(&p, s.library.artist_name(artist).to_owned())
             .key("album-artist")
-            .role("link")
             .min_h(24.0)
             .font(theme::BODY_STRONG)
-            .color(p.foreground)
-            .cursor(Cursor::Pointer)
-            .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Artist(artist), tx)),
+            .on_link(move |s: &mut State, _: &str, tx: &mut Tx| {
+                s.open(Route::Artist(artist), tx);
+            }),
     ];
     if let Some(year) = album.year {
         meta.extend([dot(&p), detail(&p, year.to_string())]);

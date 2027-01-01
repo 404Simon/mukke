@@ -229,7 +229,7 @@ fn queue_row(s: &State, p: &Palette, index: usize) -> El {
         .items_center()
         .radius(RADIUS)
         .fill(p.wash(if target { 0.16 } else { 0.0 }))
-        .hover_fill(p.wash(0.07))
+        .hover_fill(p.hover())
         .focus_ring(2.0, -2.0, p.tint)
         .child(cover(
             s,

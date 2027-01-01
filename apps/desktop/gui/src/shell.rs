@@ -282,8 +282,11 @@ fn destination_icon(s: &State, p: &Palette, item: &Destination, ink: Color) -> E
 }
 
 fn highlight(link: El, p: &Palette, current: bool) -> El {
-    let (rest, hovered) = if current { (0.1, 0.1) } else { (0.0, 0.07) };
-    link.fill(p.wash(rest)).hover_fill(p.wash(hovered))
+    if current {
+        link.fill(p.wash(0.1))
+    } else {
+        link.hover_fill(p.hover())
+    }
 }
 
 fn sidebar_link(s: &State, p: &Palette, item: &'static Destination) -> El {
@@ -413,7 +416,7 @@ fn account_row(s: &State, p: &Palette, wide: bool) -> El {
         .gap(10.0)
         .items_center()
         .radius(RADIUS)
-        .hover_fill(p.wash(0.07))
+        .hover_fill(p.hover())
         .child(avatar);
     if wide {
         element = element.child(

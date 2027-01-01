@@ -15,7 +15,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS_LARGE, poster};
 use crate::tracks::{TrackLine, track_entries, track_line};
-use crate::widgets::{Button, Variant, cover, empty_state, icon_button};
+use crate::widgets::{Button, Variant, cover, empty_state, hover_wash, icon_button};
 
 const SHELF_SIZE: usize = 16;
 const TILES: usize = 8;
@@ -195,7 +195,7 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
         .size(width, TILE_HEIGHT)
         .clip_rounded(RADIUS_LARGE)
         .fill(p.poster)
-        .hover_brightness(1.1)
+        .hover_group()
         .press_scale(0.98)
         .cursor(Cursor::Pointer)
         .gap(16.0)
@@ -221,6 +221,7 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
                         .mt(2.0),
                 ),
         )
+        .child(hover_wash(&p, RADIUS_LARGE))
         .on_press(move |s: &mut State, tx: &mut Tx| s.open(Route::Album(id), tx));
     with_menu(tile, move |s| Item::Album(id).entries(s))
 }

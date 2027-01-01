@@ -12,7 +12,7 @@ use crate::shell::{Frame, page_header};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, Palette, RADIUS, RADIUS_PAGE, poster};
 use crate::tracks::TrackList;
-use crate::widgets::{clearable, cover, empty_state, field, search_field};
+use crate::widgets::{clearable, cover, empty_state, field, hover_wash, search_field};
 
 const HIT_LIMIT: usize = 80;
 const FIELD_HEIGHT: f32 = 52.0;
@@ -114,6 +114,7 @@ fn top_result(s: &State, base: &Palette, top: Top) -> El {
         .center()
         .radius(28.0)
         .fill(p.primary)
+        .hover_fill(p.primary_hover())
         .cursor(Cursor::Pointer)
         .press_scale(0.95)
         .child(Icon::Play.filled(24.0).color(p.primary_foreground).ml(2.0));
@@ -123,6 +124,7 @@ fn top_result(s: &State, base: &Palette, top: Top) -> El {
             .key("top-result")
             .role("link")
             .label(top.title.clone())
+            .hover_group()
             .focusable(true)
             .press_on_return()
             .cursor(Cursor::Pointer)
@@ -153,6 +155,7 @@ fn top_result(s: &State, base: &Palette, top: Top) -> El {
                             .mt(4.0),
                     ),
             )
+            .child(hover_wash(&p, RADIUS_PAGE))
             .child(play.on_press(move |s: &mut State| {
                 s.play(top.tracks.clone(), top.start, top.label.clone());
             })),

@@ -570,16 +570,23 @@ fn soundcloud(s: &State, p: &Palette) -> El {
                         row()
                             .key(format!("failure-{index}"))
                             .role("link")
+                            .hover_group()
                             .gap(6.0)
                             .items_center()
                             .cursor(Cursor::Pointer)
                             .child(
                                 text(song.title.clone())
                                     .font(theme::SMALL)
-                                    .color(p.foreground)
+                                    .color(p.muted_foreground)
+                                    .group_color(p.foreground)
                                     .truncate(),
                             )
-                            .child(Icon::External.draw(14.0).color(p.foreground))
+                            .child(
+                                Icon::External
+                                    .draw(14.0)
+                                    .color(p.muted_foreground)
+                                    .group_color(p.foreground),
+                            )
                             .on_press(move |s: &mut State, tx: &mut Tx| s.open_link(&url, tx)),
                     )
                     .child(

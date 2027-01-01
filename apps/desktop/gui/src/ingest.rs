@@ -567,7 +567,7 @@ fn result_row(s: &State, p: &Palette, result: &IngestSearchResult) -> El {
         .items_center()
         .radius(RADIUS)
         .hover_group()
-        .hover_fill(p.wash(0.07))
+        .hover_fill(p.hover())
         .child(thumbnail(
             s,
             p,
