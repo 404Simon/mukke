@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 eternal-walk = { path = "../eternal-walk" }
-jni = "0.21"
+jni = "0.22"
 
 [lints.rust]
 unsafe_code = "allow"
