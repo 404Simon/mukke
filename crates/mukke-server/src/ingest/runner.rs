@@ -108,7 +108,7 @@ fn job_dir(state: &AppState, job_id: Id) -> std::path::PathBuf {
     state.paths.ingest().join(job_id.to_string())
 }
 
-fn remove_job_dir(state: &AppState, job_id: Id) {
+pub(crate) fn remove_job_dir(state: &AppState, job_id: Id) {
     let dir = job_dir(state, job_id);
     if let Err(error) = std::fs::remove_dir_all(&dir)
         && error.kind() != std::io::ErrorKind::NotFound

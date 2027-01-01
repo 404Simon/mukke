@@ -607,7 +607,7 @@ impl Daemon {
         let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
         spawn_local(async move {
             if let Ok(me) = api.get::<MeResponse>("auth/me").await {
-                let _ = inputs.send(Input::Me(me.user));
+                inputs.send(Input::Me(me.user)).ok();
             }
         });
     }
@@ -659,8 +659,10 @@ impl Daemon {
         let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
         spawn_local(async move {
             let request = api.call(Method::Post, "auth/logout", None);
-            let _ = tokio::time::timeout(Duration::from_secs(3), request).await;
-            let _ = inputs.send(Input::Forget(reply));
+            tokio::time::timeout(Duration::from_secs(3), request)
+                .await
+                .ok();
+            inputs.send(Input::Forget(reply)).ok();
         });
     }
 
@@ -673,7 +675,7 @@ impl Daemon {
         let inputs = self.inputs.clone();
         spawn_local(async move {
             sleep(SYNC_DELAY).await;
-            let _ = inputs.send(Input::SyncNow);
+            inputs.send(Input::SyncNow).ok();
         });
     }
 
@@ -695,11 +697,11 @@ impl Daemon {
             let unsent = sync::push_plays(&api, plays).await;
             let result = sync::pull(&api, &library, |percent| {
                 if is_first {
-                    let _ = inputs.send(Input::FirstSync(percent));
+                    inputs.send(Input::FirstSync(percent)).ok();
                 }
             })
             .await;
-            let _ = inputs.send(Input::Synced(result, unsent, attempted));
+            inputs.send(Input::Synced(result, unsent, attempted)).ok();
         });
     }
 
@@ -766,7 +768,7 @@ impl Daemon {
                 .await
                 .inspect_err(|error| tracing::warn!(%error, "no eternal mode"))
                 .ok();
-            let _ = inputs.send(Input::Eternal { key, song });
+            inputs.send(Input::Eternal { key, song }).ok();
         });
     }
 
@@ -801,7 +803,7 @@ impl Daemon {
         spawn_local(async move {
             let found = api.call(Method::Post, "radio", Some(&request)).await;
             if let Ok(TrackIds { track_ids }) = found.and_then(parse) {
-                let _ = inputs.send(Input::Radio { after, track_ids });
+                inputs.send(Input::Radio { after, track_ids }).ok();
             }
         });
     }
@@ -810,7 +812,7 @@ impl Daemon {
         let (api, inputs) = (Arc::clone(&self.api), self.inputs.clone());
         spawn_local(async move {
             if let Ok(status) = api.get::<SimilarityStatus>("similarity").await {
-                let _ = inputs.send(Input::Similar(status.analysed > 0));
+                inputs.send(Input::Similar(status.analysed > 0)).ok();
             }
         });
     }
@@ -859,10 +861,12 @@ impl Daemon {
         let (media, inputs) = (Arc::clone(&self.media), self.inputs.clone());
         spawn_local(async move {
             let result = media.keep(&track, &artworks).await;
-            let _ = inputs.send(Input::Kept {
-                track: track.id,
-                result,
-            });
+            inputs
+                .send(Input::Kept {
+                    track: track.id,
+                    result,
+                })
+                .ok();
         });
     }
 
@@ -988,11 +992,13 @@ impl Daemon {
                 }
             }
             if !failed.is_empty() {
-                let _ = inputs.send(Input::LikeFailed {
-                    kind,
-                    ids: failed,
-                    liked: !liked,
-                });
+                inputs
+                    .send(Input::LikeFailed {
+                        kind,
+                        ids: failed,
+                        liked: !liked,
+                    })
+                    .ok();
             }
         });
         reply(Ok(Response::Done));
@@ -1011,9 +1017,11 @@ impl Daemon {
             Ordering::Less => reply(Err("mukke was updated, restart the app".to_owned())),
             Ordering::Equal => reply(Ok(Response::Done)),
             Ordering::Greater => {
-                let _ = self.inputs.send(Input::Quit {
-                    successor: Some(program),
-                });
+                self.inputs
+                    .send(Input::Quit {
+                        successor: Some(program),
+                    })
+                    .ok();
             }
         }
     }
@@ -1043,7 +1051,7 @@ impl Daemon {
                 spawn_local(async move {
                     match api.sign_in(&server, headers, credentials, name).await {
                         Ok(login) => {
-                            let _ = inputs.send(Input::LoggedIn { login, reply });
+                            inputs.send(Input::LoggedIn { login, reply }).ok();
                         }
                         Err(error) => reply(Err(error.to_string())),
                     }
@@ -1066,7 +1074,7 @@ impl Daemon {
                 self.spawn(reply, async move {
                     let shown = path.clone();
                     let on_progress = move |progress| {
-                        let _ = uploading.send((shown.clone(), progress));
+                        uploading.send((shown.clone(), progress)).ok();
                     };
                     let job = api.upload(&path, playlist_id, on_progress).await?;
                     Ok(Response::Value(job))
@@ -1130,7 +1138,7 @@ impl Daemon {
         spawn_local(async move {
             let result = work.await;
             if matches!(result, Err(api::Error::Unauthorized)) && api.login().is_some() {
-                let _ = inputs.send(Input::LoggedOut);
+                inputs.send(Input::LoggedOut).ok();
             }
             reply(result.map_err(|error| error.to_string()));
         });
@@ -1341,7 +1349,7 @@ fn forward<T: Send + 'static>(inputs: &Inputs, wrap: fn(T) -> Input) -> Unbounde
 fn forward_from<T>(inputs: &Inputs, wrap: fn(T) -> Input) -> impl Fn(T) + use<T> {
     let inputs = inputs.clone();
     move |value| {
-        let _ = inputs.send(wrap(value));
+        inputs.send(wrap(value)).ok();
     }
 }
 

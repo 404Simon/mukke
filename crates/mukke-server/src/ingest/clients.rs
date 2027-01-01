@@ -10,10 +10,10 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, bail};
 use mukke_api::ingest::IngestSearchResult;
 use serde::Deserialize;
-use tokio::io::AsyncReadExt;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
 
+use crate::best_effort;
 use crate::ops::metrics::observe;
 
 use super::cancel::Cancel;
@@ -972,24 +972,15 @@ async fn run_program(
         .spawn()
         .with_context(|| format!("spawn {}", program.display()))?;
     let pid = child.id();
-    let mut stdout_pipe = child.stdout.take().expect("stdout pipe");
-    let mut stderr_pipe = child.stderr.take().expect("stderr pipe");
-    let stdout_task = tokio::spawn(async move {
-        let mut text = String::new();
-        let _ = stdout_pipe.read_to_string(&mut text).await;
-        text
-    });
-    let stderr_task = tokio::spawn(async move {
-        let mut text = String::new();
-        let _ = stderr_pipe.read_to_string(&mut text).await;
-        text
-    });
+    let stdout_pipe = child.stdout.take().expect("stdout pipe");
+    let stderr_pipe = child.stderr.take().expect("stderr pipe");
+    let stdout_task = tokio::spawn(best_effort::read_text(stdout_pipe));
+    let stderr_task = tokio::spawn(best_effort::read_text(stderr_pipe));
     let status = tokio::select! {
         biased;
         () = cancel.cancelled() => {
             kill_process_group(pid);
-            let _ = child.kill().await;
-            let _ = child.wait().await;
+            best_effort::kill(&mut child).await;
             bail!("cancelled");
         }
         status = child.wait() => status.with_context(|| format!("wait {}", program.display()))?,
@@ -1010,12 +1001,15 @@ async fn run_program(
 fn kill_process_group(pid: Option<u32>) {
     #[cfg(unix)]
     if let Some(pid) = pid {
-        let _ = std::process::Command::new("kill")
+        let killed = std::process::Command::new("kill")
             .args(["-KILL", &format!("-{pid}")])
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .status();
+        if let Err(error) = killed {
+            tracing::warn!(%error, pid, "kill process group failed");
+        }
     }
     #[cfg(not(unix))]
     let _ = pid;

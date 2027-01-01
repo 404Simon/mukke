@@ -47,7 +47,7 @@ impl Socket {
     }
 
     pub fn send(&self, message: ClientMessage) {
-        let _ = self.outgoing.send(message);
+        self.outgoing.send(message).ok();
     }
 }
 
@@ -88,7 +88,7 @@ async fn converse(
     request.headers_mut().insert(header::AUTHORIZATION, bearer);
     let (stream, _) = timeout(CONNECT_TIMEOUT, connect_async(request))
         .await
-        .map_err(|_| Error::Io(std::io::ErrorKind::TimedOut.into()))??;
+        .map_err(|elapsed| Error::Io(elapsed.into()))??;
     let (mut writer, mut reader) = stream.split();
     writer.send(encode(&hello(login.device_id))).await?;
     while outgoing.try_recv().is_ok() {}

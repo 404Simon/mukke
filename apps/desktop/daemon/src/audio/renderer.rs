@@ -274,7 +274,7 @@ impl Renderer {
             }
             Err(error) => {
                 if self.retry_at.is_none() {
-                    let _ = self.notices.send(Notice::NoOutput(error.to_string()));
+                    self.notices.send(Notice::NoOutput(error.to_string())).ok();
                 }
                 self.retry_at = Some(Instant::now() + REOPEN_AFTER);
             }
@@ -415,7 +415,7 @@ impl Renderer {
             *frame <= if is_beat { heard } else { consumed }
         }) {
             if let Some((_, notice)) = self.marks.pop_front() {
-                let _ = self.notices.send(notice);
+                self.notices.send(notice).ok();
             }
         }
         let starved = self.clock.is_playing() && self.current.is_some() && consumed >= self.written;
@@ -425,7 +425,7 @@ impl Renderer {
             .is_some_and(|since| since.elapsed() >= BUFFERING_AFTER);
         if buffering != self.buffering {
             self.buffering = buffering;
-            let _ = self.notices.send(Notice::Buffering(buffering));
+            self.notices.send(Notice::Buffering(buffering)).ok();
         }
     }
 }

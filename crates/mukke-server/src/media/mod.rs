@@ -15,6 +15,7 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::auth::extract::Viewer;
 use crate::error::ApiError;
+use crate::library::hash::hex;
 use crate::ops::eternal_core_version;
 
 pub mod artwork;
@@ -130,7 +131,7 @@ async fn original(
     .fetch_optional(&state.db.reader)
     .await?
     .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    let hash = file::hex(&row.content_hash);
+    let hash = hex(&row.content_hash);
     let etag = format!("\"{hash}\"");
     let path = state.paths.music.join(&row.path);
     file::serve(
@@ -171,7 +172,7 @@ async fn transcode(
     .fetch_optional(&state.db.reader)
     .await?
     .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    let hash = file::hex(&row.content_hash);
+    let hash = hex(&row.content_hash);
     let manager = manager(&state);
     let input = state.paths.music.join(&row.path);
     transcode::serve(&manager, &input, &hash, profile, &headers).await
@@ -216,7 +217,7 @@ async fn waveform(
     .fetch_optional(&state.db.reader)
     .await?
     .ok_or_else(|| ApiError::not_found("Track not found"))?;
-    let hash = file::hex(&row.content_hash);
+    let hash = hex(&row.content_hash);
     let manager = manager(&state);
     let cached = manager.waveform_cache.join(&hash);
     waveform::ensure_cached(&manager, &state.paths.music.join(&row.path), &cached).await?;
@@ -259,11 +260,7 @@ async fn eternal(
     let threshold = query
         .threshold
         .map(|value| (value.clamp(0.0, 1.0) * 100.0).round() / 100.0);
-    let name = eternal::cache_name(
-        &file::hex(&row.content_hash),
-        &eternal_core_version(),
-        threshold,
-    );
+    let name = eternal::cache_name(&hex(&row.content_hash), &eternal_core_version(), threshold);
     let manager = manager(&state);
     let cached = manager.eternal_cache.join(&name);
     eternal::ensure_cached(

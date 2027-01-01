@@ -44,7 +44,7 @@ impl Link {
         loop {
             match self.connect(failures >= ATTEMPTS_BEFORE_START) {
                 Ok(closed) => {
-                    let _ = closed.recv();
+                    closed.recv().ok();
                     *self.client() = None;
                     self.handle.update(|state, _| state.disconnected());
                     failures = 0;
@@ -94,9 +94,11 @@ impl Link {
         let handle = self.handle.clone();
         let client = self.client().clone();
         if let Some(client) = client {
-            let _ = client.send(request, move |answer| {
-                handle.update(move |state, tx| on_answer(state, answer, tx));
-            });
+            client
+                .send(request, move |answer| {
+                    handle.update(move |state, tx| on_answer(state, answer, tx));
+                })
+                .ok();
         }
     }
 

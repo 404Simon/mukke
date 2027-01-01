@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, sync_channel};
+use std::sync::mpsc::{Receiver, SendError, SyncSender, TryRecvError, sync_channel};
 use std::sync::{Arc, OnceLock};
 use std::thread;
 
@@ -75,7 +75,7 @@ impl Deck {
                 resampler: None,
             };
             if let Err(error) = play(&mut sink, &flag) {
-                let _ = sender.send(Output::Failed(error.to_string()));
+                sender.send(Output::Failed(error.to_string())).ok();
             }
         });
         Self { blocks, cancelled }
@@ -142,7 +142,9 @@ impl Sink {
             source_ms,
             beat,
         };
-        self.blocks.send(Output::Block(block)).map_err(|_| Closed)
+        self.blocks
+            .send(Output::Block(block))
+            .map_err(|SendError(_)| Closed)
     }
 }
 
@@ -400,7 +402,7 @@ fn play_file(
         }
     }
     let end = head_ms.ok_or_else(|| anyhow!("the file has no audio"))?;
-    let _ = sink.finish(end.min(end_ms) - lead_ms);
+    sink.finish(end.min(end_ms) - lead_ms).ok();
     Ok(())
 }
 

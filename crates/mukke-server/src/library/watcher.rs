@@ -60,7 +60,7 @@ pub fn start(state: &AppState) -> anyhow::Result<Watcher> {
             }
             for path in event.paths {
                 if let Some(root) = scope_root(&watched_dir, &path) {
-                    let _ = tx.send(root);
+                    tx.send(root).ok();
                 }
             }
         })

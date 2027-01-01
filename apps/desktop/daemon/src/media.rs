@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -226,7 +227,7 @@ impl Media {
     ) -> Result<PathBuf> {
         let written = write_body(response, partial, on_bytes).await;
         if let Err(error) = written {
-            let _ = tokio::fs::remove_file(partial).await;
+            remove(partial);
             return Err(error);
         }
         tokio::fs::rename(partial, target).await?;
@@ -243,8 +244,10 @@ impl Media {
 
     fn stream(&self, asset: Asset) -> Arc<MediaFile> {
         if let Some(path) = self.stored(&asset.name) {
-            if let Ok(file) = fs::File::open(&path) {
-                let _ = file.set_modified(SystemTime::now());
+            let touched =
+                fs::File::open(&path).and_then(|file| file.set_modified(SystemTime::now()));
+            if let Err(error) = touched {
+                tracing::warn!(%error, path = %path.display(), "could not mark as used");
             }
             return MediaFile::complete(path);
         }
@@ -406,7 +409,9 @@ fn files_in(folder: &Path) -> impl Iterator<Item = PathBuf> + use<> {
 }
 
 fn remove(path: &Path) {
-    if let Err(error) = fs::remove_file(path) {
+    if let Err(error) = fs::remove_file(path)
+        && error.kind() != ErrorKind::NotFound
+    {
         tracing::warn!(%error, path = %path.display(), "could not remove");
     }
 }

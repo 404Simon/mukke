@@ -20,6 +20,13 @@ must_use_candidate = "allow"
 needless_pass_by_value = "allow"
 too_many_lines = "allow"
 unwrap_used = "forbid"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+mem_forget = "deny"
+let_underscore_must_use = "deny"
+map_err_ignore = "deny"
+string_slice = "deny"
 
 [workspace.dependencies]
 axum = "0.8"

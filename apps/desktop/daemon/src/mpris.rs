@@ -57,7 +57,7 @@ fn connect(player: &Player, inputs: &UnboundedSender<Input>) {
     let control = |make: fn() -> Control| {
         let inputs = inputs.clone();
         move |_: &Player| {
-            let _ = inputs.send(Input::Control(make()));
+            inputs.send(Input::Control(make())).ok();
         }
     };
     player.connect_play(control(|| Control::Play));
@@ -73,27 +73,33 @@ fn connect(player: &Player, inputs: &UnboundedSender<Input>) {
     });
     let sender = inputs.clone();
     player.connect_seek(move |_, offset| {
-        let _ = sender.send(Input::Control(Control::SeekBy(offset.as_millis())));
+        sender
+            .send(Input::Control(Control::SeekBy(offset.as_millis())))
+            .ok();
     });
     let sender = inputs.clone();
     player.connect_set_position(move |_, _, position| {
-        let _ = sender.send(Input::Control(Control::SeekTo(position.as_millis())));
+        sender
+            .send(Input::Control(Control::SeekTo(position.as_millis())))
+            .ok();
     });
     let sender = inputs.clone();
     player.connect_set_volume(move |_, volume| {
-        let _ = sender.send(Input::Control(Control::SetVolume(volume)));
+        sender.send(Input::Control(Control::SetVolume(volume))).ok();
     });
     let sender = inputs.clone();
     player.connect_set_shuffle(move |_, on| {
-        let _ = sender.send(Input::Control(Control::SetShuffle(on)));
+        sender.send(Input::Control(Control::SetShuffle(on))).ok();
     });
     let sender = inputs.clone();
     player.connect_set_loop_status(move |_, status| {
-        let _ = sender.send(Input::Control(Control::SetRepeat(match status {
-            LoopStatus::None => RepeatMode::Off,
-            LoopStatus::Track => RepeatMode::One,
-            LoopStatus::Playlist => RepeatMode::All,
-        })));
+        sender
+            .send(Input::Control(Control::SetRepeat(match status {
+                LoopStatus::None => RepeatMode::Off,
+                LoopStatus::Track => RepeatMode::One,
+                LoopStatus::Playlist => RepeatMode::All,
+            })))
+            .ok();
     });
 }
 

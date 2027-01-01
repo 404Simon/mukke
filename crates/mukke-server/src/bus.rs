@@ -31,7 +31,7 @@ impl Bus {
     }
 
     pub fn publish(&self, event: Event) {
-        let _ = self.tx.send(event);
+        self.tx.send(event).ok();
     }
 
     pub fn changed(&self, seq: i64, user_id: Option<Id>) {

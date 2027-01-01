@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::io::SeekFrom;
 use std::path::Path;
 
@@ -12,14 +11,6 @@ use tokio_util::io::ReaderStream;
 use crate::error::ApiError;
 
 pub(crate) const IMMUTABLE: &str = "private, max-age=31536000, immutable";
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
-    }
-    out
-}
 
 pub(crate) fn audio_content_type(format: &str) -> &'static str {
     match format {

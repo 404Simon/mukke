@@ -823,7 +823,11 @@ async fn oversized_message_closes_the_socket() {
     client.drain().await;
 
     let oversized = "x".repeat(4 * 1024 * 1024 + 1);
-    let _ = client.stream.send(WsMessage::Text(oversized.into())).await;
+    client
+        .stream
+        .send(WsMessage::Text(oversized.into()))
+        .await
+        .ok();
 
     client.expect_closed().await;
 }
@@ -1027,11 +1031,12 @@ async fn spawn_at(root: &Path) -> RunningApp {
         .expect("bind");
     let address = listener.local_addr().expect("address");
     let handle = tokio::spawn(async move {
-        let _ = axum::serve(
+        axum::serve(
             listener,
             router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
         )
-        .await;
+        .await
+        .expect("serve");
     });
     RunningApp {
         base_url: format!("http://{address}"),

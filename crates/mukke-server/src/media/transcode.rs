@@ -18,6 +18,7 @@ use tokio::sync::{Notify, mpsc, watch};
 use tokio_stream::Stream;
 use tokio_stream::wrappers::ReceiverStream;
 
+use crate::best_effort;
 use crate::error::ApiError;
 use crate::media::MediaManager;
 use crate::media::file;
@@ -167,7 +168,7 @@ impl MediaManager {
         let read_file = match std::fs::File::open(&temp_path) {
             Ok(file) => file,
             Err(error) => {
-                let _ = std::fs::remove_file(&temp_path);
+                best_effort::remove_file(&temp_path);
                 return Err(error.into());
             }
         };
@@ -274,11 +275,10 @@ async fn run_job(
     let stderr = child.stderr.take();
     let mut writer = tokio::fs::File::from_std(write_file);
     let stderr_task = tokio::spawn(async move {
-        let mut output = Vec::new();
-        if let Some(mut stderr) = stderr {
-            let _ = stderr.read_to_end(&mut output).await;
+        match stderr {
+            Some(stderr) => best_effort::read_text(stderr).await.trim().to_owned(),
+            None => String::new(),
         }
-        String::from_utf8_lossy(&output).trim().to_owned()
     });
     let mut buffer = vec![0u8; 64 * 1024];
     let mut failure: Option<String> = None;
@@ -312,7 +312,7 @@ async fn run_job(
     }
     drop(stdout);
     if cancelled || failure.is_some() {
-        let _ = child.kill().await;
+        best_effort::kill(&mut child).await;
         drop(writer);
         let message = if cancelled {
             "cancelled".to_owned()
@@ -330,7 +330,7 @@ async fn run_job(
         _ = child.wait() => {}
     }
     if cancelled || job.cancelled.load(Ordering::SeqCst) {
-        let _ = child.kill().await;
+        best_effort::kill(&mut child).await;
         drop(writer);
         stderr_task.abort();
         finish_failed(&manager, &job, "cancelled".to_owned());
@@ -392,7 +392,7 @@ fn finish_failed(manager: &Arc<MediaManager>, job: &Arc<TranscodeJob>, message: 
             jobs.remove(&job.key);
         }
     }
-    let _ = std::fs::remove_file(&job.temp_path);
+    best_effort::remove_file(&job.temp_path);
     job.progress
         .send_modify(|progress| progress.done = Some(Err(message)));
 }
@@ -443,7 +443,7 @@ fn streaming_response(
                         continue;
                     }
                     Err(error) => {
-                        let _ = sender.send(Err(error)).await;
+                        sender.send(Err(error)).await.ok();
                         break;
                     }
                 }
@@ -451,7 +451,7 @@ fn streaming_response(
             match current.done {
                 Some(Ok(())) => break,
                 Some(Err(message)) => {
-                    let _ = sender.send(Err(std::io::Error::other(message))).await;
+                    sender.send(Err(std::io::Error::other(message))).await.ok();
                     break;
                 }
                 None => {
@@ -475,9 +475,9 @@ fn streaming_response(
 }
 
 fn touch_access(path: &Path) {
-    if let Ok(file) = std::fs::File::open(path) {
-        let _ =
-            file.set_times(std::fs::FileTimes::new().set_accessed(std::time::SystemTime::now()));
+    let accessed = std::fs::FileTimes::new().set_accessed(std::time::SystemTime::now());
+    if let Err(error) = std::fs::File::open(path).and_then(|file| file.set_times(accessed)) {
+        tracing::warn!(%error, path = %path.display(), "update access time failed");
     }
 }
 
@@ -502,7 +502,7 @@ pub(crate) async fn enforce_limit(manager: &Arc<MediaManager>, remove_parts: boo
                     .extension()
                     .is_some_and(|extension| extension == "part")
             {
-                let _ = std::fs::remove_file(&path);
+                best_effort::remove_file(&path);
                 continue;
             }
             let is_opus = path

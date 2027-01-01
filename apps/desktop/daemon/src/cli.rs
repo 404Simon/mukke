@@ -507,7 +507,7 @@ impl Session {
         let (sender, receiver) = channel();
         let client = Client::connect(move |event| {
             if let Event::Downloads(downloads) = event {
-                let _ = sender.send(downloads);
+                sender.send(downloads).ok();
             }
         })?;
         client.request(Request::Subscribe)?;
@@ -548,7 +548,7 @@ fn follow_status(json: bool) -> Result<()> {
             Event::Playback(_) | Event::Library(_) | Event::Account(_)
         );
         if relevant {
-            let _ = sender.send(());
+            sender.send(()).ok();
         }
     })?;
     client.request(Request::Subscribe)?;

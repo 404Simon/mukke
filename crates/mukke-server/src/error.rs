@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -45,6 +47,13 @@ impl ApiError {
     pub fn internal(message: impl Into<String>) -> Self {
         Self::Internal(anyhow::anyhow!(message.into()))
     }
+}
+
+pub(crate) fn parse_or_bad_request<T: FromStr>(raw: &str, message: &str) -> Result<T, ApiError> {
+    let Ok(value) = raw.parse() else {
+        return Err(ApiError::bad_request(message));
+    };
+    Ok(value)
 }
 
 impl From<sqlx::Error> for ApiError {

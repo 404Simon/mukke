@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::fmt::Write as _;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -14,8 +13,9 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::extract::Viewer;
-use crate::error::ApiError;
+use crate::error::{ApiError, parse_or_bad_request};
 use crate::id::Id;
+use crate::library::hash::hex;
 
 pub mod lyrics;
 pub mod search;
@@ -118,7 +118,7 @@ impl TrackRow {
             sample_rate: self.sample_rate,
             channels: self.channels,
             bitrate: self.bitrate,
-            content_hash: hex_encode(&self.content_hash),
+            content_hash: hex(&self.content_hash),
             artwork_id: self.artwork_id,
             has_lyrics: self.has_lyrics != 0,
             replay_gain: ReplayGain {
@@ -134,14 +134,6 @@ impl TrackRow {
             updated_at: self.updated_at,
         }
     }
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
-    }
-    out
 }
 
 pub fn router() -> OpenApiRouter<AppState> {
@@ -314,10 +306,7 @@ async fn search(
     let q = query.q.ok_or_else(|| ApiError::bad_request("Missing q"))?;
     let limit = match query.limit.as_deref() {
         None => 20,
-        Some(value) => value
-            .parse::<u32>()
-            .map_err(|_| ApiError::bad_request("Invalid limit"))?
-            .min(500),
+        Some(value) => parse_or_bad_request::<u32>(value, "Invalid limit")?.min(500),
     };
     let result = search::search(&state.db.reader, &q, limit).await?;
     Ok(Json(result))

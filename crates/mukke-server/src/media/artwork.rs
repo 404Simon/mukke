@@ -10,7 +10,9 @@ use image::{DynamicImage, ImageReader, Limits};
 use mukke_api::Id;
 
 use crate::app::AppState;
-use crate::error::ApiError;
+use crate::best_effort;
+use crate::error::{ApiError, parse_or_bad_request};
+use crate::library::hash::hex;
 use crate::media::file;
 use crate::media::manager;
 
@@ -20,9 +22,7 @@ const MAX_ASPECT_RATIO: u32 = 4;
 
 fn parse_size(raw: Option<&str>) -> Result<u32, ApiError> {
     let value = raw.unwrap_or("256");
-    let size = value
-        .parse::<u32>()
-        .map_err(|_| ApiError::bad_request("Invalid artwork size"))?;
+    let size = parse_or_bad_request(value, "Invalid artwork size")?;
     match size {
         96 | 256 | 512 | 1024 => Ok(size),
         _ => Err(ApiError::bad_request("Invalid artwork size")),
@@ -39,7 +39,7 @@ fn original_path(artwork_dir: &Path, hash: &[u8], mime: &str) -> Option<PathBuf>
         "image/tiff" => "tif",
         _ => return None,
     };
-    Some(artwork_dir.join(format!("{}.{extension}", file::hex(hash))))
+    Some(artwork_dir.join(format!("{}.{extension}", hex(hash))))
 }
 
 pub(crate) async fn serve(
@@ -56,7 +56,7 @@ pub(crate) async fn serve(
     .fetch_optional(&state.db.reader)
     .await?
     .ok_or_else(|| ApiError::not_found("Artwork not found"))?;
-    let hash = file::hex(&row.hash);
+    let hash = hex(&row.hash);
     let manager = manager(state);
     let cache_path = manager.artwork_cache.join(format!("{hash}-{size}.webp"));
     let etag = format!("\"{hash}-{size}\"");
@@ -132,7 +132,7 @@ fn render(original: &Path, output: &Path, size: u32) -> anyhow::Result<()> {
     let temporary = output.with_extension(format!("webp.{}.part", Id::new()));
     std::fs::write(&temporary, &*encoded)?;
     if let Err(error) = std::fs::rename(&temporary, output) {
-        let _ = std::fs::remove_file(&temporary);
+        best_effort::remove_file(&temporary);
         return Err(error.into());
     }
     Ok(())
