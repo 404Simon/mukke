@@ -2049,7 +2049,7 @@ dependencies = [
 name = "mukke-api"
 version = "0.8.0"
 dependencies = [
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "serde",
  "serde_json",
  "sqlx",
@@ -2070,7 +2070,7 @@ dependencies = [
  "fast_image_resize",
  "futures-core",
  "futures-util",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "image",
  "ipnet",
  "jiff",
