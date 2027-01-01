@@ -190,7 +190,7 @@ async fn rebalance_playlist(
     let mut positions = HashMap::with_capacity(items.len());
     let mut ids = Vec::with_capacity(items.len());
     for item in &items {
-        let position = fractional::between(previous.as_deref(), None);
+        let position = fractional::between(previous.as_deref(), None)?;
         previous = Some(position.clone());
         sqlx::query!(
             "UPDATE playlist_items SET position = ? WHERE id = ?",
@@ -447,7 +447,7 @@ async fn add_items(
             .await?;
             let mut previous = last;
             for _ in 0..count {
-                let key = fractional::between(previous.as_deref(), None);
+                let key = fractional::between(previous.as_deref(), None)?;
                 previous = Some(key.clone());
                 positions.push(key);
             }
@@ -463,7 +463,7 @@ async fn add_items(
             if let Some(mut upper) = first {
                 let mut generated = Vec::with_capacity(count);
                 for _ in 0..count {
-                    let key = fractional::between(None, Some(&upper));
+                    let key = fractional::between(None, Some(&upper))?;
                     upper.clone_from(&key);
                     generated.push(key);
                 }
@@ -472,7 +472,7 @@ async fn add_items(
             } else {
                 let mut previous: Option<String> = None;
                 for _ in 0..count {
-                    let key = fractional::between(previous.as_deref(), None);
+                    let key = fractional::between(previous.as_deref(), None)?;
                     previous = Some(key.clone());
                     positions.push(key);
                 }
@@ -498,7 +498,7 @@ async fn add_items(
             .await?;
             let mut previous = anchor;
             for _ in 0..count {
-                let key = fractional::between(Some(&previous), next.as_deref());
+                let key = fractional::between(Some(&previous), next.as_deref())?;
                 previous.clone_from(&key);
                 positions.push(key);
             }
@@ -622,7 +622,7 @@ async fn move_items(
         .map(|id| existing.get(id).cloned().expect("checked above"))
         .collect();
     for item in &mut moved {
-        let key = fractional::between(previous.as_deref(), next_bound.as_deref());
+        let key = fractional::between(previous.as_deref(), next_bound.as_deref())?;
         item.position.clone_from(&key);
         previous = Some(key);
     }
@@ -1166,7 +1166,7 @@ pub async fn append_tracks(
     let now = now_ms();
     let mut items = Vec::with_capacity(track_ids.len());
     for &track_id in track_ids {
-        let position = fractional::between(previous.as_deref(), None);
+        let position = fractional::between(previous.as_deref(), None)?;
         previous = Some(position.clone());
         items.push(PlaylistItem {
             id: Id::new(),
@@ -1213,7 +1213,7 @@ pub async fn append_tracks(
     Ok(items)
 }
 
-#[allow(clippy::unused_async)]
+#[expect(clippy::unused_async)]
 pub async fn start(_state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }
