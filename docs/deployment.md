@@ -114,7 +114,7 @@ Then import [mukke.json](../docker/monitoring/dashboards/mukke.json) into Grafan
 
 `mukke` plays music in the background and `mukke-desktop` is its window. Closing the window does not stop the music.
 
-The packages are for x86_64. mukke updates together with your system.
+The packages are for x86_64. mukke updates together with your system. On Arch, that needs an AUR helper such as `yay`.
 
 ### Debian 12, Ubuntu 24.04 or newer
 
@@ -129,6 +129,14 @@ sudo apt update && sudo apt install mukke
 ```sh
 sudo dnf config-manager addrepo --from-repofile=https://404simon.github.io/mukke/mukke.repo
 sudo dnf install mukke
+```
+
+### Arch
+
+Install [mukke-bin](https://aur.archlinux.org/packages/mukke-bin) from the AUR:
+
+```sh
+yay -S mukke-bin
 ```
 
 ### Nix

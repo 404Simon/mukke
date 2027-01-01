@@ -2,8 +2,6 @@
 set -euo pipefail
 
 older=$1 newer=$2 version=$3
-export HOME=/root XDG_RUNTIME_DIR=/tmp
-
 serve() {
     rm -rf /repo
     mkdir /repo
@@ -43,13 +41,9 @@ serve "$newer"
 refresh
 upgrade
 test "$(package_version)" = "$version-1"
-mukke --version
 
 install "${extras[@]}"
-status=0
-timeout 10 xvfb-run -a mukke-desktop || status=$?
-test "$status" = 124
-mukke status
+"$(dirname "$0")/smoke.sh" "$version"
 
 remove
 test ! -e /usr/bin/mukke
