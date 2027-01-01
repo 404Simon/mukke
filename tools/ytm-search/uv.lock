@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 
 [[package]]
@@ -176,7 +176,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "ytmusicapi", specifier = "==1.12.1" }]
+requires-dist = [{ name = "ytmusicapi", specifier = "==1.12.5" }]
 
 [[package]]
 name = "requests"
@@ -204,12 +204,12 @@ wheels = [
 
 [[package]]
 name = "ytmusicapi"
-version = "1.12.1"
+version = "1.12.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8a/16/f9737ae3a565abaf2e3d106507272f85e43abff6886fb514a22db3a8adaf/ytmusicapi-1.12.1.tar.gz", hash = "sha256:4e33f424db311ece1b9e5f29a51ade46b0697f6e2f284f8a40bcbd7219772755", size = 529510, upload-time = "2026-06-05T16:36:18.225Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/47/44/9a028621df690790fe9e9dc511bfa7501439367232e6cac08d0cf5a9fcfa/ytmusicapi-1.12.5.tar.gz", hash = "sha256:b31c4b485d47915ef478e46f158dff057f28ca317861b835520e4028ccaad158", size = 687023, upload-time = "2026-12-23T16:29:59.067Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/6d/f7156e7ab9953d09e14ef538de4e92c484169fac19d207b19b9d9eb9c845/ytmusicapi-1.12.1-py3-none-any.whl", hash = "sha256:2a53f6df504b97b93a4d41c804b699b46190207cb9d864fcf4edeb338b1f15d9", size = 108567, upload-time = "2026-06-05T16:36:16.523Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/e6/8a3cd8d47cd0825fc7232c4339b9251285051b0b89656a6db8d16b15fc0a/ytmusicapi-1.12.5-py3-none-any.whl", hash = "sha256:3a73c98667ebbf57dd3d00f3026c531e27cc4b753bf7faf7c7e69236180b60e1", size = 112612, upload-time = "2026-12-23T16:29:57.902Z" },
 ]

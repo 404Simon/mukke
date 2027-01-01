@@ -2,4 +2,4 @@
 name = "mukke-ytm-search"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["ytmusicapi==1.12.1"]
+dependencies = ["ytmusicapi==1.12.5"]
