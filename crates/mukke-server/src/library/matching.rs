@@ -11,12 +11,11 @@ const EDITION_WORDS: [&str; 9] = [
 
 pub fn song_key(title: &str) -> String {
     let mut rest = normalize_name(title);
-    while let Some((start, end)) = rest
-        .match_indices(['(', '['])
-        .filter_map(|(start, _)| Some((start, start + rest[start..].find([')', ']'])? + 1)))
-        .find(|(start, end)| is_edition(&rest[*start..*end]))
-    {
-        rest.replace_range(start..end, "");
+    while let Some(range) = rest.match_indices(['(', '[']).find_map(|(start, _)| {
+        let note = rest.get(start..)?.split_inclusive([')', ']']).next()?;
+        (note.ends_with([')', ']']) && is_edition(note)).then(|| start..start + note.len())
+    }) {
+        rest.replace_range(range, "");
     }
     if let Some((song, note)) = rest.rsplit_once(" - ")
         && is_edition(note)

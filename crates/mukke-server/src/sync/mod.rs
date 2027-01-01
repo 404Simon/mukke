@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::fmt::Write as _;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -23,7 +22,8 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::extract::Viewer;
-use crate::error::ApiError;
+use crate::error::{ApiError, parse_or_bad_request};
+use crate::library::hash::hex;
 use crate::time::now_ms;
 
 const DEFAULT_LIMIT: i64 = 5_000;
@@ -62,16 +62,12 @@ async fn sync(
 ) -> Result<Response, ApiError> {
     let since = query
         .since
-        .ok_or_else(|| ApiError::bad_request("Missing since"))?
-        .parse::<i64>()
-        .map_err(|_| ApiError::bad_request("Invalid since"))?
-        .max(0);
+        .ok_or_else(|| ApiError::bad_request("Missing since"))?;
+    let since = parse_or_bad_request::<i64>(&since, "Invalid since")?.max(0);
     let limit = match query.limit.as_deref() {
         None => DEFAULT_LIMIT,
         Some(value) => {
-            let parsed = value
-                .parse::<i64>()
-                .map_err(|_| ApiError::bad_request("Invalid limit"))?;
+            let parsed = parse_or_bad_request::<i64>(value, "Invalid limit")?;
             if parsed <= 0 {
                 return Err(ApiError::bad_request("Invalid limit"));
             }
@@ -104,9 +100,10 @@ async fn sync(
     let error_tx = tx.clone();
     tokio::spawn(async move {
         if let Err(error) = stream_sync(pool, user_id, since, limit, server_seq, tx).await {
-            let _ = error_tx
+            error_tx
                 .send(Err(std::io::Error::other(error.to_string())))
-                .await;
+                .await
+                .ok();
         }
     });
     Response::builder()
@@ -193,7 +190,7 @@ async fn stream_sync(
             buf.push(b',');
         }
         if let Err(error) = serde_json::to_writer(&mut buf, &change) {
-            let _ = tx.send(Err(std::io::Error::other(error))).await;
+            tx.send(Err(std::io::Error::other(error))).await.ok();
             return Ok(());
         }
         if buf.len() >= 32 * 1024 {
@@ -206,7 +203,7 @@ async fn stream_sync(
     let footer =
         format!("],\"nextSince\":{next_since},\"hasMore\":{has_more},\"serverSeq\":{server_seq}}}");
     buf.extend_from_slice(footer.as_bytes());
-    let _ = tx.send(Ok(buf)).await;
+    tx.send(Ok(buf)).await.ok();
     Ok(())
 }
 
@@ -288,14 +285,6 @@ fn upsert(entity: ChangeEntity, id: String, data: ChangeData) -> Change {
         id,
         data: Some(data),
     }
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(out, "{byte:02x}");
-    }
-    out
 }
 
 pub async fn load_entities(
@@ -442,7 +431,7 @@ async fn load_entities_for(
                         sample_rate: row.sample_rate,
                         channels: row.channels,
                         bitrate: row.bitrate,
-                        content_hash: hex_encode(&row.content_hash),
+                        content_hash: hex(&row.content_hash),
                         artwork_id: row.artwork_id,
                         has_lyrics: row.has_lyrics != 0,
                         replay_gain: ReplayGain {

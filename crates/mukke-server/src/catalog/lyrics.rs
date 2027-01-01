@@ -54,15 +54,15 @@ pub fn parse(body: &str, synced: bool) -> Vec<LyricLine> {
 
 fn leading_tags(line: &str) -> (Vec<&str>, &str) {
     let mut tags = Vec::new();
-    let mut pos = 0;
-    while line[pos..].starts_with('[') {
-        let Some(end) = line[pos + 1..].find(']') else {
-            break;
-        };
-        tags.push(&line[pos + 1..pos + 1 + end]);
-        pos += end + 2;
+    let mut rest = line;
+    while let Some((tag, after)) = rest
+        .strip_prefix('[')
+        .and_then(|inner| inner.split_once(']'))
+    {
+        tags.push(tag);
+        rest = after;
     }
-    (tags, &line[pos..])
+    (tags, rest)
 }
 
 fn parse_timestamp(tag: &str) -> Option<i64> {

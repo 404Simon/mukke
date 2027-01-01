@@ -32,7 +32,7 @@ fn find_item(items: &[QueueItem], id: Id) -> Option<usize> {
 fn shuffle_in_place(items: &mut [QueueItem]) {
     for i in (1..items.len()).rev() {
         let mut bytes = [0u8; 8];
-        let _ = getrandom::fill(&mut bytes);
+        getrandom::fill(&mut bytes).expect("system randomness");
         let range = u64::try_from(i + 1).unwrap_or(u64::MAX);
         let j = usize::try_from(u64::from_le_bytes(bytes) % range).unwrap_or(0);
         items.swap(i, j);

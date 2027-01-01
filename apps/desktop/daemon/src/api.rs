@@ -304,7 +304,7 @@ async fn accept(request: RequestBuilder) -> Result<Response> {
 
 fn header_map(headers: &HashMap<String, String>) -> Result<HeaderMap> {
     let map = HeaderMap::try_from(headers)
-        .map_err(|_| Error::Local("A header has an invalid name or value".to_owned()))?;
+        .map_err(|error| Error::Local(format!("A header is invalid: {error}")))?;
     if map.contains_key(AUTHORIZATION) {
         return Err(Error::Local(
             "mukke already uses the Authorization header".to_owned(),

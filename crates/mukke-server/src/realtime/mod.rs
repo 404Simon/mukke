@@ -118,7 +118,9 @@ pub async fn shutdown(state: &AppState) {
         }
     }
     for receiver in receivers {
-        let _ = tokio::time::timeout(Duration::from_secs(2), receiver).await;
+        tokio::time::timeout(Duration::from_secs(2), receiver)
+            .await
+            .ok();
     }
 }
 
@@ -189,8 +191,14 @@ impl HubInner {
 
     fn broadcast(&self, event: Event) {
         for sender in self.senders() {
-            let _ = sender.try_send(ActorMsg::Bus(event.clone()));
+            forward(&sender, event.clone());
         }
+    }
+}
+
+fn forward(sender: &mpsc::Sender<ActorMsg>, event: Event) {
+    if let Err(mpsc::error::TrySendError::Full(_)) = sender.try_send(ActorMsg::Bus(event)) {
+        tracing::warn!("realtime queue is full, event dropped");
     }
 }
 
@@ -203,10 +211,13 @@ fn spawn_bus_forwarder(mut rx: broadcast::Receiver<Event>, hub: Arc<HubInner>) {
                     user_id: Some(user_id),
                 }) => {
                     if let Some(sender) = hub.lookup(Owner::User(user_id)) {
-                        let _ = sender.try_send(ActorMsg::Bus(Event::Changed {
-                            seq,
-                            user_id: Some(user_id),
-                        }));
+                        forward(
+                            &sender,
+                            Event::Changed {
+                                seq,
+                                user_id: Some(user_id),
+                            },
+                        );
                     }
                 }
                 Ok(event) => hub.broadcast(event),
@@ -279,8 +290,8 @@ async fn run_socket(mut socket: WebSocket, context: SocketContext) {
                         }
                     }
                     Outbound::Logout => {
-                        let _ = socket.send(Message::Text(LOGOUT_FRAME.into())).await;
-                        let _ = socket.send(Message::Close(None)).await;
+                        socket.send(Message::Text(LOGOUT_FRAME.into())).await.ok();
+                        socket.send(Message::Close(None)).await.ok();
                         break;
                     }
                 }
@@ -357,10 +368,12 @@ async fn run_socket(mut socket: WebSocket, context: SocketContext) {
                 .await
                 .is_ok()
             {
-                let _ = ack_rx.await;
+                ack_rx.await.ok();
             }
         };
-        let _ = tokio::time::timeout(Duration::from_secs(2), disconnect).await;
+        tokio::time::timeout(Duration::from_secs(2), disconnect)
+            .await
+            .ok();
     }
 }
 
@@ -549,7 +562,7 @@ impl UserActor {
                     }
                     let acks = std::mem::take(&mut self.pending_acks);
                     for ack in acks {
-                        let _ = ack.send(());
+                        ack.send(()).ok();
                     }
                 }
             }
@@ -605,7 +618,7 @@ impl UserActor {
             if persist_tx.send(message).await.is_ok()
                 && let Some(receiver) = ack_rx
             {
-                let _ = receiver.await;
+                receiver.await.ok();
             }
         }
         self.dirty = false;
@@ -749,7 +762,7 @@ impl UserActor {
         .fetch_optional(&self.db.reader)
         .await;
         let Ok(Some(device)) = device else {
-            let _ = new.tx.try_send(Outbound::Logout);
+            new.tx.try_send(Outbound::Logout).ok();
             return;
         };
         let conn_id = new.conn_id;
@@ -1327,7 +1340,7 @@ async fn persist_task(db: Arc<Db>, user_id: Id, mut rx: mpsc::Receiver<PersistMs
             tracing::warn!(%error, "failed to persist playback session");
         }
         if let Some(ack) = message.ack {
-            let _ = ack.send(());
+            ack.send(()).ok();
         }
     }
 }

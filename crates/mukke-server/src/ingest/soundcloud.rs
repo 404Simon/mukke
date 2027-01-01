@@ -409,7 +409,7 @@ async fn run_job(
         }
     };
     store::delete_job(state, job_id).await?;
-    let _ = tokio::fs::remove_dir_all(runner::job_directory(state, job_id)).await;
+    runner::remove_job_dir(state, job_id);
     state.bus.publish(Event::JobRemoved {
         user_id: owner,
         id: job_id,

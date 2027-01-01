@@ -16,7 +16,7 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::auth::extract::UserAuth;
 use crate::changes;
-use crate::error::ApiError;
+use crate::error::{ApiError, parse_or_bad_request};
 use crate::id::Id;
 use crate::time::{DAY_MS, now_ms};
 
@@ -898,24 +898,16 @@ fn parse_limit(raw: Option<&str>) -> Result<u32, ApiError> {
     let Some(raw) = raw.filter(|value| !value.is_empty()) else {
         return Ok(DEFAULT_LIMIT);
     };
-    raw.parse::<u32>()
-        .map(|limit| limit.min(MAX_LIMIT))
-        .map_err(|_| ApiError::bad_request("Invalid limit"))
+    parse_or_bad_request::<u32>(raw, "Invalid limit").map(|limit| limit.min(MAX_LIMIT))
 }
 
 fn parse_cursor(raw: &str) -> Result<(i64, Option<Id>), ApiError> {
     if let Some((timestamp, id)) = raw.split_once(':') {
-        let timestamp = timestamp
-            .parse::<i64>()
-            .map_err(|_| ApiError::bad_request("Invalid cursor"))?;
-        let id = id
-            .parse::<Id>()
-            .map_err(|_| ApiError::bad_request("Invalid cursor"))?;
+        let timestamp = parse_or_bad_request(timestamp, "Invalid cursor")?;
+        let id = parse_or_bad_request(id, "Invalid cursor")?;
         Ok((timestamp, Some(id)))
     } else {
-        let timestamp = raw
-            .parse::<i64>()
-            .map_err(|_| ApiError::bad_request("Invalid cursor"))?;
+        let timestamp = parse_or_bad_request(raw, "Invalid cursor")?;
         Ok((timestamp, None))
     }
 }

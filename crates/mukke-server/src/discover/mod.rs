@@ -20,6 +20,7 @@ use utoipa_axum::routes;
 
 use crate::app::AppState;
 use crate::auth::extract::UserAuth;
+use crate::best_effort;
 use crate::error::ApiError;
 use crate::ingest::{self, user_id};
 use crate::media::file;
@@ -473,8 +474,7 @@ async fn dismiss_suggestion(
     Path(id): Path<Id>,
 ) -> Result<StatusCode, ApiError> {
     let suggestion = answer(&state, user_id(&auth)?, id, "dismissed").await?;
-    let _ =
-        tokio::fs::remove_file(preview_path(&state.paths.previews(), &suggestion.preview)).await;
+    best_effort::remove_file(&preview_path(&state.paths.previews(), &suggestion.preview));
     Ok(StatusCode::NO_CONTENT)
 }
 

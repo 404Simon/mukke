@@ -67,23 +67,24 @@ pub(crate) fn init() {
         DeviceClient::Desktop,
         DeviceClient::Android,
     ] {
-        let _ = metrics::gauge!("mukke_open_sockets", "client" => client.as_str());
-        let _ = metrics::gauge!("mukke_listeners", "client" => client.as_str());
+        metrics::gauge!("mukke_open_sockets", "client" => client.as_str()).increment(0.0);
+        metrics::gauge!("mukke_listeners", "client" => client.as_str()).increment(0.0);
     }
     for completed in ["true", "false"] {
-        let _ = metrics::counter!("mukke_plays_total", "completed" => completed);
+        metrics::counter!("mukke_plays_total", "completed" => completed).increment(0);
     }
-    let _ = metrics::counter!("mukke_played_milliseconds_total");
+    metrics::counter!("mukke_played_milliseconds_total").increment(0);
     for status in [
         IngestStatus::Done,
         IngestStatus::Failed,
         IngestStatus::Duplicate,
         IngestStatus::Cancelled,
     ] {
-        let _ = metrics::counter!("mukke_ingest_jobs_finished_total", "status" => status.as_str());
+        metrics::counter!("mukke_ingest_jobs_finished_total", "status" => status.as_str())
+            .increment(0);
     }
     for cache in ["hit", "miss"] {
-        let _ = metrics::counter!("mukke_transcode_requests_total", "cache" => cache);
+        metrics::counter!("mukke_transcode_requests_total", "cache" => cache).increment(0);
     }
 }
 
@@ -319,5 +320,5 @@ pub(crate) fn render() -> Result<Response, ApiError> {
         )
         .header(header::CACHE_CONTROL, "no-store")
         .body(Body::from(handle.render()))
-        .map_err(|_| ApiError::internal("metrics unavailable"))
+        .map_err(|error| ApiError::Internal(error.into()))
 }

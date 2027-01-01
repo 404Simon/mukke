@@ -27,7 +27,7 @@ use utoipa_axum::routes;
 use crate::app::AppState;
 use crate::auth::extract::UserAuth;
 use crate::bus::Event;
-use crate::error::ApiError;
+use crate::error::{ApiError, parse_or_bad_request};
 use crate::id::Id;
 use crate::library::matching;
 
@@ -320,7 +320,8 @@ async fn read_text(field: &mut axum::extract::multipart::Field<'_>) -> Result<St
         }
         text.extend_from_slice(&chunk);
     }
-    String::from_utf8(text).map_err(|_| ApiError::bad_request("Text field is not UTF-8"))
+    String::from_utf8(text)
+        .map_err(|error| ApiError::bad_request(format!("Text field is not UTF-8: {error}")))
 }
 
 async fn drain_field(field: &mut axum::extract::multipart::Field<'_>) -> Result<(), ApiError> {
@@ -408,10 +409,7 @@ async fn upload(
                     let text = read_text(&mut field).await?;
                     let text = text.trim();
                     if !text.is_empty() {
-                        playlist_id = Some(
-                            text.parse::<Id>()
-                                .map_err(|_| ApiError::bad_request("Invalid playlistId"))?,
-                        );
+                        playlist_id = Some(parse_or_bad_request(text, "Invalid playlistId")?);
                     }
                 }
                 "force" => {
@@ -434,7 +432,7 @@ async fn upload(
     }
     .await;
     if let Err(error) = result {
-        let _ = std::fs::remove_dir_all(&job_dir);
+        runner::remove_job_dir(&state, job_id);
         return Err(error);
     }
     let titles = uploaded_titles;
@@ -455,7 +453,7 @@ async fn upload(
     )
     .await
     {
-        let _ = std::fs::remove_dir_all(&job_dir);
+        runner::remove_job_dir(&state, job_id);
         return Err(ApiError::from(error));
     }
     let job = store::load_job(&state, job_id)
@@ -477,12 +475,8 @@ fn parse_cursor(raw: &str) -> Result<(i64, Id), ApiError> {
     let (timestamp, id) = raw
         .split_once(':')
         .ok_or_else(|| ApiError::bad_request("Invalid cursor"))?;
-    let timestamp = timestamp
-        .parse::<i64>()
-        .map_err(|_| ApiError::bad_request("Invalid cursor"))?;
-    let id = id
-        .parse::<Id>()
-        .map_err(|_| ApiError::bad_request("Invalid cursor"))?;
+    let timestamp = parse_or_bad_request(timestamp, "Invalid cursor")?;
+    let id = parse_or_bad_request(id, "Invalid cursor")?;
     Ok((timestamp, id))
 }
 
@@ -618,8 +612,7 @@ async fn cancel_job(
     match job.status {
         IngestStatus::Queued => {
             store::cancel_open_items(&state, id).await?;
-            let dir = runner::job_directory(&state, id);
-            let _ = std::fs::remove_dir_all(dir);
+            runner::remove_job_dir(&state, id);
             store::finish_job(
                 &state,
                 id,
@@ -642,8 +635,7 @@ async fn cancel_job(
                 cancel.cancel();
             } else {
                 store::cancel_open_items(&state, id).await?;
-                let dir = runner::job_directory(&state, id);
-                let _ = std::fs::remove_dir_all(dir);
+                runner::remove_job_dir(&state, id);
                 store::finish_job(
                     &state,
                     id,
@@ -666,7 +658,7 @@ async fn cancel_job(
 }
 
 fn remove_finished(state: &AppState, owner: Id, id: Id) {
-    let _ = std::fs::remove_dir_all(runner::job_directory(state, id));
+    runner::remove_job_dir(state, id);
     state.bus.publish(Event::JobRemoved { user_id: owner, id });
 }
 

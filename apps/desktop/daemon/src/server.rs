@@ -72,7 +72,7 @@ async fn converse(stream: UnixStream, inputs: UnboundedSender<Input>) {
         };
         let replies = lines.clone();
         let reply = move |result| {
-            let _ = replies.send(encode(&Frame::Reply { id, result }));
+            replies.send(encode(&Frame::Reply { id, result })).ok();
         };
         let input = if matches!(request, Request::Subscribe) {
             reply(Ok(Response::Done));

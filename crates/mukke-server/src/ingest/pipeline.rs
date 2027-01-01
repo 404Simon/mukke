@@ -9,6 +9,7 @@ use sqlx::Connection;
 use tokio::time::sleep;
 
 use crate::app::AppState;
+use crate::best_effort;
 use crate::error::ApiError;
 use crate::library;
 use crate::library::layout;
@@ -795,7 +796,7 @@ async fn normalize_downloaded(
     }
     std::fs::rename(&temp, &output).map_err(|error| JobError::Failed(error.to_string()))?;
     if path != output {
-        let _ = std::fs::remove_file(path);
+        best_effort::remove_file(path);
     }
     Ok(output)
 }
@@ -1511,7 +1512,7 @@ fn move_into_place(source: &Path, destination: &Path) -> anyhow::Result<()> {
     }
     std::fs::copy(source, destination)
         .with_context(|| format!("copy {} to {}", source.display(), destination.display()))?;
-    let _ = std::fs::remove_file(source);
+    best_effort::remove_file(source);
     Ok(())
 }
 
@@ -1560,14 +1561,8 @@ async fn append_playlist(
             }
             Ok(())
         }
-        Err(sqlx::Error::RowNotFound) => {
-            let _ = tx.rollback().await;
-            Ok(())
-        }
-        Err(error) => {
-            let _ = tx.rollback().await;
-            Err(JobError::Failed(error.to_string()))
-        }
+        Err(sqlx::Error::RowNotFound) => Ok(()),
+        Err(error) => Err(JobError::Failed(error.to_string())),
     }
 }
 

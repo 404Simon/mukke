@@ -76,6 +76,5 @@ pub async fn dummy_hash() -> anyhow::Result<String> {
         return Ok(hash.clone());
     }
     let hash = hash_password("mukke-dummy-password").await?;
-    let _ = DUMMY.set(hash.clone());
-    Ok(hash)
+    Ok(DUMMY.get_or_init(|| hash).clone())
 }

@@ -10,7 +10,8 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::app::AppState;
 use crate::bus::Event;
 use crate::error::ApiError;
-use crate::media::{MediaManager, file, pcm};
+use crate::library::hash::hex;
+use crate::media::{MediaManager, pcm};
 use crate::ops::eternal_core_version;
 
 pub(crate) const MAX_DURATION_MS: i64 = pcm::MAX_SECONDS as i64 * 1000;
@@ -89,7 +90,7 @@ async fn next_missing(
     .ok()?;
     let version = eternal_core_version();
     for track in tracks {
-        let name = cache_name(&file::hex(&track.content_hash), &version, None);
+        let name = cache_name(&hex(&track.content_hash), &version, None);
         if attempted.contains(&name) {
             continue;
         }

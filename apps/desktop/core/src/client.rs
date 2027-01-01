@@ -70,7 +70,7 @@ impl Client {
     pub fn request(&self, request: Request) -> Result<Response> {
         let (sender, receiver) = mpsc::channel();
         self.send(request, move |answer| {
-            let _ = sender.send(answer);
+            sender.send(answer).ok();
         })?;
         receiver
             .recv()

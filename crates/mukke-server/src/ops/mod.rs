@@ -123,7 +123,7 @@ pub(crate) async fn shutdown_requested_future() {
     if *receiver.borrow() {
         return;
     }
-    let _ = receiver.wait_for(|requested| *requested).await;
+    receiver.wait_for(|requested| *requested).await.ok();
 }
 
 fn begin_shutdown() {
@@ -163,7 +163,9 @@ pub async fn wait_for_signal() {
             return;
         }
     }
-    let _ = tokio::signal::ctrl_c().await;
+    if let Err(error) = tokio::signal::ctrl_c().await {
+        tracing::error!(%error, "cannot listen for the stop signal");
+    }
 }
 
 pub async fn shutdown(state: &AppState) {

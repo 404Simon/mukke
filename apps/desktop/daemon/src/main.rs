@@ -77,7 +77,7 @@ fn run_daemon() -> Result<()> {
                 _ = terminated.recv() => {}
                 _ = tokio::signal::ctrl_c() => {}
             }
-            let _ = inputs.send(Input::Quit { successor: None });
+            inputs.send(Input::Quit { successor: None }).ok();
         });
         let successor = daemon.run(receiver, playing).await;
         std::fs::remove_file(paths::socket()?)?;

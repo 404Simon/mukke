@@ -68,11 +68,12 @@ impl IngestApp {
             .expect("bind");
         let address = listener.local_addr().expect("address");
         let handle = tokio::spawn(async move {
-            let _ = axum::serve(
+            axum::serve(
                 listener,
                 router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
             )
-            .await;
+            .await
+            .expect("serve");
         });
         Self {
             base_url: format!("http://{address}"),

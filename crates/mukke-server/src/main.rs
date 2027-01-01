@@ -75,13 +75,13 @@ async fn serve(mock: bool) -> anyhow::Result<()> {
             router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
         )
         .with_graceful_shutdown(async move {
-            let _ = shutdown_rx.await;
+            shutdown_rx.await.ok();
         })
         .await
         .context("serve")
     });
     ops::wait_for_signal().await;
-    let _ = shutdown_tx.send(());
+    shutdown_tx.send(()).ok();
     ops::shutdown(&state).await;
     match tokio::time::timeout(std::time::Duration::from_secs(5), server).await {
         Ok(Ok(Ok(()))) => Ok(()),

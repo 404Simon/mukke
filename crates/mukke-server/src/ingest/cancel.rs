@@ -14,7 +14,7 @@ impl Cancel {
     }
 
     pub fn cancel(&self) {
-        let _ = self.tx.send(true);
+        self.tx.send(true).ok();
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -26,7 +26,7 @@ impl Cancel {
         if *rx.borrow() {
             return;
         }
-        let _ = rx.wait_for(|value| *value).await;
+        rx.wait_for(|value| *value).await.ok();
     }
 }
 
