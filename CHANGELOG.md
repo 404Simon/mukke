@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/404Simon/mukke/compare/v0.9.0...v0.9.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **analyser:** return to CUDA 12 ([48ceb9c](https://github.com/404Simon/mukke/commit/48ceb9c87ee8784ff133024333345f9c50b1f64d))
+
 ## [0.9.0](https://github.com/404Simon/mukke/compare/v0.8.0...v0.9.0) (2027-01-01)
 
 
