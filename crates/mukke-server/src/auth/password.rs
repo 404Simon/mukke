@@ -2,7 +2,8 @@ use std::sync::OnceLock;
 
 use anyhow::Context;
 use argon2::Argon2;
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::phc::PasswordHash;
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use tokio::sync::Semaphore;
 
 pub const MIN_PASSWORD_LENGTH: usize = 10;
@@ -37,12 +38,8 @@ async fn in_hash_slot<T: Send + 'static>(
 }
 
 fn hash_blocking(password: &str) -> anyhow::Result<String> {
-    let mut salt_bytes = [0u8; 16];
-    getrandom::fill(&mut salt_bytes).context("system randomness")?;
-    let salt =
-        SaltString::encode_b64(&salt_bytes).map_err(|error| anyhow::anyhow!("salt: {error}"))?;
     Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+        .hash_password(password.as_bytes())
         .map(|hash| hash.to_string())
         .map_err(|error| anyhow::anyhow!("hash password: {error}"))
 }
@@ -59,7 +56,7 @@ fn verify_blocking(password: &str, hash: &str) -> anyhow::Result<bool> {
     };
     match Argon2::default().verify_password(password.as_bytes(), &parsed) {
         Ok(()) => Ok(true),
-        Err(argon2::password_hash::Error::Password) => Ok(false),
+        Err(argon2::password_hash::Error::PasswordInvalid) => Ok(false),
         Err(error) => Err(anyhow::anyhow!("verify password: {error}")),
     }
 }

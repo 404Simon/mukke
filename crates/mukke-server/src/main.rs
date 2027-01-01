@@ -2,10 +2,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Context;
-use argon2::Argon2;
-use argon2::password_hash::{PasswordHasher, SaltString};
 use mukke_api::entities::UserRole;
 use mukke_server::app::{self, AppState, Paths};
+use mukke_server::auth::password::hash_password;
 use mukke_server::bus::Bus;
 use mukke_server::config::Config;
 use mukke_server::db::Db;
@@ -105,14 +104,7 @@ async fn dev_seed() -> anyhow::Result<()> {
         .fetch_optional(&mut *writer)
         .await?;
     if exists.is_none() {
-        let mut salt_bytes = [0u8; 16];
-        getrandom::fill(&mut salt_bytes).context("system randomness")?;
-        let salt = SaltString::encode_b64(&salt_bytes)
-            .map_err(|error| anyhow::anyhow!("salt: {error}"))?;
-        let hash = Argon2::default()
-            .hash_password(b"dev", &salt)
-            .map_err(|error| anyhow::anyhow!("hash password: {error}"))?
-            .to_string();
+        let hash = hash_password("dev").await?;
         let now = now_ms();
         let id = Id::new();
         sqlx::query!(

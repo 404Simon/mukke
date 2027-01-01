@@ -24,7 +24,7 @@ use crate::id::Id;
 use crate::time::now_ms;
 
 pub mod extract;
-mod password;
+pub mod password;
 mod pins;
 mod rate_limit;
 

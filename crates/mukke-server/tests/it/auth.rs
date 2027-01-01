@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use argon2::Argon2;
-use argon2::password_hash::{PasswordHasher, SaltString};
+use argon2::password_hash::PasswordHasher;
 use common::TestApp;
 use mukke_api::Id;
 use mukke_api::entities::UserRole;
@@ -26,17 +26,19 @@ fn track_url(app: &TestApp) -> String {
 }
 
 fn password_hash(password: &str) -> String {
-    let salt = SaltString::encode_b64(&[7u8; 16]).expect("salt");
     Argon2::default()
-        .hash_password(password.as_bytes(), &salt)
+        .hash_password(password.as_bytes())
         .expect("hash")
         .to_string()
 }
 
 async fn seed_user(app: &TestApp, username: &str, password: &str, role: UserRole) -> Id {
+    seed_user_with_hash(app, username, &password_hash(password), role).await
+}
+
+async fn seed_user_with_hash(app: &TestApp, username: &str, hash: &str, role: UserRole) -> Id {
     let id = Id::new();
     let now = now_ms();
-    let hash = password_hash(password);
     let mut writer = app.state.db.writer.lock().await;
     sqlx::query!(
         "INSERT INTO users (id, username, password_hash, role, created_at, updated_at)
@@ -86,6 +88,17 @@ fn cookie_token(headers: &HeaderMap) -> String {
         .and_then(|pair| pair.strip_prefix("mukke_session="))
         .expect("cookie value")
         .to_owned()
+}
+
+#[tokio::test]
+async fn argon2_0_5_hash_still_logs_in() {
+    let app = TestApp::spawn().await;
+    let hash = "$argon2id$v=19$m=19456,t=2,p=1$BwcHBwcHBwcHBwcHBwcHBw$WLRGUa13/B3MXznFse33FId4O++DaYL6ulYUMEhpRqE";
+    seed_user_with_hash(&app, "veteran", hash, UserRole::User).await;
+    let accepted = login(&app, "veteran", "correct horse battery", "desktop").await;
+    assert_eq!(accepted.status(), 200);
+    let rejected = login(&app, "veteran", "wrong horse battery", "desktop").await;
+    assert_eq!(rejected.status(), 401);
 }
 
 #[tokio::test]
