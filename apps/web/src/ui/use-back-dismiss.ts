@@ -100,8 +100,7 @@ export function useBackDismiss(open: boolean, close: () => void): void {
       releaseTimerRef.current = null;
     } else if (!pushedRef.current) {
       const state: unknown = history.state;
-      const base =
-        state !== null && typeof state === "object" ? (state as object) : {};
+      const base = state !== null && typeof state === "object" ? state : {};
       history.pushState({ ...base, mukkeOverlay: id }, "");
       pushedRef.current = true;
       overlayStack.push(id);

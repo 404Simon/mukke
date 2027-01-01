@@ -19,8 +19,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../api/client", () => ({
   api: {
-    GET: (...args: unknown[]) => mocks.get(...args),
-    POST: (...args: unknown[]) => mocks.post(...args),
+    GET: mocks.get,
+    POST: mocks.post,
   },
   unwrap: async (result: unknown) => {
     const resolved = (await result) as { data?: unknown; error?: unknown };

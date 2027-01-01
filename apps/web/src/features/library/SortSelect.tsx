@@ -9,7 +9,7 @@ export function SortSelect<T extends string>({
   className,
 }: {
   value: T;
-  options: Record<T, string>;
+  options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   label: string;
   testId?: string;
@@ -21,9 +21,9 @@ export function SortSelect<T extends string>({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {(Object.keys(options) as T[]).map((option) => (
-          <SelectItem key={option} value={option}>
-            {options[option]}
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
           </SelectItem>
         ))}
       </SelectContent>

@@ -136,7 +136,7 @@ test(
     const audioUrl = makeTinyWaveUrl();
     const context = new AudioContext({ sampleRate: SAMPLE_RATE });
     const generator = new OfflineAudioContext(CHANNELS, 1, SAMPLE_RATE);
-    context.decodeAudioData = (() => Promise.resolve(makeBeatBuffer(generator))) as AudioContext["decodeAudioData"];
+    context.decodeAudioData = () => Promise.resolve(makeBeatBuffer(generator));
     const controller = new LocalController({
       api: makeApi(ids, audioUrl),
       context,

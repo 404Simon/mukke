@@ -324,7 +324,7 @@ function PlaybackSection() {
           items={{ auto: "Auto", track: "Track", album: "Album", off: "Off" }}
           value={preferences.replayGain}
           onValueChange={(value) => {
-            if (typeof value === "string") save({ replayGain: value as ReplayGainMode });
+            if (value !== null) save({ replayGain: value });
           }}
         >
           <SelectTrigger aria-label="ReplayGain mode" className="w-full">

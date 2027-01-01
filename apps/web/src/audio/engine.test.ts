@@ -400,7 +400,7 @@ describe("local track metadata", () => {
       likes: [],
     });
     const fetchImpl = vi.fn(() => Promise.reject(new Error("network must not be used")));
-    const api = new HttpAudioApi("/api/v1", fetchImpl as unknown as typeof fetch);
+    const api = new HttpAudioApi("/api/v1", fetchImpl);
     await expect(api.fetchTrack("stored")).resolves.toEqual(seeded);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
@@ -496,17 +496,14 @@ describe("connect session controller", () => {
       type: T,
       handler: (frame: Extract<ServerFrame, { t: T }>) => void,
     ): () => void {
-      let set = this.handlers.get(type);
-      if (set === undefined) {
-        set = new Set();
-        this.handlers.set(type, set);
-      }
+      const set = this.handlers.get(type) ?? new Set();
+      this.handlers.set(type, set);
       const wrapped = (frame: ServerFrame) => {
         if (frame.t === type) handler(frame as Extract<ServerFrame, { t: T }>);
       };
       set.add(wrapped);
       return () => {
-        set?.delete(wrapped);
+        set.delete(wrapped);
       };
     }
 
@@ -564,7 +561,7 @@ describe("connect session controller", () => {
   };
 
   function welcome(session: typeof remoteSession | (Omit<typeof remoteSession, "activeDeviceId"> & { activeDeviceId: null })): ServerFrame {
-    return { t: "welcome", serverTime: Date.now(), session, devices: [], serverSeq: 0 } as ServerFrame;
+    return { t: "welcome", serverTime: Date.now(), session, devices: [], serverSeq: 0 };
   }
 
   test("a transfer is confirmed once the audio plays", () => {

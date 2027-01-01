@@ -169,7 +169,7 @@ class FakeResizeObserver {
   trigger(width: number): void {
     this.callback(
       [{ contentRect: { width } }] as unknown as ResizeObserverEntry[],
-      this as unknown as ResizeObserver,
+      this,
     );
   }
 }
@@ -273,7 +273,7 @@ describe("paused rAF loops", () => {
   });
 
   test("LyricsPanel schedules no rAF while paused", async () => {
-    const { LyricsPanel } = await import("./LyricsPanel");
+    const { default: LyricsPanel } = await import("./LyricsPanel");
     const view = render(<LyricsPanel />);
     await act(async () => {
       await Promise.resolve();
@@ -315,7 +315,7 @@ describe("compact player bar", () => {
     const bar = view.querySelector<HTMLElement>('[data-testid="player-bar-component"]');
     expect(bar?.dataset.compact).toBe("true");
     expect(view.querySelector('[data-testid="player-progress-line"]')).not.toBeNull();
-    if (bar === null || bar === undefined) return;
+    if (bar === null) return;
     const content = bar.children[0] as HTMLElement;
     content.animate = vi.fn(() => ({ finished: Promise.resolve() }) as unknown as Animation);
 

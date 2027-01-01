@@ -10,12 +10,12 @@ import { FilterInput } from "./FilterInput";
 import { filterAlbums } from "./logic";
 import { SortSelect } from "./SortSelect";
 
-const SORTS: Record<AlbumSort, string> = {
-  title: "Title",
-  artist: "Artist",
-  year: "Year",
-  added: "Date added",
-};
+const SORTS: readonly { value: AlbumSort; label: string }[] = [
+  { value: "title", label: "Title" },
+  { value: "artist", label: "Artist" },
+  { value: "year", label: "Year" },
+  { value: "added", label: "Date added" },
+];
 
 export function AlbumsPage() {
   const [sort, setSort] = useState<AlbumSort>("title");

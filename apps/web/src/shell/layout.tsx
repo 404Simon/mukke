@@ -14,6 +14,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { logout, useSession } from "../data/session";
 import { useSyncStatus } from "../data/sync";
 import { takeOverDevice, useDeviceLock } from "../data/ws";
+import { useSimilarityAvailable } from "../features/library/similar";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { pillClass, pillGroupClass } from "../ui/tabs";
@@ -36,7 +37,10 @@ const CommandPalette = lazy(() => import("./command-palette"));
 
 function RightPanel() {
   const open = useShellUi((state) => state.rightPanelOpen);
-  const panels = useRegistry((state) => state.rightPanels).filter(({ useVisible }) => useVisible?.() ?? true);
+  const similarity = useSimilarityAvailable();
+  const panels = useRegistry((state) => state.rightPanels).filter(
+    (panel) => similarity || panel.needsSimilarity !== true,
+  );
   const activeName = useShellUi((state) => state.activeRightTab);
   const openRightPanel = useShellUi((state) => state.openRightPanel);
   const closeRightPanel = useShellUi((state) => state.closeRightPanel);

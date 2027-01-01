@@ -47,7 +47,7 @@ export function transitionTypes({ fromLocation, toLocation, pathChanged }: Locat
   const skip = animatedByBrowser;
   animatedByBrowser = false;
   if (skip || !pathChanged || fromLocation === undefined) return false;
-  const back = (toLocation.state.__TSR_index ?? 0) < (fromLocation.state.__TSR_index ?? 0);
+  const back = toLocation.state.__TSR_index < fromLocation.state.__TSR_index;
   if (isTab((back ? fromLocation : toLocation).pathname)) return ["tab"];
   return [back ? "back" : "forward"];
 }

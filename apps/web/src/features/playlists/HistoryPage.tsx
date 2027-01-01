@@ -31,6 +31,7 @@ import { formatCount, formatDuration, formatLongDuration } from "./format";
 import { groupHistory, type HistoryRow } from "./history-utils";
 import { GuestEmpty, useIsGuest } from "./PageBits";
 import { playTracks } from "./playback";
+import { closestElement } from "../../ui/utils";
 
 const HISTORY_PAGE_SIZE = 100;
 const DAY_HEADER_HEIGHT = 60;
@@ -138,7 +139,7 @@ function HistoryPanel() {
         <ContextMenuTrigger
           className="block"
           onContextMenu={(event) => {
-            const row = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+            const row = closestElement(event.target, "[data-track-id]");
             if (row?.dataset.trackId === undefined) event.preventDefault();
             else setMenuTrackId(row.dataset.trackId);
           }}

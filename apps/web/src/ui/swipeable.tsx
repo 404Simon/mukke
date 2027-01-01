@@ -123,7 +123,7 @@ export function Swipeable({
     }
     const action = actionFor(distance);
     const armed = action !== undefined && Math.abs(distance) >= ARM_PX;
-    if (armed && !swipe.armed) navigator.vibrate?.(8);
+    if (armed && !swipe.armed && "vibrate" in navigator) navigator.vibrate(8);
     swipe.armed = armed;
     root.dataset.swipe = distance > 0 ? "right" : "left";
     root.toggleAttribute("data-armed", armed);

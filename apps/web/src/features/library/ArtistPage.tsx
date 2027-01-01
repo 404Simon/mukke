@@ -56,7 +56,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
     };
   }, [artistId]);
 
-  useRegisterCommands(
+  const pageCommands = useMemo(
     () => {
       if (artist === undefined) return [];
       const commands = [
@@ -91,6 +91,7 @@ export function ArtistPage({ artistId }: { artistId: string }) {
     },
     [artist, trackIds, guest, liked, artistId],
   );
+  useRegisterCommands(pageCommands);
 
   if (artist === undefined) {
     return (

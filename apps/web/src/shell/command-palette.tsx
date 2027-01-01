@@ -212,10 +212,10 @@ export default function CommandPalette() {
     return result;
   }, [query, commands, storeVersion, closePalette, router]);
 
+  const firstItem = rows.findIndex((row) => row.type === "item");
   useEffect(() => {
-    const first = rows.findIndex((row) => row.type === "item");
-    setActiveIndex(first);
-  }, [query, rows.length]);
+    setActiveIndex(firstItem);
+  }, [query, rows.length, firstItem]);
 
   const virtualizer = useVirtualizer({
     count: rows.length,

@@ -133,7 +133,7 @@ describe("theme", () => {
 
   test("stores the chosen mode and toggles the dark class", () => {
     const original = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
+    window.matchMedia = (query: string) => ({
       matches: false,
       media: query,
       onchange: null,
@@ -142,7 +142,7 @@ describe("theme", () => {
       addListener: () => undefined,
       removeListener: () => undefined,
       dispatchEvent: () => false,
-    })) as unknown as typeof window.matchMedia;
+    });
     initTheme();
     useTheme.getState().setMode("dark");
     expect(localStorage.getItem("mukke-theme")).toBe("dark");

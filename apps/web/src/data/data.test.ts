@@ -277,7 +277,7 @@ describe("committed snapshot", () => {
         { entity: "playlist", op: "delete", id: "p2" },
       ],
     });
-    const names = () => store.committed("playlists").map((item) => item.name).sort();
+    const names = () => store.committed("playlists").flatMap((item) => ("name" in item ? item.name : [])).sort();
     expect(names()).toEqual(["Focus", "Road trip"]);
     store.applyChanges([change("playlist", "upsert", "p3", playlist("p3", "New"))]);
     expect(names()).toEqual(["Focus", "New", "Road trip"]);
@@ -340,7 +340,7 @@ describe("hydration", () => {
     liveStore.clear();
   });
 
-  test.skipIf(!import.meta.env.MUKKE_BUDGETS)("budget: answers a keystroke over 20,000 tracks in under 8 ms", () => {
+  test.skipIf(import.meta.env.MUKKE_BUDGETS === undefined)("budget: answers a keystroke over 20,000 tracks in under 8 ms", () => {
     const store = liveStore;
     store.clear();
     const artists: Artist[] = [];

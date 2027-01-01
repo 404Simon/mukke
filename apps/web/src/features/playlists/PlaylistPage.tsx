@@ -35,7 +35,7 @@ import { EmptyState } from "../../ui/empty-state";
 import { Page } from "../../ui/page";
 import { Spinner } from "../../ui/spinner";
 import { useArtworkTone } from "../../ui/tone";
-import { cn } from "../../ui/utils";
+import { closestElement, cn } from "../../ui/utils";
 import { VirtualList } from "../../ui/virtual-list";
 import { CollectionHeader, Dot, titleSize } from "../library/CollectionHeader";
 import { SelectionBar } from "../library/SelectionBar";
@@ -356,7 +356,7 @@ export function PlaylistPage({ playlistId }: { playlistId: string }) {
             <ContextMenuTrigger
               className="relative block"
               onContextMenu={(event) => {
-                const row = (event.target as HTMLElement).closest<HTMLElement>("[data-item-id]");
+                const row = closestElement(event.target, "[data-item-id]");
                 if (row?.dataset.itemId === undefined) event.preventDefault();
                 else setMenuItemId(row.dataset.itemId);
               }}

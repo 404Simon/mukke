@@ -1,6 +1,5 @@
 import { Compass } from "lucide-react";
 import type { Extension } from "../../shell/extension";
-import { useSimilarityAvailable } from "../library/similar";
 
 const extension: Extension = {
   nav: [
@@ -12,7 +11,7 @@ const extension: Extension = {
       order: 5,
       group: "library",
       account: true,
-      useVisible: useSimilarityAvailable,
+      needsSimilarity: true,
     },
   ],
 };

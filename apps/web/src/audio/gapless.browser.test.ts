@@ -24,9 +24,8 @@ test("two fixture tracks cut from one sine sweep have no discontinuity at the bo
     decodeFixture(decoder, "gapless-a.wav"),
     decodeFixture(decoder, "gapless-b.wav"),
   ]);
-  expect(first?.length).toBe(BOUNDARY);
-  expect(second?.length).toBe(BOUNDARY);
-  if (first === undefined || second === undefined) return;
+  expect(first.length).toBe(BOUNDARY);
+  expect(second.length).toBe(BOUNDARY);
 
   const context = new OfflineAudioContext(1, first.length + second.length, SAMPLE_RATE);
   const gain = context.createGain();

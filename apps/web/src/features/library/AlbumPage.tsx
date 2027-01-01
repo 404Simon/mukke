@@ -41,7 +41,7 @@ export function AlbumPage({ albumId }: { albumId: string }) {
   const moreRef = useRef<HTMLSpanElement | null>(null);
   const tone = useArtworkTone(album?.artworkId, album?.title);
 
-  useRegisterCommands(
+  const pageCommands = useMemo(
     () => {
       if (album === undefined) return [];
       const commands = [
@@ -96,6 +96,7 @@ export function AlbumPage({ albumId }: { albumId: string }) {
     },
     [album, trackIds, guest, liked, albumId],
   );
+  useRegisterCommands(pageCommands);
 
   if (album === undefined) {
     return (

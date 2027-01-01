@@ -26,7 +26,8 @@ import { EmptyState } from "../../ui/empty-state";
 import { withPinned } from "../../ui/page";
 import { useSortable } from "../../ui/sortable";
 import { Swipeable } from "../../ui/swipeable";
-import { cn } from "../../ui/utils";
+import { closestElement, cn } from "../../ui/utils";
+import type { BaseUIEvent } from "@base-ui/react/types";
 import { ArtistNames } from "../playlists/Artists";
 import { Cover } from "../playlists/Cover";
 import { usePlayerSelector } from "./player-hooks";
@@ -38,10 +39,6 @@ interface QueueMenuTarget {
   itemId: string;
   trackId: string;
   queueIndex: number;
-}
-
-function preventBaseUI(event: unknown): void {
-  (event as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
 }
 
 function menuTargetFromEvent(target: EventTarget | null): QueueMenuTarget | null {
@@ -147,7 +144,7 @@ const QueueItemRow = memo(function QueueItemRow({
         tabIndex={0}
         onKeyDown={onKeyDown}
         onClick={(event) => {
-          if ((event.target as HTMLElement).closest("button") !== null) return;
+          if (closestElement(event.target, "button") !== null) return;
           player.jump(queueIndex);
         }}
         className={cn(
@@ -262,11 +259,11 @@ export default function QueuePanel({
     [queue.items],
   );
 
-  const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+  const onContextMenu = (event: BaseUIEvent<ReactMouseEvent<HTMLDivElement>>) => {
     const target = menuTargetFromEvent(event.target);
     if (target === null) {
       event.preventDefault();
-      preventBaseUI(event);
+      event.preventBaseUIHandler();
       menuTargetRef.current = null;
       return;
     }
