@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-VERSION = "0.8.0"  # x-release-please-version
+VERSION = "0.9.0"  # x-release-please-version
 COMMIT = os.environ.get("MUKKE_COMMIT", "unknown")
 MODEL = "muq-mulan-large"
 MODEL_URL = (
