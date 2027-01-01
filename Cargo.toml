@@ -23,7 +23,7 @@ too_many_lines = "allow"
 [workspace.dependencies]
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["compression-gzip", "compression-zstd", "request-id", "trace"] }
+tower-http = { version = "0.7", features = ["compression-gzip", "compression-zstd", "request-id", "trace"] }
 sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite", "macros", "uuid", "migrate"] }
 utoipa = { version = "6.0", features = ["axum_extras"] }
 utoipa-axum = "0.3"
