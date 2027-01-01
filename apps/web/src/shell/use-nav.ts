@@ -1,22 +1,28 @@
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useMemo, type MouseEvent } from "react";
 import { useSession } from "../data/session";
+import { useSimilarityAvailable } from "../features/library/similar";
 import { useRegistry, type NavItem } from "./registry";
 
 export function useNavItems(group: NavItem["group"]): NavItem[] {
   const nav = useRegistry((state) => state.nav);
-  const hidden = nav.filter(({ useVisible }) => useVisible?.() === false).map(({ id }) => id).join();
+  const similarity = useSimilarityAvailable();
   const guest = useSession((state) => state.user?.role === "guest");
   return useMemo(
     () =>
       nav
-        .filter((item) => item.group === group && !(guest && item.account === true) && !hidden.split(",").includes(item.id))
+        .filter(
+          (item) =>
+            item.group === group &&
+            !(guest && item.account === true) &&
+            (similarity || item.needsSimilarity !== true),
+        )
         .sort((a, b) => a.order - b.order),
-    [nav, group, guest, hidden],
+    [nav, group, guest, similarity],
   );
 }
 
-export function isActivePath(pathname: string, to: string): boolean {
+function isActivePath(pathname: string, to: string): boolean {
   return pathname === to || (to !== "/" && pathname.startsWith(`${to}/`));
 }
 

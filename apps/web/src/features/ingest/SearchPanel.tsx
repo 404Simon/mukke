@@ -144,22 +144,20 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
     setAlbumTracks(null);
     setPreviewError(null);
     setPreviewLoading(true);
-    void (async () => {
-      try {
-        const tracks = await unwrap(
-          api.GET("/api/v1/ingest/albums/{sourceId}", {
-            params: { path: { sourceId: preview.sourceId } },
-          }),
-        );
-        if (cancelled) return;
-        setAlbumTracks(tracks);
-      } catch (cause) {
-        if (cancelled) return;
-        setPreviewError(errorMessage(cause, "Couldn't load album tracks"));
-      } finally {
+    unwrap(
+      api.GET("/api/v1/ingest/albums/{sourceId}", {
+        params: { path: { sourceId: preview.sourceId } },
+      }),
+    )
+      .then((tracks) => {
+        if (!cancelled) setAlbumTracks(tracks);
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) setPreviewError(errorMessage(cause, "Couldn't load album tracks"));
+      })
+      .finally(() => {
         if (!cancelled) setPreviewLoading(false);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };

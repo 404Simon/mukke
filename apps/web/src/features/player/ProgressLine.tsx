@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
 import { player } from "../../audio";
 import { usePlayerSelector } from "./player-hooks";
 import { usePositionPaint } from "./position-paint";
@@ -8,16 +8,13 @@ export function ProgressLine({ fallbackDurationMs }: { fallbackDurationMs: numbe
   const playing = usePlayerSelector((state) => state.playing);
   const fillRef = useRef<HTMLDivElement | null>(null);
 
-  usePositionPaint(
-    playing,
-    () => {
-      const { positionMs, durationMs } = player.position();
-      const total = durationMs > 0 ? durationMs : fallbackDurationMs;
-      const ratio = total > 0 ? Math.max(0, Math.min(1, positionMs / total)) : 0;
-      if (fillRef.current !== null) fillRef.current.style.transform = `scaleX(${ratio})`;
-    },
-    [trackId, fallbackDurationMs],
-  );
+  const paint = useCallback(() => {
+    const { positionMs, durationMs } = player.position();
+    const total = durationMs > 0 ? durationMs : fallbackDurationMs;
+    const ratio = total > 0 ? Math.max(0, Math.min(1, positionMs / total)) : 0;
+    if (fillRef.current !== null) fillRef.current.style.transform = `scaleX(${ratio})`;
+  }, [fallbackDurationMs]);
+  usePositionPaint(playing, trackId, paint);
 
   return (
     <div

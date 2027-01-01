@@ -13,13 +13,13 @@ import { SortSelect } from "./SortSelect";
 import { TrackList } from "./TrackList";
 import { useRegisterCommands } from "./use-register-commands";
 
-const SORTS: Record<TrackSort, string> = {
-  title: "Title",
-  artist: "Artist",
-  album: "Album",
-  added: "Date added",
-  duration: "Duration",
-};
+const SORTS: readonly { value: TrackSort; label: string }[] = [
+  { value: "title", label: "Title" },
+  { value: "artist", label: "Artist" },
+  { value: "album", label: "Album" },
+  { value: "added", label: "Date added" },
+  { value: "duration", label: "Duration" },
+];
 
 const NO_SELECTION: SelectionState = { selected: new Set(), anchor: null };
 
@@ -27,7 +27,7 @@ export function TracksPage() {
   const [sort, setSort] = useState<TrackSort>("title");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [selection, setSelection] = useState<SelectionState>(NO_SELECTION);
-  const clearSelection = () => setSelection(NO_SELECTION);
+  const clearSelection = useCallback(() => setSelection(NO_SELECTION), []);
 
   const sortedTracks = useSortedTracks(sort, sortDir);
   const sortedIds = useMemo(() => sortedTracks.map((track) => track.id), [sortedTracks]);
@@ -53,7 +53,7 @@ export function TracksPage() {
     [sortedIds],
   );
 
-  useRegisterCommands(
+  const pageCommands = useMemo(
     () =>
       selectedIds.length === 0
         ? []
@@ -67,8 +67,9 @@ export function TracksPage() {
               run: clearSelection,
             },
           ],
-    [selectedIds.length],
+    [selectedIds.length, clearSelection],
   );
+  useRegisterCommands(pageCommands);
 
   return (
     <Page id="tracks-page" title="Tracks">

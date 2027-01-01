@@ -158,13 +158,17 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
   const suggestions = useMemo(() => sampleAlbums(albums, 16, albums.length), [albums]);
   const contextLabel = `Search: ${deferredQuery}`;
   const artistArtwork = useArtistArtwork(split.top?.kind === "artist" ? split.top.id : "");
-  const top =
-    split.top === undefined ? null : describeHit(split.top, allTrackIds, contextLabel, artistArtwork);
+  const top = useMemo(() => {
+    void version;
+    return split.top === undefined
+      ? null
+      : describeHit(split.top, allTrackIds, contextLabel, artistArtwork);
+  }, [split.top, allTrackIds, contextLabel, artistArtwork, version]);
   const trackHitIds = useMemo(() => split.tracks.map((hit) => hit.id), [split]);
   const albumHits = split.albums.flatMap((hit) => store.getAlbum(hit.id) ?? []);
   const artistHits = split.artists.flatMap((hit) => store.getArtist(hit.id) ?? []);
 
-  useRegisterCommands(
+  const pageCommands = useMemo(
     () =>
       top === null
         ? []
@@ -178,8 +182,9 @@ export function SearchPage({ initialQuery = "" }: { initialQuery?: string }) {
               run: top.play,
             },
           ],
-    [split.top, allTrackIds, version],
+    [top],
   );
+  useRegisterCommands(pageCommands);
 
   function onChange(value: string) {
     setQuery(value);

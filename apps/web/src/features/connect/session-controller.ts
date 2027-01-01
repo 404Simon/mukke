@@ -121,7 +121,7 @@ export class SessionController implements PlayerController {
     this.engine = options.engine ?? new Engine({ active: false });
     this.selfDeviceId = this.transport.getDeviceId();
     this.session = emptySession(Date.now());
-    this.state = this.computeState();
+    this.state = this.computeState(null);
     this.engineUnsubscribe = this.engine.subscribe(() => {
       this.handleEngineState();
     });
@@ -376,7 +376,7 @@ export class SessionController implements PlayerController {
     }
   }
 
-  private computeState(): PlayerState {
+  private computeState(previous: PlayerState["queue"] | null): PlayerState {
     const engineState = this.engine.getState();
     if (this.active) {
       return {
@@ -392,9 +392,8 @@ export class SessionController implements PlayerController {
       };
     }
     const candidate = toPlayerQueue(this.session.queue);
-    const previous = this.state?.queue;
     return {
-      queue: previous !== undefined && queueEqual(previous, candidate) ? previous : candidate,
+      queue: previous !== null && queueEqual(previous, candidate) ? previous : candidate,
       trackId: sessionTrackId(this.session),
       playing: this.session.playing,
       buffering: false,
@@ -411,7 +410,7 @@ export class SessionController implements PlayerController {
   }
 
   private refreshState(): void {
-    this.state = this.computeState();
+    this.state = this.computeState(this.state.queue);
     for (const listener of this.listeners) listener(this.state);
     this.updateUi();
   }

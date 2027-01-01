@@ -12,6 +12,7 @@
     "noImplicitReturns": true,
     "noImplicitOverride": true,
     "allowUnreachableCode": false,
+    "noUncheckedSideEffectImports": true,
     "noFallthroughCasesInSwitch": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,

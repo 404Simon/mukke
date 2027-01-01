@@ -11,7 +11,7 @@ import type {
 import { sortTracks, type SortDir, type TrackSort } from "./sort";
 
 export type EntityKind = "artist" | "album" | "track" | "playlist" | "playlistItem" | "like";
-export type EntityOp = "upsert" | "delete";
+type EntityOp = "upsert" | "delete";
 export type EntityData = Artist | Album | Track | Playlist | PlaylistItem | Like;
 
 export interface EntityPatch {
@@ -306,14 +306,14 @@ export class LibraryStore {
     };
   }
 
-  committed<K extends AffectedKind>(kind: K): StoreData[K] {
+  committed(kind: AffectedKind): EntityData[] {
     const values = new Map<string, EntityData>(this.entities(kind));
     for (const entry of this.optimistic.values()) {
       if (KIND_OF[entry.entity] !== kind) continue;
       if (entry.prior === undefined) values.delete(entry.id);
       else values.set(entry.id, entry.prior);
     }
-    return [...values.values()] as StoreData[K];
+    return [...values.values()];
   }
 
   private entities(kind: AffectedKind): ReadonlyMap<string, EntityData> {
@@ -498,62 +498,43 @@ export class LibraryStore {
     }
     const data = change.data;
     if (data === undefined || data === null) return;
-    switch (entity) {
-      case "artist": {
-        const artist = data as Artist;
-        this.artists.set(artist.id, artist);
-        affected.artists.add(artist.id);
-        this.invalidateSorts();
-        for (const albumId of this.artistAlbums.get(artist.id) ?? []) affected.albums.add(albumId);
-        for (const trackId of this.artistTracks.get(artist.id) ?? []) affected.tracks.add(trackId);
-        break;
-      }
-      case "album": {
-        const album = data as Album;
-        const old = this.albums.get(album.id);
-        if (old !== undefined) this.indexAlbumRemove(old);
-        this.albums.set(album.id, album);
-        this.indexAlbumAdd(album);
-        affected.albums.add(album.id);
-        this.invalidateSorts();
-        break;
-      }
-      case "track": {
-        const track = data as Track;
-        const old = this.tracks.get(track.id);
-        if (old !== undefined) this.indexTrackRemove(old);
-        this.tracks.set(track.id, track);
-        this.indexTrackAdd(track);
-        affected.tracks.add(track.id);
-        this.sortedTrackCache.clear();
-        break;
-      }
-      case "playlist": {
-        const playlist = data as Playlist;
-        this.playlists.set(playlist.id, playlist);
-        affected.playlists.add(playlist.id);
-        this.invalidatePlaylists();
-        break;
-      }
-      case "playlistItem": {
-        const item = data as PlaylistItem;
-        const old = this.playlistItems.get(item.id);
-        if (old !== undefined) this.indexPlaylistItemRemove(old);
-        this.playlistItems.set(item.id, item);
-        this.indexPlaylistItemAdd(item);
-        affected.playlistItems.add(item.id);
-        break;
-      }
-      case "like": {
-        const like = data as Like;
-        const key = likeKey(like.kind, like.itemId);
-        const old = this.likes.get(key);
-        if (old !== undefined) this.indexLikeRemove(old);
-        this.likes.set(key, like);
-        this.indexLikeAdd(like);
-        affected.likes.add(key);
-        break;
-      }
+    if ("sortName" in data) {
+      this.artists.set(data.id, data);
+      affected.artists.add(data.id);
+      this.invalidateSorts();
+      for (const albumId of this.artistAlbums.get(data.id) ?? []) affected.albums.add(albumId);
+      for (const trackId of this.artistTracks.get(data.id) ?? []) affected.tracks.add(trackId);
+    } else if ("contentHash" in data) {
+      const old = this.tracks.get(data.id);
+      if (old !== undefined) this.indexTrackRemove(old);
+      this.tracks.set(data.id, data);
+      this.indexTrackAdd(data);
+      affected.tracks.add(data.id);
+      this.sortedTrackCache.clear();
+    } else if ("sortTitle" in data) {
+      const old = this.albums.get(data.id);
+      if (old !== undefined) this.indexAlbumRemove(old);
+      this.albums.set(data.id, data);
+      this.indexAlbumAdd(data);
+      affected.albums.add(data.id);
+      this.invalidateSorts();
+    } else if ("description" in data) {
+      this.playlists.set(data.id, data);
+      affected.playlists.add(data.id);
+      this.invalidatePlaylists();
+    } else if ("position" in data) {
+      const old = this.playlistItems.get(data.id);
+      if (old !== undefined) this.indexPlaylistItemRemove(old);
+      this.playlistItems.set(data.id, data);
+      this.indexPlaylistItemAdd(data);
+      affected.playlistItems.add(data.id);
+    } else {
+      const key = likeKey(data.kind, data.itemId);
+      const old = this.likes.get(key);
+      if (old !== undefined) this.indexLikeRemove(old);
+      this.likes.set(key, data);
+      this.indexLikeAdd(data);
+      affected.likes.add(key);
     }
   }
 
@@ -780,7 +761,7 @@ export class LibraryStore {
       const track = this.tracks.get(item.trackId);
       if (track === undefined) continue;
       durationMs += track.durationMs;
-      if (artworkIds.size < SUMMARY_COVERS && track.artworkId) artworkIds.add(track.artworkId);
+      if (artworkIds.size < SUMMARY_COVERS && typeof track.artworkId === "string") artworkIds.add(track.artworkId);
     }
     const summary: PlaylistSummary = {
       count: items.length,

@@ -1,8 +1,10 @@
-export const TRACK_DRAG_MIME = "application/x-mukke-tracks";
+import { parseJson } from "../../api/json";
 
-function parseJson(raw: string): unknown {
+const TRACK_DRAG_MIME = "application/x-mukke-tracks";
+
+function parseDrag(raw: string): unknown {
   try {
-    return JSON.parse(raw) as unknown;
+    return parseJson<unknown>(raw);
   } catch {
     return null;
   }
@@ -23,10 +25,10 @@ export function readTrackDrag(dataTransfer: DataTransfer): string[] {
   if (!types.includes(TRACK_DRAG_MIME) && !types.includes("text/plain")) return [];
   const raw = dataTransfer.getData(TRACK_DRAG_MIME) || dataTransfer.getData("text/plain");
   if (raw.length === 0) return [];
-  const parsed = parseJson(raw);
+  const parsed = parseDrag(raw);
   if (Array.isArray(parsed)) return stringArray(parsed);
   if (typeof parsed === "object" && parsed !== null && "trackIds" in parsed) {
-    return stringArray((parsed as { trackIds: unknown }).trackIds);
+    return stringArray(parsed.trackIds);
   }
   return [];
 }

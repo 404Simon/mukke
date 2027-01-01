@@ -1,13 +1,11 @@
-import { useEffect, useRef, type DependencyList } from "react";
+import { useEffect } from "react";
 import { registerCommand, type Command } from "../../shell/registry";
 
-export function useRegisterCommands(create: () => Command[], deps: DependencyList): void {
-  const createRef = useRef(create);
-  createRef.current = create;
+export function useRegisterCommands(commands: readonly Command[]): void {
   useEffect(() => {
-    const disposers = createRef.current().map(registerCommand);
+    const disposers = commands.map(registerCommand);
     return () => {
       for (const dispose of disposers) dispose();
     };
-  }, deps);
+  }, [commands]);
 }

@@ -145,9 +145,10 @@ export function withPinned(range: Range, pinned: number | null): number[] {
 
 export function useRemeasure(
   virtualizer: Virtualizer<HTMLDivElement, Element>,
-  ...sizes: readonly unknown[]
+  rows: unknown,
+  rowHeight: unknown,
 ): void {
   useEffect(() => {
     virtualizer.measure();
-  }, [virtualizer, ...sizes]);
+  }, [virtualizer, rows, rowHeight]);
 }

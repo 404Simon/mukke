@@ -1,6 +1,7 @@
+import { parseJson } from "../api/json";
 import type { StoreData } from "./store";
 
-export type SnapshotKind = keyof StoreData;
+type SnapshotKind = keyof StoreData;
 
 export interface Snapshot {
   userId: string | null;
@@ -24,7 +25,7 @@ const KINDS: readonly SnapshotKind[] = [
 
 let opening: Promise<IDBDatabase> | null = null;
 
-function request<T>(req: IDBRequest<T>): Promise<T> {
+function request(req: IDBRequest<unknown>): Promise<unknown> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -72,16 +73,20 @@ export async function loadSnapshot(): Promise<Snapshot> {
   const tx = db.transaction(STORE, "readonly");
   const objects = tx.objectStore(STORE);
   const [userId, since, ...blobs] = await Promise.all([
-    request<string | undefined>(objects.get(USER)),
-    request<number | undefined>(objects.get(SINCE)),
-    ...KINDS.map((kind) => request<string | undefined>(objects.get(kind))),
+    request(objects.get(USER)),
+    request(objects.get(SINCE)),
+    ...KINDS.map((kind) => request(objects.get(kind))),
   ]);
   const data = emptyData();
   KINDS.forEach((kind, index) => {
     const blob = blobs[index];
-    if (blob !== undefined) Object.assign(data, { [kind]: JSON.parse(blob) });
+    if (typeof blob === "string") Object.assign(data, { [kind]: parseJson<unknown>(blob) });
   });
-  return { userId: userId ?? null, since: since ?? 0, data };
+  return {
+    userId: typeof userId === "string" ? userId : null,
+    since: typeof since === "number" ? since : 0,
+    data,
+  };
 }
 
 export async function saveSnapshot(

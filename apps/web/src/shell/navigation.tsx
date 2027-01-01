@@ -1,5 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
-import { useCallback, useRef, type CSSProperties, type PointerEvent } from "react";
+import { useCallback, useRef, type PointerEvent } from "react";
 import { cn } from "../ui/utils";
 import { AccountButton } from "./account-menu";
 import { useRegistry, type NavItem } from "./registry";
@@ -24,7 +24,7 @@ function storedWidth(): number {
   }
 }
 
-export function Logo({ className }: { className?: string }) {
+function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("poster inline-block bg-primary px-2 pt-1.5 pb-1 text-primary-foreground", className)}>
       mukke
@@ -108,7 +108,7 @@ export function Sidebar() {
       ref={asideRef}
       data-slot="sidebar"
       aria-label="Sidebar"
-      style={{ "--resizable-width": `${widthRef.current}px` } as CSSProperties}
+      style={{ "--resizable-width": `${widthRef.current}px` }}
       className="relative flex w-(--resizable-width) shrink-0 flex-col pl-[env(safe-area-inset-left)]"
     >
       <SidebarNav />

@@ -1,5 +1,5 @@
 import { MicVocal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api/client";
 import type { components } from "../../api/types";
 import { player } from "../../audio";
@@ -33,7 +33,7 @@ const MESSAGES: Record<Exclude<LyricsState["status"], "ready">, [string, string]
   error: ["Couldn't load lyrics", "Try again when the connection is back."],
 };
 
-export function LyricsPanel() {
+function LyricsPanel() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const playing = usePlayerSelector((state) => state.playing);
   const [state, setState] = useState<LyricsState>({ status: "empty" });
@@ -79,7 +79,7 @@ export function LyricsPanel() {
 
   const syncedLines = state.status === "ready" && state.lyrics.synced ? state.lyrics.lines : null;
 
-  const scrollToActiveLine = () => {
+  const scrollToActiveLine = useCallback(() => {
     const active = lineRefs.current.get(lastActiveRef.current);
     const viewport = viewportRef.current;
     if (active === undefined || viewport === null) return;
@@ -96,9 +96,9 @@ export function LyricsPanel() {
     } catch {
       // No scrollTo in this environment.
     }
-  };
+  }, []);
 
-  const updateActive = (positionMs: number) => {
+  const updateActive = useCallback((positionMs: number) => {
     if (syncedLines === null) return;
     const next = findActiveLine(syncedLines, positionMs, lastActiveRef.current);
     if (next === lastActiveRef.current) return;
@@ -110,15 +110,9 @@ export function LyricsPanel() {
     active?.setAttribute("aria-current", "true");
     lastActiveRef.current = next;
     if (!manualRef.current) scrollToActiveLine();
-  };
-
-  usePositionPaint(
-    playing,
-    () => {
-      updateActive(player.position().positionMs);
-    },
-    [syncedLines, trackId],
-  );
+  }, [syncedLines, scrollToActiveLine]);
+  const paint = useCallback(() => updateActive(player.position().positionMs), [updateActive]);
+  usePositionPaint(playing, trackId, paint);
 
   const markManualScroll = () => {
     if (manualRef.current) return;

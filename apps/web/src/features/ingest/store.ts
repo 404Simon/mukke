@@ -1,3 +1,4 @@
+import { parseJson } from "../../api/json";
 import { create } from "zustand";
 import { api, unwrap } from "../../api/client";
 import { toast } from "../../ui/toast";
@@ -235,7 +236,7 @@ export const useIngest = create<IngestState>((set, get) => ({
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            const job = JSON.parse(xhr.responseText) as IngestJob;
+            const job = parseJson<IngestJob>(xhr.responseText);
             get().upsertJob(job);
             ids.forEach((id, index) =>
               updateUpload(id, { loaded: sizes[index] ?? 0, status: "done" }),

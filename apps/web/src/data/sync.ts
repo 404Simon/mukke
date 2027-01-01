@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { api, unwrap } from "../api/client";
 import type { SyncResponse } from "../api/types";
-import * as persist from "./persist";
-import { KIND_OF, store, type AffectedKind, type EntityPatch, type StoreData } from "./store";
+import { clear, saveSnapshot } from "./persist";
+import { KIND_OF, store, type AffectedKind, type EntityData, type EntityPatch, type StoreData } from "./store";
 import { on } from "./ws";
 
 export interface SyncStatus {
@@ -28,9 +28,9 @@ export interface SyncPersistence {
   saveSnapshot(since: number, parts: Partial<StoreData>): Promise<void>;
 }
 
-export interface SyncStore {
+interface SyncStore {
   applyChanges(changes: EntityPatch[]): void;
-  committed<K extends AffectedKind>(kind: K): StoreData[K];
+  committed(kind: AffectedKind): EntityData[];
   clear(): void;
 }
 
@@ -154,13 +154,13 @@ export const syncController = new SyncController({
       return unwrap(api.GET("/api/v1/sync", { params: { query: { since, limit } } }));
     },
   },
-  persist,
+  persist: { clear, saveSnapshot },
   store,
 });
 
 let eventsBound = false;
 
-export function bindSyncEvents() {
+function bindSyncEvents() {
   if (eventsBound) return;
   eventsBound = true;
   on("changed", () => {

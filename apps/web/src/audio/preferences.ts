@@ -34,10 +34,8 @@ function storage(): Storage | null {
 }
 
 function parseReplayGain(value: string | null): ReplayGainMode {
-  if (value !== null && (REPLAY_GAIN_MODES as readonly string[]).includes(value)) {
-    return value as ReplayGainMode;
-  }
-  return DEFAULT_AUDIO_PREFERENCES.replayGain;
+  const known = REPLAY_GAIN_MODES.find((mode) => mode === value);
+  return known ?? DEFAULT_AUDIO_PREFERENCES.replayGain;
 }
 
 function parseCrossfade(value: string | null): number {

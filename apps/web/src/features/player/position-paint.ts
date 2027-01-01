@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 const painters = new Set<() => void>();
 let frame = 0;
@@ -22,16 +22,14 @@ function subscribe(painter: () => void): () => void {
 // Paused: paint once synchronously, no rAF loop.
 export function usePositionPaint(
   playing: boolean,
+  trackId: string | null,
   paint: () => void,
-  deps: readonly unknown[] = [],
 ): void {
-  const paintRef = useRef(paint);
-  paintRef.current = paint;
   useEffect(() => {
     if (!playing) {
-      paintRef.current();
+      paint();
       return;
     }
-    return subscribe(() => paintRef.current());
-  }, [playing, ...deps]);
+    return subscribe(paint);
+  }, [playing, trackId, paint]);
 }

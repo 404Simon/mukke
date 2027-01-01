@@ -13,7 +13,10 @@ import { FilterInput } from "./FilterInput";
 import { useArtistArtwork } from "./hooks";
 import { SortSelect } from "./SortSelect";
 
-const SORTS: Record<ArtistSort, string> = { name: "Name", tracks: "Track count" };
+const SORTS: readonly { value: ArtistSort; label: string }[] = [
+  { value: "name", label: "Name" },
+  { value: "tracks", label: "Track count" },
+];
 
 export const ArtistCard = memo(function ArtistCard({
   artist,

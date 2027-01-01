@@ -37,7 +37,7 @@ export function useWaveform(track: Track | undefined): Uint8Array | null {
     return () => {
       cancelled = true;
     };
-  }, [hash]);
+  }, [track]);
   return hash === undefined ? null : (loaded.get(hash) ?? null);
 }
 

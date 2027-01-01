@@ -1,3 +1,4 @@
+import { readJson } from "../api/json";
 import { store } from "../data/store";
 import type { AlbumDetail, Id, MeResponse, PlayReport, PreparedTrack, Track } from "./types";
 
@@ -26,7 +27,7 @@ export class HttpAudioApi implements AudioApi {
     if (!response.ok) {
       throw new Error(`${init?.method ?? "GET"} ${path} failed with ${response.status}`);
     }
-    return (await response.json()) as T;
+    return readJson<T>(response);
   }
 
   fetchTrack(id: Id): Promise<Track> {
@@ -80,6 +81,6 @@ export class HttpAudioApi implements AudioApi {
       credentials: "same-origin",
     });
     if (!response.ok) return null;
-    return (await response.json()) as MeResponse;
+    return readJson<MeResponse>(response);
   }
 }
