@@ -5,7 +5,7 @@ use mukke_api::Id;
 use mukke_api::entities::{Album, Artist, LikeKind, Playlist};
 use mukke_api::realtime::EnqueueMode;
 use mukke_desktop_core::protocol::Pin;
-use rune::{Align, Color, Cursor, El, ScrollPos, Tx, col, el, row, text};
+use rune::{Align, Cursor, El, ScrollPos, Tx, col, el, row, text};
 
 use crate::dialogs::Dialog;
 use crate::format::{count, long_time};
@@ -14,7 +14,7 @@ use crate::menu::{Entry, with_menu};
 use crate::state::{Route, State};
 use crate::theme::{self, GUTTER, ICON, Palette, RADIUS, poster};
 use crate::tracks::{add_to_playlist_entries, enqueue, pin_entry, start_radio};
-use crate::widgets::{Variant, cover, icon_button, shadow};
+use crate::widgets::{Variant, cover, hover_wash, icon_button, shadow};
 
 const SHELF_CARD: f32 = 184.0;
 const SHELF_GAP: f32 = 20.0;
@@ -190,12 +190,10 @@ pub fn card(s: &State, p: &Palette, item: Item, scope: &str, size: f32) -> El {
     let align = if round { Align::Center } else { Align::Start };
     let radius = if round { size / 2.0 } else { RADIUS };
     let image = cover(s, p, card.artwork, &card.title, size).radius(radius);
-    let highlight = el()
+    let mut picture = el()
         .size(size, size)
-        .absolute(0.0, 0.0)
-        .radius(radius)
-        .group_fill(Color::WHITE.alpha(0.1));
-    let mut picture = el().size(size, size).child(image).child(highlight);
+        .child(image)
+        .child(hover_wash(p, radius));
     if !round {
         let title = card.title.clone();
         picture = picture.child(
@@ -207,7 +205,7 @@ pub fn card(s: &State, p: &Palette, item: Item, scope: &str, size: f32) -> El {
                 .center()
                 .radius(24.0)
                 .fill(p.primary)
-                .hover_fill(p.primary.alpha(0.9))
+                .hover_fill(p.primary_hover())
                 .box_shadow(shadow(p.dark, false))
                 .group_opacity(0.0, 1.0)
                 .press_scale(0.95)

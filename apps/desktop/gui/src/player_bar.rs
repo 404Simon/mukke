@@ -11,7 +11,9 @@ use crate::menu::{Anchor, Entry, Menu, with_menu};
 use crate::state::{Panel, Route, State};
 use crate::theme::{self, CONTROL, ICON, Palette, RADIUS, RADIUS_PAGE, tabular};
 use crate::tracks::{current_entries, like_button};
-use crate::widgets::{Variant, cover, icon_button, pressable, slider, spinner, toggle_button};
+use crate::widgets::{
+    Variant, cover, hover_wash, icon_button, pressable, slider, spinner, text_link, toggle_button,
+};
 
 pub const HEIGHT: f32 = 84.0;
 const MIN_LEVEL: f32 = 0.08;
@@ -103,22 +105,22 @@ fn track_info(s: &State, p: &Palette, with_like: bool) -> El {
             el().key("bar-cover")
                 .role("button")
                 .label("Open now playing")
+                .hover_group()
                 .cursor(Cursor::Pointer)
                 .child(cover(s, p, artwork, &track.title, 56.0).radius(RADIUS))
+                .child(hover_wash(p, RADIUS))
                 .on_press(open),
         )
         .child(
             col()
                 .shrink()
                 .child(
-                    text(track.title.clone())
+                    text_link(p, track.title.clone())
                         .key("bar-title")
                         .min_h(24.0)
                         .font(theme::BODY_STRONG)
-                        .color(p.foreground)
-                        .cursor(Cursor::Pointer)
                         .truncate()
-                        .on_press(open),
+                        .on_link(move |s: &mut State, _: &str, _: &mut Tx| open(s)),
                 )
                 .child(credits(s, p, "bar-credits", theme::SMALL, 0.75, false)),
         );

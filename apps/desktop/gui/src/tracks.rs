@@ -323,7 +323,11 @@ pub fn track_line(
         .items_center()
         .radius(RADIUS)
         .fill(p.wash(if line.selected { 0.12 } else { 0.0 }))
-        .hover_fill(p.wash(if line.selected { 0.14 } else { 0.07 }))
+        .hover_fill(if line.selected {
+            p.wash(0.14)
+        } else {
+            p.hover()
+        })
         .press_fill(p.wash(0.11))
         .focus_ring(2.0, -2.0, p.tint)
         .child(lead)

@@ -181,6 +181,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
         } else {
             format!("Preview {title}")
         })
+        .hover_group()
         .focusable(true)
         .cursor(Cursor::Pointer)
         .size(64.0, 64.0)
@@ -191,6 +192,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
                 .center()
                 .radius(RADIUS)
                 .fill(Color::BLACK.alpha(0.4))
+                .group_fill(Color::BLACK.alpha(0.15))
                 .child(glyph.filled(24.0).color(Color::WHITE)),
         )
         .on_press(move |s: &mut State| {
@@ -234,7 +236,7 @@ fn suggestion_row(s: &State, p: &Palette, suggestion: &Suggestion) -> El {
         .gap(16.0)
         .items_center()
         .radius(RADIUS_LARGE)
-        .hover_fill(p.wash(0.07))
+        .hover_fill(p.hover())
         .child(preview)
         .child(lines)
         .child(

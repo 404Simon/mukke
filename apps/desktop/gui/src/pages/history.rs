@@ -415,7 +415,7 @@ fn stats_section(s: &State, p: &Palette, kind: TopKind, title: &str, stats: &[To
                 .gap(12.0)
                 .items_center()
                 .clip_rounded(RADIUS)
-                .hover_fill(p.wash(0.07))
+                .hover_fill(p.hover())
                 .child(
                     el().pin(Some(0.0), Some(0.0), None, Some(0.0))
                         .w_frac(stat.plays as f32 / most as f32)

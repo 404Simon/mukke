@@ -136,4 +136,16 @@ impl Palette {
     pub fn wash(&self, strength: f32) -> Color {
         self.foreground.alpha(strength)
     }
+
+    pub fn hover(&self) -> Color {
+        self.wash(0.07)
+    }
+
+    pub fn cover_hover(&self) -> Color {
+        self.wash(0.18)
+    }
+
+    pub fn primary_hover(&self) -> Color {
+        self.primary.alpha(0.85)
+    }
 }
