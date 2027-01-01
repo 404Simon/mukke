@@ -5,8 +5,6 @@ import { cn } from "./utils";
 
 export const Select = BaseSelect.Root;
 export const SelectValue = BaseSelect.Value;
-export const SelectGroup = BaseSelect.Group;
-export const SelectLabel = BaseSelect.Label;
 
 export function SelectTrigger({
   className,
@@ -72,18 +70,5 @@ export function SelectItem({
         <Check className="size-4" />
       </BaseSelect.ItemIndicator>
     </BaseSelect.Item>
-  );
-}
-
-export function SelectSeparator({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<typeof BaseSelect.Separator>) {
-  return (
-    <BaseSelect.Separator
-      data-slot="select-separator"
-      className={cn("mx-1 my-1.5 h-px bg-foreground/10", className)}
-      {...props}
-    />
   );
 }

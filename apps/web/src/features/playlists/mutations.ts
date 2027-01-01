@@ -277,7 +277,3 @@ export async function setLike(kind: LikeKind, itemId: string, liked: boolean): P
     return false;
   }
 }
-
-export async function toggleLike(kind: LikeKind, itemId: string): Promise<boolean> {
-  return setLike(kind, itemId, !store.isLiked(kind, itemId));
-}

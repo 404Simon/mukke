@@ -1,34 +1,13 @@
-export { HttpAudioApi, type AudioApi } from "./api";
-export { Engine, findBeatIndex, type EngineOptions } from "./engine";
-export { LocalController, createLocalController } from "./local-controller";
+export { HttpAudioApi } from "./api";
+export { findBeatIndex } from "./engine";
+export { LocalController } from "./local-controller";
 export { applyAudioPreferences, DEFAULT_AUDIO_PREFERENCES, MAX_CROSSFADE_SECONDS, readAudioPreferences, updateAudioPreferences, type AudioPreferences } from "./preferences";
-export { replayGainFactor } from "./replaygain";
-export { nextTrackStart, startBufferSource } from "./schedule";
 export { player, setController } from "./player";
 export type {
-  Album,
-  AlbumDetail,
-  Artist,
-  EternalAnalysisData,
   EternalBeat,
-  EternalBranch,
   EternalGraph,
-  EternalJump,
-  EternalOptions,
-  EternalState,
-  EternalStatus,
-  Id,
-  MeResponse,
-  PlannedBeat,
-  PlayerController,
   PlayerState,
-  PlayReport,
   PreparedTrack,
-  Queue,
   QueueItem,
-  ReplayGain,
   ReplayGainMode,
-  RepeatMode,
-  Track,
-  TransitionProbability,
 } from "./types";

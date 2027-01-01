@@ -10,4 +10,3 @@ export type IngestSearchResult = Schemas["IngestSearchResult"];
 export type IngestAlbumTrack = Schemas["IngestAlbumTrack"];
 export type IngestJob = Schemas["IngestJob"];
 export type IngestJobItem = Schemas["IngestJobItem"];
-export type IngestJobsPage = Schemas["IngestJobsPage"];

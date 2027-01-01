@@ -459,7 +459,7 @@ function useRemoteMap(trackId: string | null): RemoteMap | null {
   return map?.trackId === trackId ? map : null;
 }
 
-export function EternalView() {
+function EternalView() {
   const trackId = usePlayerSelector((state) => state.trackId);
   const enabled = usePlayerSelector((state) => state.eternal.enabled);
   const status = usePlayerSelector((state) => state.eternal.status);

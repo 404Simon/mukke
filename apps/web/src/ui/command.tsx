@@ -131,16 +131,3 @@ export function CommandSeparator({
     />
   );
 }
-
-export function CommandShortcut({
-  className,
-  ...props
-}: ComponentPropsWithoutRef<"span">) {
-  return (
-    <span
-      data-slot="command-shortcut"
-      className={cn("ml-auto text-xs text-muted-foreground", className)}
-      {...props}
-    />
-  );
-}

@@ -4,9 +4,6 @@ import { cn } from "./utils";
 
 export const Menu = BaseMenu.Root;
 export const MenuTrigger = BaseMenu.Trigger;
-export const MenuGroup = BaseMenu.Group;
-export const MenuSubmenu = BaseMenu.SubmenuRoot;
-export const MenuSubmenuTrigger = BaseMenu.SubmenuTrigger;
 
 export function MenuLabel({
   className,
@@ -58,10 +55,6 @@ export function MenuItem({
       {...props}
     />
   );
-}
-
-export function MenuGroupLabel(props: ComponentPropsWithoutRef<typeof BaseMenu.GroupLabel>) {
-  return <BaseMenu.GroupLabel data-slot="menu-group-label" {...props} />;
 }
 
 export function MenuSeparator({

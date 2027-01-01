@@ -1,7 +1,7 @@
 import type { ReplayGain, ReplayGainMode } from "./types";
 
 export const MISSING_REPLAYGAIN_DB = -6;
-export const PREAMP_DB = 0;
+const PREAMP_DB = 0;
 
 export function replayGainFactor(
   replayGain: ReplayGain | null | undefined,

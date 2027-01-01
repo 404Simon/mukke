@@ -15,14 +15,14 @@ function storedMode(): ThemeMode {
   return "system";
 }
 
-export function resolveDark(mode: ThemeMode): boolean {
+function resolveDark(mode: ThemeMode): boolean {
   if (mode === "dark") return true;
   if (mode === "light") return false;
   if (typeof matchMedia === "undefined") return false;
   return matchMedia(DARK_QUERY).matches;
 }
 
-export function applyTheme(mode: ThemeMode) {
+function applyTheme(mode: ThemeMode) {
   if (typeof document !== "undefined") {
     document.documentElement.classList.toggle("dark", resolveDark(mode));
   }
