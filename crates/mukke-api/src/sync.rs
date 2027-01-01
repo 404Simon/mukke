@@ -3,7 +3,7 @@ use utoipa::ToSchema;
 
 use crate::entities::{Album, Artist, Like, Playlist, PlaylistItem, Track};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum ChangeEntity {
     Artist,
@@ -23,7 +23,7 @@ pub enum ChangeOp {
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(untagged)]
-#[allow(clippy::large_enum_variant)]
+#[expect(clippy::large_enum_variant)]
 pub enum ChangeData {
     Artist(Artist),
     Album(Album),

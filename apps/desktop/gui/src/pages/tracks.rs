@@ -92,12 +92,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         selectable: true,
         ..TrackList::new("tracks-list", ids, "All tracks", *p, frame.width)
     };
-    let chosen: Vec<Id> = s
-        .pages
-        .selected(&list.items)
-        .into_iter()
-        .map(|index| list.ids[index])
-        .collect();
+    let chosen = s.pages.selected(&list.ids);
     let bar = if chosen.is_empty() {
         el().hidden(true)
     } else {

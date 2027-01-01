@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { parseJson } from "../api/json";
 
 export interface Tone {
   hue: number;
@@ -20,7 +21,7 @@ const pending = new Map<string, Promise<Tone | null>>();
 
 function storedTones(): [string, Tone][] {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as [string, Tone][];
+    return parseJson<[string, Tone][]>(localStorage.getItem(STORAGE_KEY) ?? "[]");
   } catch {
     return [];
   }
@@ -109,7 +110,7 @@ function loadTone(artworkId: string): Promise<Tone | null> {
 }
 
 export function toneStyle({ hue, strength }: Tone): CSSProperties {
-  return { "--h": hue, "--nc": strength, "--pc": 0.15 * strength } as CSSProperties;
+  return { "--h": hue, "--nc": strength, "--pc": 0.15 * strength };
 }
 
 export function toneOfText(text: string): Tone {

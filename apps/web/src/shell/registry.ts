@@ -33,14 +33,14 @@ export interface NavItem {
   group: "main" | "library";
   account?: boolean;
   phoneOnly?: boolean;
-  useVisible?: () => boolean;
+  needsSimilarity?: boolean;
 }
 
-export interface RightPanelTab {
+interface RightPanelTab {
   name: string;
   title?: string;
   component: ComponentType;
-  useVisible?: () => boolean;
+  needsSimilarity?: boolean;
 }
 
 export interface Extension {
@@ -54,6 +54,7 @@ export interface Extension {
 }
 
 interface RegistryState {
+  extensionsLoaded: boolean;
   nav: NavItem[];
   commands: Command[];
   keybindings: KeyBinding[];
@@ -72,6 +73,7 @@ function asArray<T>(value: T | T[] | undefined): T[] {
 }
 
 export const useRegistry = create<RegistryState>((set) => ({
+  extensionsLoaded: false,
   nav: [],
   commands: [],
   keybindings: [],
@@ -192,7 +194,7 @@ export function dispatchKeyBinding(
   event: KeyboardEvent,
   options?: { scopes?: Iterable<KeyScope>; allowTyping?: boolean },
 ): boolean {
-  if (!options?.allowTyping && isTypingTarget(event.target)) return false;
+  if (options?.allowTyping !== true && isTypingTarget(event.target)) return false;
   const scopes = new Set<KeyScope>(["global"]);
   if (options?.scopes !== undefined) {
     for (const scope of options.scopes) scopes.add(scope);

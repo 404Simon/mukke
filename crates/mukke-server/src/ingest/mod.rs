@@ -436,10 +436,9 @@ async fn upload(
         return Err(error);
     }
     let titles = uploaded_titles;
-    let title = if titles.len() == 1 {
-        titles[0].clone()
-    } else {
-        format!("{} files", titles.len())
+    let title = match titles.as_slice() {
+        [title] => title.clone(),
+        _ => format!("{} files", titles.len()),
     };
     if let Err(error) = store::insert_job(
         &state,

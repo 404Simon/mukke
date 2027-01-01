@@ -43,9 +43,9 @@ pub fn sequence(
     let mut open = candidates(index, &seeds, exclude);
     let mut queue: Vec<&Song> = Vec::new();
     while queue.len() < limit {
-        let recent = &queue[queue.len().saturating_sub(ARTIST_GAP)..];
         let rank = |(song, closeness): &(&Song, f32), chance: f32| {
-            let repeats = recent.iter().any(|other| song.shares_artist(other));
+            let mut recent = queue.iter().rev().take(ARTIST_GAP);
+            let repeats = recent.any(|other| song.shares_artist(other));
             closeness * (1.0 - FLOW) + song.closeness(previous) * FLOW + chance * VARIETY
                 - f32::from(u8::from(repeats))
         };

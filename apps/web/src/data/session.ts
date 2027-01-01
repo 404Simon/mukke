@@ -6,7 +6,7 @@ import { store } from "./store";
 import { startSync, syncController } from "./sync";
 import { getDeviceName, on, startConnection, stopConnection } from "./ws";
 
-export type SessionStatus = "loading" | "authenticated" | "anonymous";
+type SessionStatus = "loading" | "authenticated" | "anonymous";
 
 export interface SessionState {
   status: SessionStatus;
@@ -24,19 +24,16 @@ export const useSession = create<SessionState>(() => ({
 
 const ME_CACHE_KEY = "mukke-me";
 
+function isMeResponse(value: unknown): value is MeResponse {
+  return typeof value === "object" && value !== null && "user" in value && "device" in value;
+}
+
 function readCachedMe(): MeResponse | null {
   try {
     const raw = localStorage.getItem(ME_CACHE_KEY);
     if (raw === null) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "user" in parsed &&
-      "device" in parsed
-    ) {
-      return parsed as MeResponse;
-    }
+    if (isMeResponse(parsed)) return parsed;
     localStorage.removeItem(ME_CACHE_KEY);
     return null;
   } catch {

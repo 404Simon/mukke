@@ -96,28 +96,30 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
             lines.len(),
             ROW,
             move |s: &State, index| -> Cow<'_, str> {
-                match keys[index] {
-                    Line::Header(label) => label.into(),
-                    Line::Item(item) => s
+                match keys.get(index) {
+                    Some(Line::Header(label)) => (*label).into(),
+                    Some(Line::Item(item)) => s
                         .queue
                         .items
-                        .get(item)
+                        .get(*item)
                         .map_or_else(String::new, |item| item.id.to_string())
                         .into(),
+                    None => "".into(),
                 }
             },
-            move |s: &State, index| match lines[index] {
-                Line::Header(label) => row().h(HEADER).px(16.0).pb(6.0).items_end().child(
-                    text(label)
+            move |s: &State, index| match lines.get(index) {
+                Some(Line::Header(label)) => row().h(HEADER).px(16.0).pb(6.0).items_end().child(
+                    text(*label)
                         .font(theme::SMALL_STRONG)
                         .color(palette.muted_foreground),
                 ),
-                Line::Item(item) => queue_row(s, &palette, item),
+                Some(Line::Item(item)) => queue_row(s, &palette, *item),
+                None => el(),
             },
         )
-        .virtual_row_heights(move |_: &State, index| match heights[index] {
-            Line::Header(_) => HEADER,
-            Line::Item(_) => ROW,
+        .virtual_row_heights(move |_: &State, index| match heights.get(index) {
+            Some(Line::Header(_)) => HEADER,
+            _ => ROW,
         });
     element.child(
         col()

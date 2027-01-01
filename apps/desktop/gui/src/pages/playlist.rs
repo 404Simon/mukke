@@ -120,7 +120,7 @@ fn shift(s: &State, playlist: Id, moving: Vec<Id>, up: bool) {
     } else {
         (last + 2 - moving.len()).min(rest.len())
     };
-    let after = at.checked_sub(1).map(|index| rest[index]);
+    let after = at.checked_sub(1).and_then(|index| rest.get(index)).copied();
     move_after(s, playlist, moving, after);
 }
 
@@ -168,8 +168,7 @@ pub fn sortable(line: El, playlist: Id, item: Id) -> El {
 fn drop_on(s: &State, playlist: Id, dragged: Id, target: Id) {
     let all = item_ids(s, playlist);
     let moving: Vec<Id> = if s.pages.is_selected(dragged) {
-        let chosen = s.pages.selected(&all);
-        chosen.into_iter().map(|index| all[index]).collect()
+        s.pages.selected(&all)
     } else {
         vec![dragged]
     };
@@ -178,8 +177,9 @@ fn drop_on(s: &State, playlist: Id, dragged: Id, target: Id) {
         return;
     };
     let before = if from < to { to + 1 } else { to };
-    let after = all[..before]
+    let after = all
         .iter()
+        .take(before)
         .rev()
         .find(|id| !moving.contains(id))
         .copied();
@@ -351,12 +351,7 @@ pub fn view(s: &State, base: &Palette, id: Id, frame: Frame) -> Page {
             ..TrackList::new("playlist-tracks", ids, &playlist.name, p, frame.width)
         };
         content.push(list.view(s));
-        let chosen: Vec<Id> = s
-            .pages
-            .selected(&items)
-            .into_iter()
-            .map(|index| items[index])
-            .collect();
+        let chosen = s.pages.selected(&items);
         if !chosen.is_empty() {
             let tools = selection_tools(&p, id, &chosen);
             content.push(selection_bar(&p, chosen.len(), tools));

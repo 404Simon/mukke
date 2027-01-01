@@ -11,8 +11,3 @@ export function shuffleTracks(trackIds: string[], contextLabel?: string): void {
   player.setShuffle(true);
   player.playQueue(trackIds, 0, contextLabel);
 }
-
-export function enqueueTracks(trackIds: string[], mode: "next" | "last" = "last"): void {
-  if (trackIds.length === 0) return;
-  player.enqueue(trackIds, mode);
-}

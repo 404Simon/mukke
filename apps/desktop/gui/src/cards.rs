@@ -315,11 +315,7 @@ pub fn shelf(
         )
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn grid(p: &Palette, key: &'static str, items: Vec<Item>, width: f32) -> El {
     let minimum = if matches!(items.first(), Some(Item::Artist(_))) {
         152.0
@@ -341,8 +337,16 @@ pub fn grid(p: &Palette, key: &'static str, items: Vec<Item>, width: f32) -> El 
             .virtual_grid(
                 items.len(),
                 (size, size + CAPTION),
-                move |_: &State, index| -> Cow<'_, str> { keys[index].id().to_string().into() },
-                move |s: &State, index| card(s, &palette, items[index], key, size),
+                move |_: &State, index| -> Cow<'_, str> {
+                    keys.get(index)
+                        .map_or_else(String::new, |item| item.id().to_string())
+                        .into()
+                },
+                move |s: &State, index| {
+                    items
+                        .get(index)
+                        .map_or_else(el, |item| card(s, &palette, *item, key, size))
+                },
             )
             .virtual_grid_cols(columns as usize),
     )

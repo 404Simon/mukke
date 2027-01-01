@@ -191,7 +191,7 @@ impl State {
         let id = track.id;
         if self.now_playing.waveform.begin(id) {
             self.link()
-                .send(Request::Waveform(id), move |s: &mut State, answer, _| {
+                .send(Request::Waveform(id), move |s: &mut Self, answer, _| {
                     let result = unwrap(answer, |response| match response {
                         Response::Waveform(peaks) => Some(peaks),
                         _ => None,
@@ -202,7 +202,7 @@ impl State {
         if self.shows(Panel::Lyrics) && self.now_playing.lyrics.begin(id) {
             self.now_playing.lose_line();
             self.link()
-                .send(Request::Lyrics(id), move |s: &mut State, answer, _| {
+                .send(Request::Lyrics(id), move |s: &mut Self, answer, _| {
                     let result = unwrap(answer, |response| match response {
                         Response::Lyrics(lyrics) => Some(lyrics),
                         _ => None,
@@ -217,7 +217,7 @@ impl State {
         if wants_map && self.now_playing.map.begin(id) {
             self.now_playing.jumps.clear();
             self.link()
-                .send(Request::EternalMap(id), move |s: &mut State, answer, _| {
+                .send(Request::EternalMap(id), move |s: &mut Self, answer, _| {
                     let result = unwrap(answer, |response| match response {
                         Response::EternalMap(track) => Some(beat_map::Map::new(track)),
                         _ => None,

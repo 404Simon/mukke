@@ -174,11 +174,14 @@ impl<S: Sound> Player<S> {
         label: Option<String>,
         shuffle: bool,
     ) {
-        let playable: Vec<usize> = (0..track_ids.len())
-            .filter(|index| self.can_play(track_ids[*index]))
+        let playable: Vec<(usize, Id)> = track_ids
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, id)| self.can_play(*id))
             .collect();
         let first = match start {
-            Some(start) => playable.iter().position(|index| *index == start),
+            Some(start) => playable.iter().position(|(index, _)| *index == start),
             None if shuffle && !playable.is_empty() => Some(random_below(playable.len())),
             None => (!playable.is_empty()).then_some(0),
         };
@@ -188,7 +191,7 @@ impl<S: Sound> Player<S> {
         self.finish_play(false);
         self.state.shuffle = shuffle;
         let op = QueueOp::PlayQueue {
-            track_ids: playable.iter().map(|index| track_ids[*index]).collect(),
+            track_ids: playable.into_iter().map(|(_, id)| id).collect(),
             index: i64::try_from(first).unwrap_or(0),
             context_label: label,
         };
@@ -327,7 +330,7 @@ impl<S: Sound> Player<S> {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn start_sound(&mut self) {
         let Some(cue) = self.cue(self.key, self.state.track_id()) else {
             return;
@@ -341,7 +344,7 @@ impl<S: Sound> Player<S> {
         self.plan_next();
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn cue(&self, key: Id, track_id: Option<Id>) -> Option<Cue> {
         let track = self.library.track(track_id?)?;
         Some(Cue {
@@ -357,7 +360,7 @@ impl<S: Sound> Player<S> {
             return;
         }
         let planned = self.following(true).and_then(|index| {
-            let track_id = self.state.queue.items[index].track_id;
+            let track_id = self.state.queue.items.get(index)?.track_id;
             let key = match &self.next {
                 Some(next) if next.track_id == track_id => next.key,
                 _ => Id::new(),
@@ -387,9 +390,10 @@ impl<S: Sound> Player<S> {
         } else {
             0..0
         };
-        (index + 1..count)
-            .chain(wrapped)
-            .find(|index| self.can_play(self.state.queue.items[*index].track_id))
+        (index + 1..count).chain(wrapped).find(|index| {
+            let item = self.state.queue.items.get(*index);
+            item.is_some_and(|item| self.can_play(item.track_id))
+        })
     }
 
     fn can_play(&self, track_id: Id) -> bool {
@@ -488,7 +492,7 @@ impl<S: Sound> Engine for Player<S> {
         &self.state
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation)]
     fn position_ms(&self) -> i64 {
         match self.sound.position() {
             Some((key, position)) if self.loaded && key == self.key => position as i64,
@@ -565,7 +569,7 @@ impl<S: Sound> Engine for Player<S> {
         self.go_to(index - 1);
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn seek_to(&mut self, position_ms: i64) {
         let duration = self.current_track().map_or(0, |track| track.duration_ms);
         let position_ms = position_ms.clamp(0, duration);
@@ -611,7 +615,7 @@ pub fn random_below(limit: usize) -> usize {
     usize::try_from(low % limit.max(1) as u64).unwrap_or(0)
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn gain(replay_gain: &ReplayGain, mode: ReplayGainMode, album_queue: bool) -> f32 {
     let use_album = match mode {
         ReplayGainMode::Off => return 1.0,

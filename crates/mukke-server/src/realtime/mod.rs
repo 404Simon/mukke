@@ -96,7 +96,7 @@ async fn connect(
         .on_upgrade(move |socket| run_socket(socket, context)))
 }
 
-#[allow(clippy::unused_async)]
+#[expect(clippy::unused_async)]
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     hub_for(state);
     Ok(())

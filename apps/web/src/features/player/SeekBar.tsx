@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Track } from "../../api/types";
 import { player } from "../../audio";
 import { cn } from "../../ui/utils";
@@ -66,12 +66,12 @@ export function SeekBar({
     [peaks, size, variant],
   );
 
-  const durationOf = () => {
+  const durationOf = useCallback(() => {
     const { durationMs } = player.position();
     return durationMs > 0 ? durationMs : fallbackDurationMs;
-  };
+  }, [fallbackDurationMs]);
 
-  const paint = () => {
+  const paint = useCallback(() => {
     const painted =
       paintedRef.current.trackId === trackId ? paintedRef.current : { ...NOTHING_PAINTED, trackId };
     paintedRef.current = painted;
@@ -101,8 +101,8 @@ export function SeekBar({
     root?.setAttribute("aria-valuenow", String(second));
     root?.setAttribute("aria-valuemax", String(duration));
     root?.setAttribute("aria-valuetext", `${formatTime(positionMs)} of ${formatTime(durationMs)}`);
-  };
-  usePositionPaint(playing, paint, [trackId, fallbackDurationMs]);
+  }, [trackId, durationOf, size.width]);
+  usePositionPaint(playing, trackId, paint);
 
   const preview = (clientX: number) => {
     const rect = rootRef.current?.getBoundingClientRect();

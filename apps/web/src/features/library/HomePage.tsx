@@ -31,6 +31,7 @@ import { SectionTitle } from "./Shelf";
 import { isRowControl, TrackLine } from "./TrackLine";
 import { TrackMenuItems } from "./TrackMenuItems";
 import { useRegisterCommands } from "./use-register-commands";
+import { closestElement } from "../../ui/utils";
 
 const SHELF_SIZE = 16;
 const TILE_COUNT = 8;
@@ -72,7 +73,7 @@ function RecentTracks({ ids }: { ids: readonly string[] }) {
       <ContextMenu>
         <ContextMenuTrigger
           onContextMenu={(event) => {
-            const row = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+            const row = closestElement(event.target, "[data-track-id]");
             setMenuId(row?.dataset.trackId ?? null);
           }}
         >
@@ -142,7 +143,7 @@ export function HomePage() {
   }, [likedIds, libraryVersion]);
   const picks = useMemo(() => sampleAlbums(added, SHELF_SIZE, seed), [added, seed]);
 
-  useRegisterCommands(
+  const pageCommands = useMemo(
     () => [
       {
         id: "library.refresh-random",
@@ -155,6 +156,7 @@ export function HomePage() {
     ],
     [],
   );
+  useRegisterCommands(pageCommands);
 
   return (
     <Page id="home-page" title="Home" className="flex flex-col gap-9">

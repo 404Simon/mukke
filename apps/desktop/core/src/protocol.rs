@@ -186,7 +186,7 @@ impl Default for Settings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     pub server: String,
     pub user: AccountUser,
@@ -198,7 +198,7 @@ impl Account {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AccountUser {
     pub id: Id,
     pub name: String,
@@ -272,7 +272,7 @@ impl Playback {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Downloads {
     pub pins: Vec<Pin>,
     pub ready: Vec<Id>,

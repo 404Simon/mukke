@@ -24,10 +24,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../api/client", () => ({
   api: {
-    POST: (...args: unknown[]) => mocks.post(...args),
-    PATCH: (...args: unknown[]) => mocks.patch(...args),
-    DELETE: (...args: unknown[]) => mocks.delete(...args),
-    PUT: (...args: unknown[]) => mocks.put(...args),
+    POST: mocks.post,
+    PATCH: mocks.patch,
+    DELETE: mocks.delete,
+    PUT: mocks.put,
   },
   unwrap: async (result: unknown) => {
     const resolved = (await result) as { data?: unknown; error?: unknown };
@@ -141,7 +141,7 @@ describe("fractional positions", () => {
     ];
     const keys = positionsAfter(existing, undefined, 300);
     expect(keys.length).toBe(300);
-    const positions = [existing.at(-1)?.position, ...keys];
+    const positions = [...existing.slice(-1).map(({ position }) => position), ...keys];
     expect(positions).toEqual([...new Set(positions)].sort());
   });
 });

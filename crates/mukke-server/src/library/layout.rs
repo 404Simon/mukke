@@ -198,13 +198,13 @@ mod tests {
     fn collisions_get_numbered_suffix() {
         let first = canonical_path(&tags(), "mp3", false, |_| false);
         let mut existing = HashSet::new();
-        existing.insert(first.clone());
+        existing.insert(first);
         let second = canonical_path(&tags(), "mp3", false, |path| existing.contains(path));
         assert_eq!(
             second,
             PathBuf::from("Die Ärzte/Übung (2024)/03 - Frühstück (2).mp3")
         );
-        existing.insert(second.clone());
+        existing.insert(second);
         let third = canonical_path(&tags(), "mp3", false, |path| existing.contains(path));
         assert_eq!(
             third,

@@ -10,7 +10,7 @@ pub struct WebPlanner {
 #[wasm_bindgen]
 impl WebPlanner {
     #[wasm_bindgen(constructor)]
-    pub fn new(graph_json: &str, seed: Option<u64>) -> Result<WebPlanner, JsError> {
+    pub fn new(graph_json: &str, seed: Option<u64>) -> Result<Self, JsError> {
         let graph: BranchGraph =
             serde_json::from_str(graph_json).map_err(|error| JsError::new(&error.to_string()))?;
         let inner = seed.map_or_else(

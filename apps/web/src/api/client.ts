@@ -3,7 +3,7 @@ import type { paths } from "./schema";
 
 export type { components, paths } from "./schema";
 
-export const ERROR_CODES = [
+const ERROR_CODES = [
   "bad_request",
   "unauthorized",
   "forbidden",
@@ -15,9 +15,9 @@ export const ERROR_CODES = [
   "internal",
 ] as const;
 
-export type ErrorCode = (typeof ERROR_CODES)[number];
+type ErrorCode = (typeof ERROR_CODES)[number];
 
-export class ApiError extends Error {
+class ApiError extends Error {
   readonly status: number;
   readonly code: ErrorCode;
 
@@ -68,7 +68,7 @@ function statusCode(status: number): ErrorCode {
 
 function isErrorBody(value: unknown): value is { error: { code: ErrorCode; message: string } } {
   if (typeof value !== "object" || value === null || !("error" in value)) return false;
-  const detail = (value as { error: unknown }).error;
+  const detail = value.error;
   if (typeof detail !== "object" || detail === null) return false;
   const code = (detail as { code?: unknown }).code;
   const message = (detail as { message?: unknown }).message;
@@ -79,7 +79,7 @@ function isErrorBody(value: unknown): value is { error: { code: ErrorCode; messa
   );
 }
 
-export function toApiError(error: unknown, response: Response): ApiError {
+function toApiError(error: unknown, response: Response): ApiError {
   if (isErrorBody(error)) {
     return new ApiError(response.status, error.error.code, error.error.message);
   }
@@ -126,14 +126,4 @@ export async function unwrap<T>(result: Promise<FetchResult<T>> | FetchResult<T>
     throw toApiError(resolved.error, resolved.response);
   }
   return resolved.data as T;
-}
-
-export async function readError(response: Response): Promise<ApiError> {
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    body = undefined;
-  }
-  return toApiError(body, response);
 }

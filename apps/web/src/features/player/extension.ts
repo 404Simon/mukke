@@ -18,7 +18,6 @@ import { player } from "../../audio";
 import type { Command, Extension, KeyBinding } from "../../shell/extension";
 import { useShellUi } from "../../shell/ui-state";
 import { openNowPlayingView } from "./navigation";
-import { useSimilarityAvailable } from "../library/similar";
 import { EternalTab, LyricsTab, QueueTab, SimilarTab } from "./panels";
 
 const PlayerBar = lazy(() => import("./PlayerBar"));
@@ -215,7 +214,7 @@ const extension: Extension = {
   rightPanel: [
     { name: "queue", title: "Queue", component: QueueTab },
     { name: "lyrics", title: "Lyrics", component: LyricsTab },
-    { name: "similar", title: "Similar", component: SimilarTab, useVisible: useSimilarityAvailable },
+    { name: "similar", title: "Similar", component: SimilarTab, needsSimilarity: true },
     { name: "eternal", title: "Beat map", component: EternalTab },
   ],
   commands,

@@ -151,7 +151,7 @@ pub async fn load_job_with_owner(
     Ok(Some((user_id, job)))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 pub async fn insert_job(
     state: &AppState,
     id: Id,

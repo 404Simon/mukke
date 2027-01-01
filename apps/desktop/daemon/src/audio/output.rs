@@ -76,7 +76,7 @@ struct Feed {
 }
 
 impl Feed {
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
         clippy::cast_sign_loss
@@ -88,7 +88,7 @@ impl Feed {
             .set_latency((delay.as_secs_f32() * self.clock.rate() as f32) as u64);
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     fn fill(&mut self, output: &mut [f32]) {
         let available = self.consumer.slots() / CHANNELS;
         let discarded = (self.clock.to_discard() as usize).min(available);

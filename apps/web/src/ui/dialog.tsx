@@ -10,7 +10,6 @@ import {
 import { cn } from "./utils";
 
 export const DialogTrigger = BaseDialog.Trigger;
-export const DialogClose = BaseDialog.Close;
 
 type OpenChangeDetails = ReturnType<typeof overlayCloseDetails>;
 

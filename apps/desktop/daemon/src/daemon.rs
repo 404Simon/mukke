@@ -168,7 +168,7 @@ impl Daemon {
         let library = Arc::new(Library::new(Arc::new(library)));
         let mut player = Player::new(
             Audio::start(forward(&inputs, Input::Notice)),
-            Arc::clone(&media) as Arc<_>,
+            media.clone(),
             settings.clone(),
         );
         player.set_library(Arc::clone(&library));
@@ -523,12 +523,12 @@ impl Daemon {
 
     fn is_playing(&self) -> bool {
         self.remote_session()
-            .map_or(self.player.state().playing, |session| session.playing)
+            .map_or_else(|| self.player.state().playing, |session| session.playing)
     }
 
     fn volume(&self) -> f64 {
         self.remote_session()
-            .map_or(self.player.state().volume, |session| session.volume)
+            .map_or_else(|| self.player.state().volume, |session| session.volume)
     }
 
     fn position_ms(&self) -> i64 {
@@ -794,8 +794,9 @@ impl Daemon {
         };
         let items = self.player.state().queue.items.iter();
         let exclude: Vec<Id> = items.map(|item| item.track_id).collect();
+        let older = exclude.len().saturating_sub(AUTOPLAY_SEEDS);
         let request = json!(RadioRequest {
-            seeds: exclude[exclude.len().saturating_sub(AUTOPLAY_SEEDS)..].to_vec(),
+            seeds: exclude.iter().copied().skip(older).collect(),
             exclude,
             limit: Some(AUTOPLAY_BATCH),
         });
@@ -1179,7 +1180,7 @@ impl Daemon {
 
     fn queue(&self) -> &mukke_api::realtime::Queue {
         self.remote_session()
-            .map_or(&self.player.state().queue, |session| &session.queue)
+            .map_or_else(|| &self.player.state().queue, |session| &session.queue)
     }
 
     fn playback(&self) -> Playback {

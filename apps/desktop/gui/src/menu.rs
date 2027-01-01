@@ -23,7 +23,7 @@ pub enum Entry {
     Submenu {
         icon: Icon,
         label: String,
-        entries: Vec<Entry>,
+        entries: Vec<Self>,
     },
     Label(String),
     Separator,

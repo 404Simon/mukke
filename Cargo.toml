@@ -10,6 +10,10 @@ license = "MIT"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+let_underscore_drop = "deny"
+trivial_casts = "deny"
+trivial_numeric_casts = "deny"
+unused_lifetimes = "deny"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
@@ -27,6 +31,13 @@ mem_forget = "deny"
 let_underscore_must_use = "deny"
 map_err_ignore = "deny"
 string_slice = "deny"
+allow_attributes = "deny"
+derive_partial_eq_without_eq = "deny"
+indexing_slicing = "deny"
+or_fun_call = "deny"
+panic = "deny"
+redundant_clone = "deny"
+use_self = "deny"
 
 [workspace.dependencies]
 axum = "0.8"

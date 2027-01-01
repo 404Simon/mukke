@@ -503,7 +503,7 @@ impl State {
         self.control(Control::SetVolume(volume));
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+    #[expect(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
     pub fn seek_to_ratio(&mut self, ratio: f32) {
         let duration = self.track().map_or(0, |track| track.duration_ms);
         let position = (f64::from(ratio) * duration as f64) as i64;

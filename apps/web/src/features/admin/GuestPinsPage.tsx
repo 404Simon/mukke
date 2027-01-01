@@ -34,7 +34,7 @@ function errorMessage(cause: unknown): string {
 }
 
 async function copyText(text: string): Promise<void> {
-  if (typeof navigator !== "undefined" && navigator.clipboard !== undefined) {
+  if ("clipboard" in navigator) {
     await navigator.clipboard.writeText(text);
     return;
   }
@@ -116,9 +116,8 @@ function CreatePinDialog({
               items={{ "1d": "1 day", "7d": "7 days", "30d": "30 days", never: "Never" }}
               value={expiry}
               onValueChange={(value) => {
-                if (EXPIRY_OPTIONS.some((option) => option.value === value)) {
-                  setExpiry(value as ExpiryValue);
-                }
+                const chosen = EXPIRY_OPTIONS.find((option) => option.value === value);
+                if (chosen !== undefined) setExpiry(chosen.value);
               }}
             >
               <SelectTrigger id="new-pin-expiry" aria-label="Expiry" className="w-full">

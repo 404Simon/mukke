@@ -9,12 +9,12 @@ function startOfDay(ms: number): number {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 }
 
-export function dayKey(ms: number): string {
+function dayKey(ms: number): string {
   const date = new Date(ms);
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-export function dayLabel(ms: number, now = Date.now()): string {
+function dayLabel(ms: number, now = Date.now()): string {
   const difference = Math.round((startOfDay(now) - startOfDay(ms)) / 86_400_000);
   if (difference === 0) return "Today";
   if (difference === 1) return "Yesterday";

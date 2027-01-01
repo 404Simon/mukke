@@ -30,7 +30,7 @@ const TABS: Record<NowPlayingTab, { title: string; icon: LucideIcon; component: 
   eternal: { title: "Beat map", icon: Waypoints, component: EternalTab },
 };
 
-const TAB_NAMES = Object.keys(TABS) as NowPlayingTab[];
+const TAB_NAMES: readonly NowPlayingTab[] = ["lyrics", "queue", "similar", "eternal"];
 
 function storedTab(): NowPlayingTab {
   try {
@@ -41,7 +41,7 @@ function storedTab(): NowPlayingTab {
 }
 
 function Backdrop({ artworkId }: { artworkId: string | null | undefined }) {
-  if (!artworkId) return null;
+  if (typeof artworkId !== "string") return null;
   return (
     <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
       <img

@@ -25,7 +25,7 @@ import {
   ContextMenuTrigger,
 } from "../../ui/context-menu";
 import { usePageVirtualizer, useRemeasure } from "../../ui/page";
-import { cn } from "../../ui/utils";
+import { closestElement, cn } from "../../ui/utils";
 import { writeTrackDrag } from "../playlists";
 import { playNextIds, playTrackIds, queueIds, toggleLikeIds } from "./actions";
 import { showContextMenuAt } from "./context-menu";
@@ -411,7 +411,7 @@ export function TrackList({
   const menuIds = menu === null ? [] : contextIdsFor({ trackIds, selectedIds }, menu.trackId);
 
   function onContextMenu(event: ReactMouseEvent) {
-    const row = (event.target as HTMLElement).closest<HTMLElement>("[data-track-id]");
+    const row = closestElement(event.target, "[data-track-id]");
     const trackId = row?.dataset.trackId;
     if (trackId === undefined) {
       event.preventDefault();

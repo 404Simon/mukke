@@ -1,3 +1,4 @@
+import { parseJson } from "../../api/json";
 import type { EternalGraph, PlannedBeat, TransitionProbability } from "../types";
 import { loadWasm } from "./wasm";
 
@@ -17,11 +18,9 @@ export async function createPlanner(graph: EternalGraph, seed?: bigint): Promise
   return {
     next() {
       try {
-        const [beat, jumpedFrom, probability] = JSON.parse(inner.plan_next()) as [
-          number,
-          number | null,
-          number,
-        ];
+        const [beat, jumpedFrom, probability] = parseJson<
+          [number, number | null, number]
+        >(inner.plan_next());
         return { beat, jumpedFrom, probability };
       } catch {
         return null;
@@ -31,7 +30,7 @@ export async function createPlanner(graph: EternalGraph, seed?: bigint): Promise
       return inner.continue_from(beat);
     },
     probabilities() {
-      return JSON.parse(inner.probabilities()) as TransitionProbability[];
+      return parseJson<TransitionProbability[]>(inner.probabilities());
     },
     free() {
       try {

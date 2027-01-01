@@ -1,17 +1,6 @@
 import { create } from "zustand";
 import type { ClientMessage, ServerMessage } from "../api/types";
 
-export type {
-  EternalMode,
-  OnlineDevice,
-  Queue,
-  QueueItem,
-  QueueOp,
-  RepeatMode,
-  Session,
-  TransportCommand,
-} from "../api/types";
-
 export type ClientFrame = ClientMessage;
 export type ServerFrame = ServerMessage;
 
@@ -74,21 +63,29 @@ export const useDeviceLock = create<{ blocked: boolean }>(() => ({ blocked: fals
 
 const handlers = new Map<string, Set<(frame: ServerFrame) => void>>();
 
+function isServerFrame(value: unknown): value is ServerFrame {
+  return typeof value === "object" && value !== null && "t" in value && typeof value.t === "string";
+}
+
+function isFrameOf<T extends ServerFrameType>(
+  frame: ServerFrame,
+  type: T,
+): frame is Extract<ServerFrame, { t: T }> {
+  return frame.t === type;
+}
+
 export function on<T extends ServerFrameType>(
   type: T,
   handler: (frame: Extract<ServerFrame, { t: T }>) => void,
 ): () => void {
-  let set = handlers.get(type);
-  if (set === undefined) {
-    set = new Set();
-    handlers.set(type, set);
-  }
+  const set = handlers.get(type) ?? new Set();
+  handlers.set(type, set);
   const wrapped = (frame: ServerFrame) => {
-    if (frame.t === type) handler(frame as Extract<ServerFrame, { t: T }>);
+    if (isFrameOf(frame, type)) handler(frame);
   };
   set.add(wrapped);
   return () => {
-    set?.delete(wrapped);
+    set.delete(wrapped);
   };
 }
 
@@ -230,10 +227,7 @@ function connectSocket() {
     if (typeof event.data !== "string") return;
     try {
       const parsed: unknown = JSON.parse(event.data);
-      if (typeof parsed !== "object" || parsed === null || !("t" in parsed)) return;
-      const type = (parsed as { t: unknown }).t;
-      if (typeof type !== "string") return;
-      dispatch(parsed as ServerFrame);
+      if (isServerFrame(parsed)) dispatch(parsed);
     } catch {
       return;
     }
@@ -312,13 +306,11 @@ async function acquireLock() {
       lockBusy = false;
       return;
     }
-    let acquired = false;
     await locks.request("mukke-device", { ifAvailable: true }, async (lock) => {
       if (lock === null) {
         setBlocked(true);
         return;
       }
-      acquired = true;
       setBlocked(false);
       connectSocket();
       await new Promise<void>((resolve) => {
@@ -328,11 +320,9 @@ async function acquireLock() {
       disconnectSocket();
     });
     lockBusy = false;
-    if (acquired) {
-      if (releasedForTakeover) {
-        releasedForTakeover = false;
-        channel?.postMessage({ type: "released" });
-      }
+    if (releasedForTakeover) {
+      releasedForTakeover = false;
+      channel?.postMessage({ type: "released" });
     }
   } catch {
     lockBusy = false;
@@ -355,7 +345,7 @@ export function startConnection() {
     channel.onmessage = (event: MessageEvent) => {
       const data: unknown = event.data;
       if (typeof data !== "object" || data === null || !("type" in data)) return;
-      const type = (data as { type: unknown }).type;
+      const type = data.type;
       if (type === "takeover") {
         if (lockRelease !== null) {
           releasedForTakeover = true;

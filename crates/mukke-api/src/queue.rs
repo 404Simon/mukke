@@ -44,7 +44,9 @@ fn shuffle_after(items: &mut [QueueItem], current: Option<Id>) {
     if let Some(start) = start {
         items.swap(0, start);
     }
-    shuffle_in_place(&mut items[usize::from(start.is_some())..]);
+    if let Some(rest) = items.get_mut(usize::from(start.is_some())..) {
+        shuffle_in_place(rest);
+    }
 }
 
 fn new_items(track_ids: impl IntoIterator<Item = Id>, limit: usize) -> Vec<QueueItem> {
@@ -147,7 +149,7 @@ pub fn apply_op(
             let target = usize::try_from(to_index.max(0))
                 .unwrap_or(0)
                 .min(queue.items.len());
-            queue.items.insert(target, item.clone());
+            queue.items.insert(target, item);
             if let Some(order) = original
                 && let Some(order_from) = find_item(order, item_id)
             {

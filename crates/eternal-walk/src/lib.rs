@@ -63,6 +63,13 @@ impl Song {
         if beats.iter().all(Range::is_empty) || beats.len() != graph.branches.len() {
             return Err("the jumps do not match the audio".to_owned());
         }
+        let targets = graph.branches.iter().flatten().map(|jump| jump.destination);
+        if targets
+            .chain([graph.last_branch_point])
+            .any(|beat| beat >= beats.len())
+        {
+            return Err("a jump leads past the last beat".to_owned());
+        }
         Ok(Self {
             samples,
             sample_rate: audio.sample_rate,
@@ -87,7 +94,7 @@ impl Song {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Played {
     pub beat: usize,
     pub jumped_from: Option<usize>,
@@ -103,6 +110,10 @@ pub struct Walk {
 }
 
 impl Walk {
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "a song has beats, and every jump leads to one"
+    )]
     pub fn new(song: Arc<Song>, seconds: f64, seed: u64) -> Self {
         let mut planner = PlaybackPlanner::with_seed(song.graph.clone(), seed);
         let frame = frame_at(seconds, song.sample_rate);
@@ -122,6 +133,10 @@ impl Walk {
         }
     }
 
+    #[expect(
+        clippy::indexing_slicing,
+        reason = "beats lie inside the samples, and the output holds the longest beat"
+    )]
     pub fn play_beat(&mut self, output: &mut [i16]) -> Played {
         let next = self.planner.next_step().unwrap_or(Step {
             beat: 0,
@@ -151,7 +166,7 @@ impl Walk {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
 fn ramp<'a>(frames: impl Iterator<Item = &'a mut [i16]>, length: usize) {
     for (position, frame) in frames.enumerate() {
         for sample in frame {
@@ -160,19 +175,19 @@ fn ramp<'a>(frames: impl Iterator<Item = &'a mut [i16]>, length: usize) {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn frame_at(seconds: f64, sample_rate: u32) -> usize {
     (seconds * f64::from(sample_rate)).round() as usize
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn to_stereo(audio: &Audio) -> (usize, Vec<i16>) {
     let source = usize::from(audio.channels);
     let channels = source.min(2);
     let samples = audio
         .samples
         .chunks_exact(source)
-        .flat_map(|frame| &frame[..channels])
+        .flat_map(|frame| frame.iter().take(channels))
         .map(|sample| (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16)
         .collect();
     (channels, samples)
@@ -244,6 +259,13 @@ mod tests {
     fn jumps_for_another_track_are_rejected() {
         let audio = Audio::new(vec![0.5_f32; 4000], RATE, 2);
         let other = PREPARED.replace("[[], [],", "[[],");
+        assert!(Song::new(&audio, &other).is_err());
+    }
+
+    #[test]
+    fn jumps_past_the_last_beat_are_rejected() {
+        let audio = Audio::new(vec![0.5_f32; 4000], RATE, 2);
+        let other = PREPARED.replace("\"destination\": 0", "\"destination\": 4");
         assert!(Song::new(&audio, &other).is_err());
     }
 }

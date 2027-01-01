@@ -31,17 +31,14 @@ class FakeTransport implements SessionTransport {
     type: T,
     handler: (frame: Extract<ServerFrame, { t: T }>) => void,
   ): () => void {
-    let set = this.handlers.get(type);
-    if (set === undefined) {
-      set = new Set();
-      this.handlers.set(type, set);
-    }
+    const set = this.handlers.get(type) ?? new Set();
+    this.handlers.set(type, set);
     const wrapped = (frame: ServerFrame) => {
       if (frame.t === type) handler(frame as Extract<ServerFrame, { t: T }>);
     };
     set.add(wrapped);
     return () => {
-      set?.delete(wrapped);
+      set.delete(wrapped);
     };
   }
 

@@ -10,6 +10,7 @@ import {
   type RefObject,
   type TouchEvent as ReactTouchEvent,
 } from "react";
+import { closestElement } from "./utils";
 
 const HOLD_MS = 280;
 const SLOP_PX = 6;
@@ -111,7 +112,7 @@ export function useSortable(listRef: RefObject<HTMLElement | null>, options: Sor
       press.lifted = true;
       press.grabbedAt = press.y - list.getBoundingClientRect().top;
       press.row.setPointerCapture(press.pointerId);
-      if (press.touch) navigator.vibrate?.(10);
+      if (press.touch && "vibrate" in navigator) navigator.vibrate(10);
       autoscroll();
     },
     [autoscroll, listRef],
@@ -198,9 +199,9 @@ export function useSortable(listRef: RefObject<HTMLElement | null>, options: Sor
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLElement>) => {
-      const target = event.target as HTMLElement;
-      const row = target.closest<HTMLElement>("[data-sort-index]");
-      if (row === null || !event.isPrimary || event.button !== 0 || target.closest(CONTROLS) !== null) return;
+      const row = closestElement(event.target, "[data-sort-index]");
+      const control = closestElement(event.target, CONTROLS);
+      if (row === null || !event.isPrimary || event.button !== 0 || control !== null) return;
       release();
       const press: Press = {
         pointerId: event.pointerId,
@@ -225,7 +226,7 @@ export function useSortable(listRef: RefObject<HTMLElement | null>, options: Sor
     onPointerDown,
     onDragStart: (event: ReactDragEvent) => event.preventDefault(),
     onTouchStart: (event: ReactTouchEvent) => {
-      if ((event.target as Element).closest("[data-sort-index]") !== null) event.stopPropagation();
+      if (closestElement(event.target, "[data-sort-index]") !== null) event.stopPropagation();
     },
     onContextMenu: (event: ReactMouseEvent) => {
       if (pressRef.current?.touch !== true) return;

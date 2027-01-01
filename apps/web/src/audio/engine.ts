@@ -79,10 +79,16 @@ function clamp(value: number, min: number, max: number): number {
 
 function boundMap<K, V>(map: Map<K, V>, limit = 500): void {
   while (map.size > limit) {
-    const oldest = map.keys().next().value as K | undefined;
+    const oldest = map.keys().next().value;
     if (oldest === undefined) break;
     map.delete(oldest);
   }
+}
+
+function elementPositionMs(chain: TrackChain, startPositionMs: number): number {
+  if (chain.element === undefined) return startPositionMs;
+  const elementTime = chain.element.currentTime * 1000;
+  return elementTime > 0 ? elementTime : (chain.pendingPositionMs ?? startPositionMs);
 }
 
 function messageOf(error: unknown): string {
@@ -591,7 +597,7 @@ export class Engine implements PlayerController {
       this.cancelEternalTask();
       const chain = this.current;
       const wasEternal = chain?.mode === "eternal" && chain.scheduler !== undefined;
-      const positionMs = wasEternal && chain?.scheduler !== undefined ? chain.scheduler.positionMs() : 0;
+      const positionMs = wasEternal ? (chain.scheduler?.positionMs() ?? 0) : 0;
       const buffer = chain?.buffer;
       if (chain?.scheduler !== undefined) {
         chain.scheduler.stop();
@@ -608,7 +614,7 @@ export class Engine implements PlayerController {
         beat: undefined,
         lastJump: undefined,
       });
-      if (wasEternal && chain !== undefined && buffer !== undefined && this.context !== undefined) {
+      if (wasEternal && buffer !== undefined && this.context !== undefined) {
         chain.beats = undefined;
         chain.ended = false;
         this.startDecoded(chain, buffer, positionMs, false);
@@ -1130,22 +1136,10 @@ export class Engine implements PlayerController {
     try {
       const buffer = await this.decodeTrack(track);
       if (gen !== this.generation || this.current !== chain) return;
-      let positionMs = startPositionMs;
-      if (chain.element !== undefined) {
-        const elementTime = chain.element.currentTime * 1000;
-        positionMs =
-          elementTime > 0
-            ? elementTime
-            : (chain.pendingPositionMs ?? startPositionMs);
-      }
-      this.startDecoded(chain, buffer, positionMs, true);
+      this.startDecoded(chain, buffer, elementPositionMs(chain, startPositionMs), true);
     } catch (error) {
       if (gen !== this.generation || this.current !== chain) return;
-      const positionMs =
-        chain.element !== undefined
-          ? chain.element.currentTime * 1000 || chain.pendingPositionMs || startPositionMs
-          : startPositionMs;
-      this.handleTrackFailure(gen, chain, error, positionMs);
+      this.handleTrackFailure(gen, chain, error, elementPositionMs(chain, startPositionMs));
     }
   }
 
@@ -1444,7 +1438,7 @@ export class Engine implements PlayerController {
       this.plannedNextIndex = this.findNextPlayableIndex(index, false);
     }
     const nextIndex = this.plannedNextIndex;
-    if (nextIndex === null || nextIndex === undefined) return;
+    if (nextIndex === null) return;
     const item = this.state.queue.items[nextIndex];
     if (item === undefined) return;
     this.prefetchingItemId = item.id;
@@ -1759,7 +1753,7 @@ export class Engine implements PlayerController {
         return;
       }
       const planner = await createPlanner(prepared.graph);
-      if (!this.isEternalCurrent(token, gen, track) || signal.aborted) {
+      if (!this.isEternalCurrent(token, gen, track)) {
         planner.free();
         return;
       }
