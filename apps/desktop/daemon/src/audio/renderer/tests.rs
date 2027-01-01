@@ -43,7 +43,7 @@ impl Bench {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn cue(&self, samples: &[i16]) -> Cue {
         let key = Id::new();
         let path = self.folder.path().join(key.to_string());

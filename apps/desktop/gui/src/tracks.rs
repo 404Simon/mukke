@@ -109,25 +109,33 @@ impl TrackList {
                 lines.len(),
                 ROW,
                 move |_: &State, index| -> Cow<'_, str> {
-                    match keys[index] {
-                        Line::Disc(disc) => format!("disc-{disc}").into(),
-                        Line::Track(track) => format!("{}-{track}", items[track]).into(),
+                    match keys.get(index) {
+                        Some(Line::Disc(disc)) => format!("disc-{disc}").into(),
+                        Some(Line::Track(track)) => items
+                            .get(*track)
+                            .map_or_else(String::new, |item| format!("{item}-{track}"))
+                            .into(),
+                        None => "".into(),
                     }
                 },
-                move |s: &State, index| match lines[index] {
-                    Line::Disc(disc) => disc_header(&list.palette, disc),
-                    Line::Track(track) => list.row(s, track),
+                move |s: &State, index| match lines.get(index) {
+                    Some(Line::Disc(disc)) => disc_header(&list.palette, *disc),
+                    Some(Line::Track(track)) => list.row(s, *track),
+                    None => el(),
                 },
             )
-            .virtual_row_heights(move |_: &State, index| match heights[index] {
-                Line::Disc(_) => DISC_HEADER,
-                Line::Track(_) => ROW,
+            .virtual_row_heights(move |_: &State, index| match heights.get(index) {
+                Some(Line::Disc(_)) => DISC_HEADER,
+                _ => ROW,
             })
     }
 
     fn row(&self, s: &State, index: usize) -> El {
         let p = &self.palette;
-        let (id, item) = (self.ids[index], self.items[index]);
+        let (Some(id), Some(item)) = (self.ids.get(index), self.items.get(index)) else {
+            return el().h(ROW);
+        };
+        let (id, item) = (*id, *item);
         let Some(track) = s.library.track(id) else {
             return el().h(ROW);
         };
@@ -164,22 +172,22 @@ impl TrackList {
                 width: self.width,
             },
             columns,
-            move |s| menu.entries(s, index),
+            move |s| menu.entries(s, index, id, item),
         )
-        .on_press(move |s: &mut State, tx: &mut Tx| press.pressed(s, index, tx));
+        .on_press(move |s: &mut State, tx: &mut Tx| press.pressed(s, index, item, tx));
         line = if let Kind::Playlist(playlist) = self.kind {
             playlist::sortable(line, playlist, item)
         } else {
             line.draggable(move |s: &State| {
-                Some(DragPayload::new(DraggedTracks(drag.chosen(s, index))))
+                Some(DragPayload::new(DraggedTracks(drag.chosen(s, id, item))))
             })
         };
         line.drag_preview_label(track.title.clone())
     }
 
-    fn chosen(&self, s: &State, index: usize) -> Vec<Id> {
-        if !s.pages.is_selected(self.items[index]) {
-            return vec![self.ids[index]];
+    fn chosen(&self, s: &State, id: Id, item: Id) -> Vec<Id> {
+        if !s.pages.is_selected(item) {
+            return vec![id];
         }
         self.items
             .iter()
@@ -189,21 +197,20 @@ impl TrackList {
             .collect()
     }
 
-    fn pressed(&self, s: &mut State, index: usize, tx: &mut Tx) {
+    fn pressed(&self, s: &mut State, index: usize, item: Id, tx: &mut Tx) {
         let mods = tx.mods();
         if self.selectable && (mods.shift || mods.cmd) {
-            s.pages.select(&self.items, self.items[index], mods.shift);
+            s.pages.select(&self.items, item, mods.shift);
             return;
         }
         s.play(self.ids.to_vec(), index, &*self.label);
     }
 
-    fn entries(&self, s: &State, index: usize) -> Vec<Entry> {
+    fn entries(&self, s: &State, index: usize, id: Id, item: Id) -> Vec<Entry> {
         let list = self.clone();
-        let mut entries = track_entries(s, self.chosen(s, index), move |s, _| {
+        let mut entries = track_entries(s, self.chosen(s, id, item), move |s, _| {
             s.play(list.ids.to_vec(), index, &*list.label);
         });
-        let item = self.items[index];
         if self.selectable {
             let label = if s.pages.is_selected(item) {
                 "Deselect"
@@ -432,13 +439,9 @@ fn select_box(p: &Palette, item: Id, selected: bool, visible: bool) -> El {
 
 pub fn date(milliseconds: i64) -> String {
     let time = LocalTime::at(milliseconds);
-    let month = usize::try_from(time.month).unwrap_or(1);
-    format!(
-        "{} {}, {}",
-        MONTHS[month.clamp(1, 12) - 1],
-        time.day,
-        time.year
-    )
+    let month = usize::try_from(time.month - 1).ok();
+    let month = month.and_then(|month| MONTHS.get(month)).unwrap_or(&"Jan");
+    format!("{month} {}, {}", time.day, time.year)
 }
 
 pub fn date_time(milliseconds: i64) -> String {
@@ -539,10 +542,11 @@ pub fn enqueue(s: &mut State, track_ids: Vec<Id>, mode: EnqueueMode, tx: &mut Tx
     s.toast(message, tx);
 }
 
-pub fn start_radio(s: &State, seeds: Vec<Id>, title: &str) {
+pub fn start_radio(s: &State, mut seeds: Vec<Id>, title: &str) {
+    let seeds = seeds.split_off(seeds.len().saturating_sub(RADIO_SEEDS));
     let label = format!("{title} radio");
     let request = RadioRequest {
-        seeds: seeds[seeds.len().saturating_sub(RADIO_SEEDS)..].to_vec(),
+        seeds: seeds.clone(),
         exclude: Vec::new(),
         limit: Some(RADIO_LENGTH),
     };

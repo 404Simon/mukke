@@ -24,11 +24,11 @@ const DAY_HEADER: f32 = 60.0;
 const DAY_MS: i64 = 86_400_000;
 const LOAD_AHEAD: usize = 20;
 const TOP_LENGTH: usize = 10;
-const RANGES: [(&str, &str); 4] = [
-    ("7d", "7 days"),
-    ("30d", "30 days"),
-    ("365d", "Year"),
-    ("all", "All time"),
+const RANGES: [(Range, &str); 4] = [
+    (Range::Week, "7 days"),
+    (Range::Month, "30 days"),
+    (Range::Year, "Year"),
+    (Range::All, "All time"),
 ];
 const KINDS: [(TopKind, &str, &str); 3] = [
     (TopKind::Track, "track", "Top tracks"),
@@ -43,6 +43,26 @@ pub enum Tab {
     Stats,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Range {
+    #[default]
+    Week,
+    Month,
+    Year,
+    All,
+}
+
+impl Range {
+    fn parameter(self) -> &'static str {
+        match self {
+            Self::Week => "7d",
+            Self::Month => "30d",
+            Self::Year => "365d",
+            Self::All => "all",
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct History {
     tab: Tab,
@@ -51,7 +71,7 @@ pub struct History {
     loaded: bool,
     loading: bool,
     error: Option<String>,
-    range: usize,
+    range: Range,
     stats: [Option<Vec<TopStat>>; 3],
     activity: Vec<ActivityPeriod>,
 }
@@ -125,7 +145,7 @@ fn load_stats(s: &mut State) {
     s.pages.history.error = None;
     let selected = s.pages.history.range;
     for (index, (_, kind, _)) in KINDS.iter().enumerate() {
-        let range = RANGES[selected].0;
+        let range = selected.parameter();
         s.link().call(
             Method::Get,
             format!("stats/top?kind={kind}&range={range}&limit={TOP_LENGTH}"),
@@ -136,7 +156,11 @@ fn load_stats(s: &mut State) {
                     return;
                 }
                 match stats {
-                    Ok(stats) => history.stats[index] = Some(stats),
+                    Ok(stats) => {
+                        if let Some(shown) = history.stats.get_mut(index) {
+                            *shown = Some(stats);
+                        }
+                    }
                     Err(error) => history.error = Some(error),
                 }
             },
@@ -236,24 +260,28 @@ fn plays(s: &State, p: &Palette, frame: Frame) -> El {
             total,
             ROW,
             move |_: &State, index| -> Cow<'_, str> {
-                match &keys[index] {
-                    Line::Day(day) => day.clone().into(),
-                    Line::Play(play) => format!("play-{play}").into(),
+                match keys.get(index) {
+                    Some(Line::Day(day)) => day.clone().into(),
+                    Some(Line::Play(play)) => format!("play-{play}").into(),
+                    None => "".into(),
                 }
             },
-            move |s: &State, index| match &lines[index] {
-                Line::Day(day) => row().h(DAY_HEADER).px(GUTTER).pb(6.0).items_end().child(
+            move |s: &State, index| match lines.get(index) {
+                Some(Line::Day(day)) => row().h(DAY_HEADER).px(GUTTER).pb(6.0).items_end().child(
                     text(day.clone())
                         .role("heading")
                         .font(poster(30.0))
                         .color(palette.foreground),
                 ),
-                Line::Play(play) => play_row(s, &palette, &items[*play], *play, width),
+                Some(Line::Play(play)) => items
+                    .get(*play)
+                    .map_or_else(el, |item| play_row(s, &palette, item, *play, width)),
+                None => el(),
             },
         )
-        .virtual_row_heights(move |_: &State, index| match heights[index] {
-            Line::Day(_) => DAY_HEADER,
-            Line::Play(_) => ROW,
+        .virtual_row_heights(move |_: &State, index| match heights.get(index) {
+            Some(Line::Day(_)) => DAY_HEADER,
+            _ => ROW,
         })
         .on_visible_rows(move |s: &mut State, visible| {
             if visible.end + LOAD_AHEAD >= total
@@ -302,16 +330,16 @@ fn play_row(s: &State, p: &Palette, item: &HistoryItem, index: usize, width: f32
 
 fn stats(s: &State, p: &Palette, frame: Frame) -> El {
     let history = &s.pages.history;
-    let ranges = RANGES.iter().enumerate().map(|(index, (_, label))| {
+    let ranges = RANGES.map(|(range, label)| {
         pill(
             p,
-            format!("range-{index}"),
+            format!("range-{}", range.parameter()),
             label,
             None,
-            history.range == index,
+            history.range == range,
         )
         .on_press(move |s: &mut State| {
-            s.pages.history.range = index;
+            s.pages.history.range = range;
             load_stats(s);
         })
     });
@@ -394,7 +422,7 @@ fn describe(s: &State, kind: TopKind, stat: &TopStat) -> Option<Stat> {
     }
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn stats_section(s: &State, p: &Palette, kind: TopKind, title: &str, stats: &[TopStat]) -> El {
     let most = stats.first().map_or(1, |stat| stat.plays).max(1);
     let rows = stats.iter().enumerate().filter_map(|(index, stat)| {

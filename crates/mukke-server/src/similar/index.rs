@@ -18,15 +18,15 @@ pub struct Song {
 }
 
 impl Song {
-    pub fn shares_artist(&self, other: &Song) -> bool {
+    pub fn shares_artist(&self, other: &Self) -> bool {
         self.artists.iter().any(|id| other.artists.contains(id))
     }
 
-    pub fn is_version_of(&self, other: &Song) -> bool {
+    pub fn is_version_of(&self, other: &Self) -> bool {
         self.key == other.key && self.shares_artist(other)
     }
 
-    pub fn closeness(&self, other: &Song) -> f32 {
+    pub fn closeness(&self, other: &Self) -> f32 {
         dot(&self.vector, &other.vector)
     }
 }
@@ -71,7 +71,7 @@ impl Index {
         ))
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn new(mut songs: Vec<Song>) -> Self {
         let mut origin = vec![0.0; DIMENSIONS];
         let share = 1.0 / (songs.len() as f32).max(FULL_TRUST);

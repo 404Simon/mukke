@@ -76,7 +76,7 @@ fn model_of(response: &reqwest::Response) -> anyhow::Result<String> {
 }
 
 fn excerpts(pcm: &[u8]) -> Vec<u8> {
-    let pcm = &pcm[..pcm.len() / 2 * 2];
+    let (pcm, _) = pcm.split_at(pcm.len() / 2 * 2);
     if pcm.len() < WINDOW_BYTES {
         return pcm
             .iter()
@@ -90,7 +90,7 @@ fn excerpts(pcm: &[u8]) -> Vec<u8> {
     (0..count)
         .flat_map(|index| {
             let start = room * (2 * index + 1) / (2 * count) * 2;
-            &pcm[start..start + WINDOW_BYTES]
+            pcm.iter().skip(start).take(WINDOW_BYTES)
         })
         .copied()
         .collect()

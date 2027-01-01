@@ -812,7 +812,7 @@ async fn likes_are_idempotent_and_change() {
 async fn plays_history_paging_and_stats() {
     let app = TestApp::spawn().await;
     let (user, token) = app.create_user(UserRole::User).await;
-    let (other_user, other_token) = app.create_user(UserRole::User).await;
+    let (_, other_token) = app.create_user(UserRole::User).await;
     let seeded = seed(&app).await;
     let client = app.client(&token);
     let other = app.client(&other_token);
@@ -982,7 +982,6 @@ async fn plays_history_paging_and_stats() {
         .await
         .expect("other recent");
     assert_eq!(other_recent.status(), StatusCode::NO_CONTENT);
-    let _ = other_user;
 
     let top_tracks: Vec<TopStat> = client
         .get(app.url("/api/v1/stats/top?kind=track&range=7d"))

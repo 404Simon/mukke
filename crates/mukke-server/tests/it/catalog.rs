@@ -61,7 +61,7 @@ async fn insert_album(tx: &mut SqliteConnection, id: Id, title: &str, artist: Id
     .expect("insert album");
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
 async fn insert_track(
     tx: &mut SqliteConnection,
     id: Id,

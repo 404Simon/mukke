@@ -117,7 +117,7 @@ pub struct LyricsResult {
     pub body: String,
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 #[derive(Clone, Debug)]
 pub struct FingerprintInfo {
     pub duration: i64,
@@ -387,7 +387,7 @@ pub trait RsGain: Send + Sync {
     ) -> BoxFuture<'a, anyhow::Result<String>>;
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 pub trait Fpcalc: Send + Sync {
     fn fingerprint<'a>(
         &'a self,
@@ -406,7 +406,7 @@ pub struct Clients {
     pub catalogs: std::sync::Arc<Catalogs>,
     pub soundcloud_shares: std::sync::Arc<SoundcloudShares>,
     pub rsgain: std::sync::Arc<dyn RsGain>,
-    #[allow(dead_code)]
+    #[expect(dead_code)]
     pub fpcalc: std::sync::Arc<dyn Fpcalc>,
 }
 
@@ -902,7 +902,7 @@ impl RsGain for CliRsGain {
     }
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 struct CliFpcalc {
     program: PathBuf,
 }
@@ -926,7 +926,7 @@ impl Fpcalc for CliFpcalc {
     }
 }
 
-#[allow(dead_code)]
+#[expect(dead_code)]
 #[derive(Deserialize)]
 struct FingerprintPayload {
     #[serde(default)]

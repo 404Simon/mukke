@@ -14,11 +14,15 @@ pub fn pin_lookup(secret: &[u8], pin: &str) -> Vec<u8> {
 fn hmac_sha256(key: &[u8], data: &[u8]) -> Vec<u8> {
     const BLOCK: usize = 64;
     let mut block_key = [0u8; BLOCK];
-    if key.len() > BLOCK {
-        let digest = Sha256::digest(key);
-        block_key[..digest.len()].copy_from_slice(&digest);
+    let digest;
+    let key = if key.len() > BLOCK {
+        digest = Sha256::digest(key);
+        digest.as_slice()
     } else {
-        block_key[..key.len()].copy_from_slice(key);
+        key
+    };
+    for (slot, byte) in block_key.iter_mut().zip(key) {
+        *slot = *byte;
     }
     let mut inner = Sha256::new();
     for byte in &block_key {

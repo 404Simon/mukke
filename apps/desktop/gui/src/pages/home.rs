@@ -60,7 +60,7 @@ pub fn sample(albums: &[Id], count: usize, seed: u64) -> Vec<Id> {
     albums
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
     let everything = s.library.all_tracks();
     let shuffle = Button::new("Shuffle everything")
@@ -226,13 +226,13 @@ fn tile(s: &State, base: &Palette, id: Id, width: f32) -> El {
     with_menu(tile, move |s| Item::Album(id).entries(s))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn recent_tracks(s: &State, p: &Palette, ids: &[Id], width: f32) -> El {
     let columns = columns(width, 3);
     let column_width = (width - 32.0 - 8.0 * (columns as f32 - 1.0)) / columns as f32;
     let cells = |start: usize| {
         (start..ids.len().min(start + columns)).filter_map(move |index| {
-            let track = s.library.track(ids[index])?;
+            let track = s.library.track(*ids.get(index)?)?;
             let line = TrackLine {
                 key: format!("recent-{index}"),
                 track,

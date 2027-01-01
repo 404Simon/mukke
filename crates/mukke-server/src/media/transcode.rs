@@ -280,7 +280,7 @@ async fn run_job(
             None => String::new(),
         }
     });
-    let mut buffer = vec![0u8; 64 * 1024];
+    let mut buffer = Vec::with_capacity(64 * 1024);
     let mut failure: Option<String> = None;
     let mut cancelled = false;
     loop {
@@ -293,13 +293,14 @@ async fn run_job(
                 cancelled = true;
                 break;
             }
-            result = stdout.read(&mut buffer) => match result {
+            result = stdout.read_buf(&mut buffer) => match result {
                 Ok(0) => break,
                 Ok(count) => {
-                    if let Err(error) = writer.write_all(&buffer[..count]).await.and(writer.flush().await) {
+                    if let Err(error) = writer.write_all(&buffer).await.and(writer.flush().await) {
                         failure = Some(format!("write transcode: {error}"));
                         break;
                     }
+                    buffer.clear();
                     let written = u64::try_from(count).unwrap_or(0);
                     job.progress.send_modify(|progress| progress.written += written);
                 }
@@ -421,22 +422,16 @@ fn streaming_response(
     tokio::spawn(async move {
         let mut file = tokio::fs::File::from_std(file);
         let mut offset = 0u64;
-        let mut buffer = vec![0u8; 64 * 1024];
         loop {
             let current = progress.borrow_and_update().clone();
             if offset < current.written {
-                let available = current.written - offset;
-                let max = u64::try_from(buffer.len()).unwrap_or(u64::MAX);
-                let want = usize::try_from(available.min(max)).unwrap_or(buffer.len());
-                match file.read(&mut buffer[..want]).await {
+                let mut chunk = Vec::with_capacity(64 * 1024);
+                let mut available = (&mut file).take(current.written - offset);
+                match available.read_buf(&mut chunk).await {
                     Ok(0) => break,
                     Ok(count) => {
                         offset += u64::try_from(count).unwrap_or(0);
-                        if sender
-                            .send(Ok(Bytes::copy_from_slice(&buffer[..count])))
-                            .await
-                            .is_err()
-                        {
+                        if sender.send(Ok(chunk.into())).await.is_err() {
                             break;
                         }
                         sent.increment(count as u64);

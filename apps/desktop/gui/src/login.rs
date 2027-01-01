@@ -105,7 +105,9 @@ fn header_row(p: &Palette, index: usize, header: &Header) -> El {
             el().w(HEADER_NAME_WIDTH).child(
                 field(p, &header.name, &format!("login-header-{index}"), "Header")
                     .label("Header name")
-                    .on_edit(move |s: &mut State| &mut s.login.headers[index].name)
+                    .on_edit_opt(move |s: &mut State| {
+                        Some(&mut s.login.headers.get_mut(index)?.name)
+                    })
                     .on_submit(|s: &mut State, _: &mut Tx| submit(s)),
             ),
         )
@@ -113,7 +115,9 @@ fn header_row(p: &Palette, index: usize, header: &Header) -> El {
             el().w(0.0).grow(1.0).child(
                 field(p, &header.value, &format!("login-value-{index}"), "Value")
                     .label("Header value")
-                    .on_edit(move |s: &mut State| &mut s.login.headers[index].value)
+                    .on_edit_opt(move |s: &mut State| {
+                        Some(&mut s.login.headers.get_mut(index)?.value)
+                    })
                     .on_submit(|s: &mut State, _: &mut Tx| submit(s)),
             ),
         )

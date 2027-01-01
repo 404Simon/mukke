@@ -19,24 +19,26 @@ use crate::theme::{self, Palette, RADIUS_SMALL};
 use crate::widgets::{Button, Variant, alert, field, password_field, select};
 
 const DAY_MS: i64 = 86_400_000;
-const EXPIRIES: [(&str, Option<i64>); 4] = [
+const A_WEEK: Expiry = ("7 days", Some(7));
+const EXPIRIES: [Expiry; 4] = [
     ("1 day", Some(1)),
-    ("7 days", Some(7)),
+    A_WEEK,
     ("30 days", Some(30)),
     ("Never", None),
 ];
-const A_WEEK: usize = 1;
 const NAME: &str = "admin-dialog-name";
 const PASSWORD: &str = "admin-dialog-password";
 const QR_MODULE: f32 = 5.0;
 const QR_BORDER: f32 = 2.0;
+
+type Expiry = (&'static str, Option<i64>);
 
 pub enum Form {
     NewUser(UserRole),
     ResetPassword(User),
     DeleteUser(User),
     NewPin {
-        expiry: usize,
+        expiry: Expiry,
     },
     PinCreated {
         pin: CreatedGuestPin,
@@ -116,13 +118,13 @@ fn role_select(p: &Palette, chosen: UserRole) -> El {
     labelled(p, "Role", input)
 }
 
-fn expiry_select(p: &Palette, chosen: usize) -> El {
+fn expiry_select(p: &Palette, chosen: Expiry) -> El {
     const KEY: &str = "new-pin-expiry";
-    let input = select(p, KEY, "Expiry", EXPIRIES[chosen].0).on_press(move |s: &mut State| {
-        let entries = EXPIRIES.iter().enumerate().map(|(index, (label, _))| {
-            Entry::choice(*label, index == chosen, move |s, _| {
+    let input = select(p, KEY, "Expiry", chosen.0).on_press(move |s: &mut State| {
+        let entries = EXPIRIES.into_iter().map(|expiry| {
+            Entry::choice(expiry.0, expiry == chosen, move |s, _| {
                 if let Some(dialog) = opened(s) {
-                    dialog.form = Form::NewPin { expiry: index };
+                    dialog.form = Form::NewPin { expiry };
                 }
             })
         });
@@ -287,7 +289,7 @@ fn pin_created(p: &Palette, pin: &CreatedGuestPin, url: &str, code: Option<&Rc<Q
         )
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn qr_code(code: &Rc<QrCode>) -> El {
     let code = Rc::clone(code);
     let side = (code.size() as f32 + QR_BORDER * 2.0) * QR_MODULE;
@@ -343,10 +345,10 @@ fn submit(s: &mut State) {
                 s.toast(format!("Deleted {}", user.username), tx);
             });
         }
-        Form::NewPin { expiry } => {
+        Form::NewPin { expiry: (_, days) } => {
             let body = json!(CreateGuestPin {
                 label: name,
-                expires_at: EXPIRIES[*expiry].1.map(|days| now_ms() + days * DAY_MS),
+                expires_at: days.map(|days| now_ms() + days * DAY_MS),
             });
             let path = "admin/guest-pins".to_owned();
             send(

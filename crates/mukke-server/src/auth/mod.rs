@@ -45,7 +45,7 @@ pub fn router() -> OpenApiRouter<AppState> {
 
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     bootstrap_admin(state).await?;
-    let _ = password::dummy_hash().await?;
+    password::dummy_hash().await?;
     let cleanup_state = state.clone();
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(Duration::from_secs(3600));

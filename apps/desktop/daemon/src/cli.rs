@@ -174,9 +174,12 @@ impl Selection {
         };
         let query = words.join(" ");
         let hits = SearchIndex::new(library).search(library, &query, usize::MAX);
-        match hits.into_iter().find(wanted) {
-            Some(hit) => Ok(open_hit(library, hit)),
-            None if wanted(&Hit::Track(0)) => find_playlist(library, &query),
+        let hit = hits.into_iter().find(wanted);
+        match hit.and_then(|hit| open_hit(library, hit)) {
+            Some(found) => Ok(found),
+            None if self.album.is_empty() && self.artist.is_empty() => {
+                find_playlist(library, &query)
+            }
             None => bail!("nothing found for \"{query}\""),
         }
     }
@@ -201,24 +204,23 @@ fn find_playlist(library: &Library, name: &str) -> Result<Found> {
     })
 }
 
-fn open_hit(library: &Library, hit: Hit) -> Found {
-    let data = library.data();
+fn open_hit(library: &Library, hit: Hit) -> Option<Found> {
     match hit {
-        Hit::Artist(index) => Found {
-            label: data.artists[index].name.clone(),
-            tracks: library.artist_tracks(data.artists[index].id).to_vec(),
+        Hit::Artist(id) => library.artist(id).map(|artist| Found {
+            label: artist.name.clone(),
+            tracks: library.artist_tracks(id).to_vec(),
             pin: None,
-        },
-        Hit::Album(index) => Found {
-            label: data.albums[index].title.clone(),
-            tracks: library.album_tracks(data.albums[index].id).to_vec(),
-            pin: Some(Pin::Album(data.albums[index].id)),
-        },
-        Hit::Track(index) => Found {
-            label: data.tracks[index].title.clone(),
-            tracks: vec![data.tracks[index].id],
-            pin: Some(Pin::Track(data.tracks[index].id)),
-        },
+        }),
+        Hit::Album(id) => library.album(id).map(|album| Found {
+            label: album.title.clone(),
+            tracks: library.album_tracks(id).to_vec(),
+            pin: Some(Pin::Album(id)),
+        }),
+        Hit::Track(id) => library.track(id).map(|track| Found {
+            label: track.title.clone(),
+            tracks: vec![id],
+            pin: Some(Pin::Track(id)),
+        }),
     }
 }
 
@@ -433,24 +435,22 @@ impl Session {
     fn search(&self, query: &str) -> Result<()> {
         let library = self.library()?;
         let hits = SearchIndex::new(&library).search(&library, query, 30);
-        let data = library.data();
         for hit in hits {
-            match hit {
-                Hit::Artist(index) => writeln!(stdout(), "artist  {}", data.artists[index].name)?,
-                Hit::Album(index) => {
-                    let album = &data.albums[index];
+            let line = match hit {
+                Hit::Artist(id) => library
+                    .artist(id)
+                    .map(|artist| format!("artist  {}", artist.name)),
+                Hit::Album(id) => library.album(id).map(|album| {
                     let artist = library.artist_name(album.artist_id);
-                    writeln!(stdout(), "album   {} - {artist}", album.title)?;
-                }
-                Hit::Track(index) => {
-                    let track = &data.tracks[index];
-                    writeln!(
-                        stdout(),
-                        "song    {} - {}",
-                        track.title,
-                        library.artist_names(track)
-                    )?;
-                }
+                    format!("album   {} - {artist}", album.title)
+                }),
+                Hit::Track(id) => library.track(id).map(|track| {
+                    let artists = library.artist_names(track);
+                    format!("song    {} - {artists}", track.title)
+                }),
+            };
+            if let Some(line) = line {
+                writeln!(stdout(), "{line}")?;
             }
         }
         Ok(())

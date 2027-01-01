@@ -188,7 +188,7 @@ impl Api {
                     error => error,
                 })?;
         let mut reached = response.url().clone();
-        let _: VersionInfo = response.json().await?;
+        response.json::<VersionInfo>().await?;
         let path = reached.path().trim_end_matches("api/v1/version").to_owned();
         reached.set_path(&path);
         Ok(reached)
@@ -245,7 +245,7 @@ impl Api {
         Ok(response.json().await?)
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     pub async fn upload(
         &self,
         path: &Path,

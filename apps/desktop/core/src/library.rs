@@ -107,8 +107,9 @@ impl<'a, T> Merge<'a, T> {
 
     fn put(&mut self, item: T) {
         let key = (self.key)(&item);
-        if let Some(position) = self.positions.get(&key) {
-            self.items[*position] = item;
+        let known = self.positions.get(&key);
+        if let Some(known) = known.and_then(|position| self.items.get_mut(*position)) {
+            *known = item;
         } else {
             self.positions.insert(key, self.items.len());
             self.items.push(item);
@@ -154,9 +155,9 @@ pub enum TrackSort {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hit {
-    Artist(usize),
-    Album(usize),
-    Track(usize),
+    Artist(Id),
+    Album(Id),
+    Track(Id),
 }
 
 #[derive(Default)]
@@ -279,21 +280,25 @@ impl Library {
     pub fn artist(&self, id: Id) -> Option<&Artist> {
         self.artists
             .get(&id)
-            .map(|index| &self.data.artists[*index])
+            .and_then(|index| self.data.artists.get(*index))
     }
 
     pub fn album(&self, id: Id) -> Option<&Album> {
-        self.albums.get(&id).map(|index| &self.data.albums[*index])
+        self.albums
+            .get(&id)
+            .and_then(|index| self.data.albums.get(*index))
     }
 
     pub fn track(&self, id: Id) -> Option<&Track> {
-        self.tracks.get(&id).map(|index| &self.data.tracks[*index])
+        self.tracks
+            .get(&id)
+            .and_then(|index| self.data.tracks.get(*index))
     }
 
     pub fn playlist(&self, id: Id) -> Option<&Playlist> {
         self.playlists
             .get(&id)
-            .map(|index| &self.data.playlists[*index])
+            .and_then(|index| self.data.playlists.get(*index))
     }
 
     pub fn album_tracks(&self, id: Id) -> &[Id] {
@@ -474,33 +479,25 @@ pub struct SearchIndex {
 
 struct Entry {
     hit: Hit,
-    id: Id,
     tokens: Vec<(String, f64)>,
 }
 
 impl SearchIndex {
     pub fn new(library: &Library) -> Self {
         let data = library.data();
-        let artists = data
-            .artists
-            .iter()
-            .enumerate()
-            .map(|(index, artist)| Entry {
-                hit: Hit::Artist(index),
-                id: artist.id,
-                tokens: weighted(&[(&artist.name, TITLE_WEIGHT)]),
-            });
-        let albums = data.albums.iter().enumerate().map(|(index, album)| Entry {
-            hit: Hit::Album(index),
-            id: album.id,
+        let artists = data.artists.iter().map(|artist| Entry {
+            hit: Hit::Artist(artist.id),
+            tokens: weighted(&[(&artist.name, TITLE_WEIGHT)]),
+        });
+        let albums = data.albums.iter().map(|album| Entry {
+            hit: Hit::Album(album.id),
             tokens: weighted(&[
                 (&album.title, TITLE_WEIGHT),
                 (library.artist_name(album.artist_id), ARTIST_WEIGHT),
             ]),
         });
-        let tracks = data.tracks.iter().enumerate().map(|(index, track)| Entry {
-            hit: Hit::Track(index),
-            id: track.id,
+        let tracks = data.tracks.iter().map(|track| Entry {
+            hit: Hit::Track(track.id),
             tokens: weighted(&[
                 (&track.title, TITLE_WEIGHT),
                 (&library.artist_names(track), ARTIST_WEIGHT),
@@ -545,12 +542,12 @@ impl Entry {
                 })
                 .max_by(f64::total_cmp)?;
         }
-        let kind = match self.hit {
-            Hit::Artist(_) => LikeKind::Artist,
-            Hit::Album(_) => LikeKind::Album,
-            Hit::Track(_) => LikeKind::Track,
+        let (kind, id) = match self.hit {
+            Hit::Artist(id) => (LikeKind::Artist, id),
+            Hit::Album(id) => (LikeKind::Album, id),
+            Hit::Track(id) => (LikeKind::Track, id),
         };
-        if library.is_liked(kind, self.id) {
+        if library.is_liked(kind, id) {
             total *= LIKED_BONUS;
         }
         Some(total)

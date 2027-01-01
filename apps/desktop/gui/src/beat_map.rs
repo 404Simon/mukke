@@ -58,7 +58,7 @@ impl Map {
         }
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn beat_at(&self, position_ms: i64) -> usize {
         let seconds = position_ms as f64 / 1000.0;
         let beat = self.ends.partition_point(|end| *end <= seconds);
@@ -74,7 +74,7 @@ struct Plane {
     height: f32,
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 impl Plane {
     fn radius(self) -> f32 {
         (self.width.min(self.height) / 2.0 - PADDING).max(8.0)
@@ -120,12 +120,10 @@ impl Plane {
         (0..=CURVE_POINTS)
             .map(|step| {
                 let t = f32::from(step) / f32::from(CURVE_POINTS);
-                let mix = |axis: usize| {
-                    (1.0 - t).powi(2) * a[axis]
-                        + 2.0 * (1.0 - t) * t * control[axis]
-                        + t.powi(2) * b[axis]
+                let mix = |a: f32, control: f32, b: f32| {
+                    (1.0 - t).powi(2) * a + 2.0 * (1.0 - t) * t * control + t.powi(2) * b
                 };
-                [mix(0), mix(1)]
+                [mix(a[0], control[0], b[0]), mix(a[1], control[1], b[1])]
             })
             .collect()
     }
@@ -268,7 +266,7 @@ pub fn view(s: &State, p: &Palette, width: f32, height: f32) -> El {
     )
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn backdrop(map: &Map, plane: Plane, border: Color, muted: Color) -> Shape {
     let outline = match plane.mode {
         Mode::Ring => circle(plane.center(), plane.radius()),
@@ -303,7 +301,7 @@ fn backdrop(map: &Map, plane: Plane, border: Color, muted: Color) -> Shape {
     shape
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn overlay(
     map: &Map,
     plane: Plane,

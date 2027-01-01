@@ -37,7 +37,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(start_radio))
 }
 
-#[allow(clippy::unused_async)]
+#[expect(clippy::unused_async)]
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     if let Some(url) = &state.config.analyser_url {
         tokio::spawn(analyse_library(state.clone(), Analyser::new(url)));
@@ -197,11 +197,12 @@ async fn start_radio(
 ) -> Result<Json<TrackIds>, ApiError> {
     let index = Index::load(&state).await?;
     let exclude = request.exclude.into_iter().collect();
-    let seeds = &request.seeds[request.seeds.len().saturating_sub(MAX_SEEDS)..];
+    let mut seeds = request.seeds;
+    let seeds = seeds.split_off(seeds.len().saturating_sub(MAX_SEEDS));
     Ok(Json(TrackIds {
         track_ids: radio::sequence(
             &index,
-            seeds,
+            &seeds,
             &exclude,
             limit(request.limit),
             &mut Random::new(),

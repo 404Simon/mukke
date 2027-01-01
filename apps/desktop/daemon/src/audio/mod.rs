@@ -38,7 +38,7 @@ pub enum Command {
     Wake,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     Started(Id),
     Ended,
@@ -73,7 +73,7 @@ impl Audio {
         self.send(Command::Wake);
     }
 
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation)]
     pub fn set_volume(&self, volume: f64) {
         self.clock.set_volume(volume as f32);
     }

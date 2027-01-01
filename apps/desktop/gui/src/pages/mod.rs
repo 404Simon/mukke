@@ -130,16 +130,16 @@ impl Pages {
         match (anchor, position(item)) {
             (Some(from), Some(to)) => {
                 let range = from.min(to)..=from.max(to);
-                self.selection.extend(&items[range]);
+                let between = items.get(range).into_iter().flatten();
+                self.selection.extend(between);
             }
             _ => self.toggle_selected(item),
         }
     }
 
-    pub fn selected(&self, items: &[Id]) -> Vec<usize> {
-        (0..items.len())
-            .filter(|index| self.selection.contains(&items[*index]))
-            .collect()
+    pub fn selected(&self, items: &[Id]) -> Vec<Id> {
+        let chosen = items.iter().copied();
+        chosen.filter(|item| self.is_selected(*item)).collect()
     }
 
     pub fn sort_tracks(&mut self, sort: TrackSort) {

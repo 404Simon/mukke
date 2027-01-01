@@ -38,7 +38,6 @@ pub(crate) struct RuntimeInner {
     worker_running: bool,
     pending: Option<ScanJob>,
     started: bool,
-    #[allow(dead_code)]
     watcher: Option<watcher::Watcher>,
 }
 
@@ -199,7 +198,7 @@ async fn run_worker(state: AppState, runtime: Arc<LibraryRuntime>, mut job: Scan
             });
         }
         if job.roots.is_none() {
-            #[allow(clippy::cast_precision_loss)]
+            #[expect(clippy::cast_precision_loss)]
             metrics::gauge!("mukke_scan_errors").set(inner.status.errors.len() as f64);
         }
         inner.status.running = false;
@@ -838,6 +837,7 @@ async fn write_file(
     if artist_names.is_empty() {
         artist_names.push("Unknown Artist".to_owned());
     }
+    let first_artist = artist_names.first().context("a track has an artist")?;
     let title = {
         let title = file.probed.title.trim();
         if title.is_empty() {
@@ -859,9 +859,9 @@ async fn write_file(
         .as_deref()
         .map(str::trim)
         .filter(|name| !name.is_empty())
-        .map_or_else(|| artist_names[0].clone(), str::to_owned);
+        .map_or_else(|| first_artist.clone(), str::to_owned);
     let album_artist_is_first =
-        matching::normalize_name(&album_artist_name) == matching::normalize_name(&artist_names[0]);
+        matching::normalize_name(&album_artist_name) == matching::normalize_name(first_artist);
     let album_artist_mbid = if album_artist_is_first {
         file.probed.artist_mbid.clone()
     } else {
@@ -882,10 +882,11 @@ async fn write_file(
         }
         artist_ids.push(id);
     }
-    let album_artist_id = if let Some(index) = artist_names.iter().position(|name| {
+    let credited = artist_names.iter().zip(&artist_ids).find(|(name, _)| {
         matching::normalize_name(name) == matching::normalize_name(&album_artist_name)
-    }) {
-        artist_ids[index]
+    });
+    let album_artist_id = if let Some((_, id)) = credited {
+        *id
     } else {
         let (id, seq) = upsert_artist(
             &mut tx,

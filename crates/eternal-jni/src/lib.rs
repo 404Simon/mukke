@@ -84,7 +84,7 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_closeSong(
 }
 
 #[unsafe(no_mangle)]
-#[allow(clippy::cast_sign_loss)]
+#[expect(clippy::cast_sign_loss)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_startWalk(
     mut env: EnvUnowned,
     _class: JClass,
@@ -103,7 +103,7 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_startWalk(
 }
 
 #[unsafe(no_mangle)]
-#[allow(clippy::cast_ptr_alignment)]
+#[expect(clippy::cast_ptr_alignment)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_playBeat<'local>(
     mut env: EnvUnowned<'local>,
     _class: JClass,

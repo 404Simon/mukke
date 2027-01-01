@@ -30,11 +30,10 @@ struct Top {
     entries: Entries,
 }
 
-fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
-    let data = s.library.data();
-    match hit {
-        Hit::Track(index) => {
-            let track = &data.tracks[index];
+fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Option<Top> {
+    Some(match hit {
+        Hit::Track(id) => {
+            let track = s.library.track(id)?;
             Top {
                 title: track.title.clone(),
                 subtitle: format!("Track by {}", s.library.artist_names(track)),
@@ -44,11 +43,11 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: tracks.to_vec(),
                 start: tracks.iter().position(|id| *id == track.id).unwrap_or(0),
                 label: label.to_owned(),
-                entries: hit_entries(s, hit),
+                entries: hit_entries(hit),
             }
         }
-        Hit::Album(index) => {
-            let album = &data.albums[index];
+        Hit::Album(id) => {
+            let album = s.library.album(id)?;
             let artist = s.library.artist_name(album.artist_id);
             Top {
                 title: album.title.clone(),
@@ -59,11 +58,11 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: s.library.album_tracks(album.id).to_vec(),
                 start: 0,
                 label: album.title.clone(),
-                entries: hit_entries(s, hit),
+                entries: hit_entries(hit),
             }
         }
-        Hit::Artist(index) => {
-            let artist = &data.artists[index];
+        Hit::Artist(id) => {
+            let artist = s.library.artist(id)?;
             Top {
                 title: artist.name.clone(),
                 subtitle: "Artist".to_owned(),
@@ -73,17 +72,16 @@ fn top_hit(s: &State, hit: Hit, tracks: &[Id], label: &str) -> Top {
                 tracks: s.library.artist_tracks(artist.id).to_vec(),
                 start: 0,
                 label: artist.name.clone(),
-                entries: hit_entries(s, hit),
+                entries: hit_entries(hit),
             }
         }
-    }
+    })
 }
 
-fn track_hits(s: &State, hits: &[Hit]) -> Vec<Id> {
-    let data = s.library.data();
+fn track_hits(hits: &[Hit]) -> Vec<Id> {
     hits.iter()
         .filter_map(|hit| match hit {
-            Hit::Track(index) => Some(data.tracks[*index].id),
+            Hit::Track(id) => Some(*id),
             _ => None,
         })
         .collect()
@@ -96,7 +94,7 @@ fn label(query: &str) -> String {
 pub fn play_top(s: &State) -> Option<Entry> {
     let query = s.pages.search.text.trim();
     let hits = s.index().search(&s.library, query, HIT_LIMIT);
-    let top = top_hit(s, *hits.first()?, &track_hits(s, &hits), &label(query));
+    let top = top_hit(s, *hits.first()?, &track_hits(&hits), &label(query))?;
     Some(Entry::new(Icon::Play, "Play top result", move |s, _| {
         s.play(top.tracks.clone(), top.start, top.label.clone());
     }))
@@ -209,7 +207,7 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         return Page::plain(p, "Search", content);
     }
     let hits = s.index().search(&s.library, query, HIT_LIMIT);
-    let Some(first) = hits.first().copied() else {
+    let [first, rest @ ..] = hits.as_slice() else {
         content.push(empty_state(
             p,
             Some(Icon::SearchEmpty),
@@ -219,24 +217,22 @@ pub fn view(s: &State, p: &Palette, frame: Frame) -> Page {
         ));
         return Page::plain(p, "Search", content);
     };
-    let data = s.library.data();
     let album = |hit: &Hit| match hit {
-        Hit::Album(index) => Some(Item::Album(data.albums[*index].id)),
+        Hit::Album(id) => Some(Item::Album(*id)),
         _ => None,
     };
     let artist = |hit: &Hit| match hit {
-        Hit::Artist(index) => Some(Item::Artist(data.artists[*index].id)),
+        Hit::Artist(id) => Some(Item::Artist(*id)),
         _ => None,
     };
     let label = label(query);
-    let all = track_hits(s, &hits);
-    let rest = &hits[1..];
-    let tracks = track_hits(s, rest);
-    let mut sections =
-        col()
-            .w_full()
-            .gap(36.0)
-            .child(top_result(s, p, top_hit(s, first, &all, &label)));
+    let all = track_hits(&hits);
+    let top = top_hit(s, *first, &all, &label);
+    let tracks = track_hits(rest);
+    let mut sections = col()
+        .w_full()
+        .gap(36.0)
+        .children(top.map(|top| top_result(s, p, top)));
     if !tracks.is_empty() {
         let list = TrackList::new("search-tracks", tracks, &label, *p, frame.width);
         sections = sections.child(

@@ -33,7 +33,7 @@ pub struct Media {
     fetches: Semaphore,
     partials: AtomicU64,
     runtime: Handle,
-    itself: std::sync::Weak<Media>,
+    itself: std::sync::Weak<Self>,
 }
 
 fn audio_name(track: &Track) -> String {

@@ -92,7 +92,7 @@ async fn metrics_group_unknown_methods() {
 #[tokio::test]
 async fn backup_passes_integrity_check() {
     let app = common::TestApp::spawn().await;
-    let _ = app.create_user(UserRole::Admin).await;
+    app.create_user(UserRole::Admin).await;
     ops::backup_now(&app.state).await.expect("backup");
     let backup = app.state.paths.backup().join("mukke.db");
     assert!(backup.exists());
