@@ -2,8 +2,6 @@ import type { components } from "../api/schema";
 
 export type Id = components["schemas"]["Id"];
 export type Track = components["schemas"]["Track"];
-export type Album = components["schemas"]["Album"];
-export type Artist = components["schemas"]["Artist"];
 export type AlbumDetail = components["schemas"]["AlbumDetail"];
 export type ReplayGain = components["schemas"]["ReplayGain"];
 
@@ -24,7 +22,7 @@ export interface Queue {
 
 export type RepeatMode = "off" | "all" | "one";
 
-export type EternalStatus = "off" | "loading" | "ready" | "unavailable";
+type EternalStatus = "off" | "loading" | "ready" | "unavailable";
 
 export type EternalJump = components["schemas"]["EternalJump"];
 
@@ -50,7 +48,7 @@ export interface PlayerState {
 
 export interface PlayerController {
   getState(): PlayerState;
-  subscribe(listener: (state: PlayerState) => void): () => void;
+  subscribe: (listener: (state: PlayerState) => void) => () => void;
   position(): { positionMs: number; durationMs: number };
 
   playQueue(trackIds: Id[], index: number, contextLabel?: string): void;
@@ -82,13 +80,13 @@ export interface EternalBeat {
   duration: number;
 }
 
-export interface EternalAnalysisData {
+interface EternalAnalysisData {
   duration: number;
   tempo: number;
   beats: EternalBeat[];
 }
 
-export interface EternalBranch {
+interface EternalBranch {
   destination: number;
   distance: number;
 }

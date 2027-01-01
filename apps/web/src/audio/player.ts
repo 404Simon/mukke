@@ -1,13 +1,27 @@
 import { LocalController } from "./local-controller";
 import { applyAudioPreferences } from "./preferences";
-import type { PlayerController } from "./types";
+import type { PlayerController, PlayerState } from "./types";
 
 let active: PlayerController = new LocalController();
 applyAudioPreferences(active);
 
+interface Subscription {
+  listener: (state: PlayerState) => void;
+  stop: () => void;
+}
+
+const subscriptions = new Set<Subscription>();
+
 export const player: PlayerController = {
   getState: () => active.getState(),
-  subscribe: (listener) => active.subscribe(listener),
+  subscribe: (listener) => {
+    const subscription: Subscription = { listener, stop: active.subscribe(listener) };
+    subscriptions.add(subscription);
+    return () => {
+      subscriptions.delete(subscription);
+      subscription.stop();
+    };
+  },
   position: () => active.position(),
   playQueue: (trackIds, index, contextLabel) => active.playQueue(trackIds, index, contextLabel),
   enqueue: (trackIds, mode) => active.enqueue(trackIds, mode),
@@ -32,4 +46,8 @@ export const player: PlayerController = {
 export function setController(controller: PlayerController): void {
   active = controller;
   applyAudioPreferences(active);
+  for (const subscription of subscriptions) {
+    subscription.stop();
+    subscription.stop = active.subscribe(subscription.listener);
+  }
 }
