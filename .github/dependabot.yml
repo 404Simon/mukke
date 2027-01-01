@@ -41,6 +41,9 @@ updates:
       - /tools/*
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: onnxruntime-gpu
+        versions: [">=1.27.0"]
     groups:
       minor-and-patch:
         update-types: [minor, patch]
