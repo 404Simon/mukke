@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Album, Artist, Like, Playlist, PlaylistItem, Track } from "../../api/types";
 import { store } from "../../data/store";
 import { groupHistory } from "./history-utils";
@@ -141,10 +141,8 @@ describe("fractional positions", () => {
     ];
     const keys = positionsAfter(existing, undefined, 300);
     expect(keys.length).toBe(300);
-    expect(keys[0]! > existing[1]!.position).toBe(true);
-    for (let i = 1; i < keys.length; i += 1) {
-      expect(keys[i]! > keys[i - 1]!).toBe(true);
-    }
+    const positions = [existing.at(-1)?.position, ...keys];
+    expect(positions).toEqual([...new Set(positions)].sort());
   });
 });
 
@@ -154,16 +152,16 @@ describe("playlist mutations", () => {
     mocks.post.mockReturnValue(pending.promise);
     const promise = createPlaylist("Fresh", "A description");
     const optimistic = store.getPlaylists().find((entry) => entry.name === "Fresh");
-    expect(optimistic).toBeDefined();
-    expect(optimistic?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert(optimistic);
+    expect(optimistic.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(mocks.post).toHaveBeenCalledWith("/api/v1/playlists", {
-      body: { id: optimistic?.id, name: "Fresh", description: "A description" },
+      body: { id: optimistic.id, name: "Fresh", description: "A description" },
     });
-    const saved: Playlist = { ...optimistic!, updatedAt: 99 };
+    const saved: Playlist = { ...optimistic, updatedAt: 99 };
     pending.resolve({ data: saved });
     const result = await promise;
-    expect(result?.id).toBe(optimistic?.id);
-    expect(store.getPlaylist(optimistic!.id)?.updatedAt).toBe(99);
+    expect(result?.id).toBe(optimistic.id);
+    expect(store.getPlaylist(optimistic.id)?.updatedAt).toBe(99);
   });
 
   test("rolls back a failed create and shows a toast", async () => {
@@ -181,7 +179,9 @@ describe("playlist mutations", () => {
     mocks.patch.mockReturnValue(pending.promise);
     const promise = updatePlaylist("p1", { name: "Renamed" });
     expect(store.getPlaylist("p1")?.name).toBe("Renamed");
-    const saved = { ...store.getPlaylist("p1")!, name: "Renamed", updatedAt: 50 };
+    const renamed = store.getPlaylist("p1");
+    assert(renamed);
+    const saved = { ...renamed, name: "Renamed", updatedAt: 50 };
     pending.resolve({ data: saved });
     expect(await promise).toBe(true);
     expect(store.getPlaylist("p1")?.updatedAt).toBe(50);
@@ -253,8 +253,8 @@ describe("playlist mutations", () => {
     const call = mocks.toast.mock.calls.find(
       (args) => (args[0] as { title?: string }).title === "Added 1 track to Road trip",
     );
-    expect(call).toBeDefined();
-    const options = call![0] as { action?: { label: string; onClick: () => void } };
+    assert(call);
+    const options = call[0] as { action?: { label: string; onClick: () => void } };
     expect(options.action?.label).toBe("Undo");
     options.action?.onClick();
     expect(store.getPlaylistItems("p1").some((entry) => entry.id === "pi9")).toBe(false);

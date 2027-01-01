@@ -1,0 +1,4 @@
+{
+  "rules": { "typescript/no-non-null-assertion": "error" },
+  "overrides": [{ "files": ["e2e/**"], "rules": { "typescript/no-non-null-assertion": "off" } }]
+}
