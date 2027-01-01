@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.9.2](https://github.com/404Simon/mukke/compare/v0.9.1...v0.9.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **auth:** adapt to the argon2 0.6 api ([1a7332d](https://github.com/404Simon/mukke/commit/1a7332dd2fbaedcc56a5b4c190e27ec6baaa7670))
+* **eternal:** reject jumps past the last beat ([83293ac](https://github.com/404Simon/mukke/commit/83293ac6f8a807dc72477be51c5a530253bd8a6a))
+* **ingest:** cut artist names at the right byte ([2d968f2](https://github.com/404Simon/mukke/commit/2d968f22767ef274d3f35e16de17f88c17870c6b))
+* **playlists:** return errors for bad positions ([4d46fc5](https://github.com/404Simon/mukke/commit/4d46fc5aa97f629759a0a3772b550331e0960b5b))
+* **web:** keep subscribers when the player swaps ([6314e7a](https://github.com/404Simon/mukke/commit/6314e7a39bd5cd66c5d4c7819fe8a699b27aa126))
+
 ## [0.9.1](https://github.com/404Simon/mukke/compare/v0.9.0...v0.9.1) (2027-01-01)
 
 
