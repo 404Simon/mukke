@@ -330,7 +330,6 @@ test("artists page sorts and opens an artist", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Artists" })).toBeVisible();
   await page.getByLabel("Sort artists").click();
   await page.getByRole("option", { name: "Track count" }).click();
-  const rows = page.getByTestId("artist-row");
   const row = page.locator(`[data-testid="artist-row"][data-id="${artist.id}"]`);
   await expect(row).toHaveCount(1);
   await row.getByRole("link").click();

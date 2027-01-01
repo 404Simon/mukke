@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { E2E_PASSWORD, E2E_USERNAME } from "./support";
 
 interface SyncChange {
