@@ -10,12 +10,6 @@ export interface SearchHit {
   score: number;
 }
 
-export interface SearchGroups {
-  artists: Artist[];
-  albums: Album[];
-  tracks: Track[];
-}
-
 interface IndexedEntry {
   key: string;
   kind: SearchKind;
@@ -428,28 +422,4 @@ function fallbackQuery(text: string, limit: number): SearchHit[] {
 export function search(text: string, limit = 30): SearchHit[] {
   if (ready) return index.query(text, limit, (kind, id) => store.isLiked(kind, id));
   return fallbackQuery(text, limit);
-}
-
-export function searchGroups(text: string, limit = 30): SearchGroups {
-  const hits = search(text, limit);
-  const artists: Artist[] = [];
-  const albums: Album[] = [];
-  const tracks: Track[] = [];
-  for (const hit of hits) {
-    if (hit.kind === "artist") {
-      const artist = store.getArtist(hit.id);
-      if (artist !== undefined) artists.push(artist);
-    } else if (hit.kind === "album") {
-      const album = store.getAlbum(hit.id);
-      if (album !== undefined) albums.push(album);
-    } else {
-      const track = store.getTrack(hit.id);
-      if (track !== undefined) tracks.push(track);
-    }
-  }
-  return { artists, albums, tracks };
-}
-
-export function getSearchIndex(): SearchIndex {
-  return index;
 }

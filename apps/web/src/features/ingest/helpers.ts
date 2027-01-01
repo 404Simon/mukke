@@ -24,7 +24,7 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
 }
 
-export const STAGE_LABELS: Record<IngestStage, string> = {
+const STAGE_LABELS: Record<IngestStage, string> = {
   resolve: "Resolving",
   download: "Downloading",
   match: "Matching",

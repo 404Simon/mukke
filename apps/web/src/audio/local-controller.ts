@@ -5,7 +5,3 @@ export class LocalController extends Engine {
     super(options);
   }
 }
-
-export function createLocalController(options?: EngineOptions): LocalController {
-  return new LocalController(options);
-}

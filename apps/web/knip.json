@@ -1,0 +1,11 @@
+{
+  "entry": [
+    "e2e/*.spec.ts",
+    "e2e/global-teardown.ts",
+    "e2e/fakes/**/*.js",
+    "public/sw.js",
+    "src/routes/**/*.tsx"
+  ],
+  "project": ["src/**/*.{ts,tsx,css}", "e2e/**", "public/**/*.js"],
+  "ignoreBinaries": ["wasm-pack"]
+}

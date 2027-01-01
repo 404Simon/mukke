@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./utils";
 
-export const toastManager = BaseToast.createToastManager();
+const toastManager = BaseToast.createToastManager();
 
 export interface ToastOptions {
   title: string;

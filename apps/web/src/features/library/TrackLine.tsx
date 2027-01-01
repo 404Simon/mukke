@@ -11,14 +11,14 @@ import { showContextMenuAt } from "./context-menu";
 import { useTrackPlayback, type TrackPlayback } from "./hooks";
 import { SwipeToQueue } from "./SwipeToQueue";
 
-export const rowClass =
+const rowClass =
   "group/row relative mx-2 flex h-(--row-h) items-center gap-3 rounded-md px-2 -outline-offset-2 select-none hover:bg-hover focus-visible:bg-hover active:bg-foreground/11 data-[selected]:bg-foreground/12 @2xl:mx-4 @2xl:px-3";
 
 export function isRowControl(target: EventTarget): boolean {
   return target instanceof Element && target.closest("button, a") !== null;
 }
 
-export function PlayingBars({ playing }: { playing: boolean }) {
+function PlayingBars({ playing }: { playing: boolean }) {
   return (
     <span aria-hidden="true" data-playing={playing ? "" : undefined} className="playing-bars">
       <i />
@@ -38,7 +38,7 @@ function PlayGlyph({ playback, idle }: { playback: TrackPlayback; idle: ReactNod
   );
 }
 
-export function RowMenuButton({ title }: { title: string }) {
+function RowMenuButton({ title }: { title: string }) {
   return (
     <Button
       variant="ghost"

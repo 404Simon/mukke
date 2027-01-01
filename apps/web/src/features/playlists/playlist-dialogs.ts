@@ -2,7 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { create } from "zustand";
 import type { Playlist } from "../../api/types";
 
-export interface NewPlaylistRequest {
+interface NewPlaylistRequest {
   trackIds?: string[];
   onCreated?: (playlist: Playlist) => void;
 }

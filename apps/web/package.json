@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "routes": "tsr generate",
     "gen:api": "openapi-typescript ../../openapi.json -o src/api/schema.d.ts",
-    "lint": "tsr generate && oxlint --type-aware --deny-warnings src e2e",
+    "lint": "tsr generate && oxlint --type-aware --deny-warnings src e2e && knip",
     "typecheck": "tsr generate && tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "vitest": "vitest",
