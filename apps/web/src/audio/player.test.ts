@@ -1,4 +1,5 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { LocalController } from "./local-controller";
 import { player, setController } from "./player";
 import type { PlayerController, PlayerState } from "./types";
 
@@ -70,4 +71,20 @@ test("player delegates to the active controller and swaps behind the same object
     "setEternalOptions",
   ]);
   expect(firstCalls).toEqual(["playQueue"]);
+});
+
+test("subscribers follow the player to a new controller", () => {
+  const listener = vi.fn();
+  const unsubscribe = player.subscribe(listener);
+  const controller = new LocalController();
+  setController(controller);
+  listener.mockClear();
+
+  controller.setVolume(0.25);
+  expect(listener).toHaveBeenCalledWith(expect.objectContaining({ volume: 0.25 }));
+
+  unsubscribe();
+  listener.mockClear();
+  controller.setVolume(0.5);
+  expect(listener).not.toHaveBeenCalled();
 });
