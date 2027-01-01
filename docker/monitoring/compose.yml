@@ -16,7 +16,7 @@ services:
         condition: service_healthy
 
   demo:
-    image: python:3.14-alpine
+    image: python:3.15-alpine
     command: [python, -u, /demo.py, /history/demo.om]
     init: true
     network_mode: host
