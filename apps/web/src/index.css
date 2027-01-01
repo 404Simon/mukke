@@ -26,6 +26,7 @@
   --color-sidebar: var(--sidebar);
   --color-deck: var(--deck);
   --color-poster: var(--poster);
+  --color-hover: color-mix(in oklab, var(--foreground) 7%, transparent);
   --color-like: var(--like);
   --color-danger: var(--danger);
   --color-success: var(--success);
@@ -231,6 +232,28 @@
 
 @utility no-scrollbar {
   scrollbar-width: none;
+}
+
+@utility hover-wash {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--foreground);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--quick) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    &:hover::before,
+    .group:hover &::before {
+      opacity: 0.18;
+    }
+  }
 }
 
 @utility tabular {

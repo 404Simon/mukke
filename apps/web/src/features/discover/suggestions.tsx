@@ -59,7 +59,7 @@ function SuggestionRow({
     <Swipeable right={{ icon: Plus, dismisses: true, run: onAdd }} left={{ icon: X, dismisses: true, run: onDismiss }}>
       <div
         data-testid="suggestion"
-        className="appear mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-foreground/7 @2xl:mx-4 @2xl:gap-4 @2xl:px-3"
+        className="appear mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-hover @2xl:mx-4 @2xl:gap-4 @2xl:px-3"
       >
         <button
           type="button"
@@ -68,7 +68,7 @@ function SuggestionRow({
           className="group relative size-16 shrink-0 cursor-pointer overflow-hidden rounded-md text-white"
         >
           <Thumbnail src={suggestion.thumbnailUrl} alt="" className="size-full" />
-          <span className="absolute inset-0 grid place-items-center bg-black/40">
+          <span className="absolute inset-0 grid place-items-center bg-black/40 group-hover:bg-black/15">
             <Icon key={String(playing)} className="appear size-6 fill-current" />
           </span>
         </button>

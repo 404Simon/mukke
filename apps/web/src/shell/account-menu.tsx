@@ -96,7 +96,7 @@ export function AccountButton({ variant }: { variant: "row" | "icon" }) {
           aria-label="Account menu"
           data-testid="account-menu-trigger"
           className={cn(
-            "pointer-events-auto flex cursor-pointer items-center gap-2.5 rounded-full hover:bg-foreground/8",
+            "pointer-events-auto flex cursor-pointer items-center gap-2.5 rounded-full hover:bg-hover",
             variant === "row" ? "w-full p-1.5 text-left" : "p-1",
           )}
         >

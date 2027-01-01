@@ -215,7 +215,7 @@ function StatLink({
     <Link
       to={to}
       params={{ id }}
-      className="relative flex h-16 items-center gap-3 overflow-hidden rounded-md px-3 hover:bg-foreground/7"
+      className="relative flex h-16 items-center gap-3 overflow-hidden rounded-md px-3 hover:bg-hover"
     >
       <span
         aria-hidden="true"

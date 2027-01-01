@@ -309,7 +309,7 @@ export function SearchPanel({ playlistId }: { playlistId: string | null }) {
                 data-testid="search-result"
                 data-kind={result.kind}
                 data-source-id={result.sourceId}
-                className="relative flex items-center rounded-md hover:bg-foreground/7"
+                className="relative flex items-center rounded-md hover:bg-hover"
               >
                 {badge}
                 <button

@@ -42,7 +42,7 @@ export function MediaCard({
       >
         <div
           ref={hero.ref}
-          className={cn("overflow-hidden group-hover:brightness-110", round ? "rounded-full" : "rounded-md")}
+          className={cn("hover-wash overflow-hidden", round ? "rounded-full" : "rounded-md")}
         >
           {cover}
         </div>
@@ -55,7 +55,7 @@ export function MediaCard({
             type="button"
             aria-label={`Play ${title}`}
             onClick={() => playTrackIds(trackIds(), 0, title)}
-            className="pointer-events-auto absolute right-2.5 bottom-2.5 grid size-12 translate-y-1.5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-[transform,opacity] duration-200 ease-(--ease-out) group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 active:scale-95"
+            className="pointer-events-auto absolute right-2.5 bottom-2.5 grid size-12 translate-y-1.5 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-lg transition-[transform,opacity] duration-200 ease-(--ease-out) group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 hover:bg-primary/85 active:scale-95"
           >
             <Play className="ml-0.5 size-5 fill-current" />
           </button>
@@ -95,7 +95,7 @@ export function CollectionRow({
         onClick={hero.prepare}
         data-testid={testId}
         data-id={id}
-        className="mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-foreground/7 active:bg-foreground/11"
+        className="mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-hover active:bg-foreground/11"
       >
         <div ref={hero.ref} className={cn("size-14 shrink-0 overflow-hidden", round ? "rounded-full" : "rounded-md")}>
           <Cover artworkId={artworkId} alt={title} sizes="56px" className="size-full" />

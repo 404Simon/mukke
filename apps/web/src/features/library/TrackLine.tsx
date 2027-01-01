@@ -12,7 +12,7 @@ import { useTrackPlayback, type TrackPlayback } from "./hooks";
 import { SwipeToQueue } from "./SwipeToQueue";
 
 export const rowClass =
-  "group/row relative mx-2 flex h-(--row-h) items-center gap-3 rounded-md px-2 -outline-offset-2 select-none hover:bg-foreground/7 focus-visible:bg-foreground/7 active:bg-foreground/11 data-[selected]:bg-foreground/12 @2xl:mx-4 @2xl:px-3";
+  "group/row relative mx-2 flex h-(--row-h) items-center gap-3 rounded-md px-2 -outline-offset-2 select-none hover:bg-hover focus-visible:bg-hover active:bg-foreground/11 data-[selected]:bg-foreground/12 @2xl:mx-4 @2xl:px-3";
 
 export function isRowControl(target: EventTarget): boolean {
   return target instanceof Element && target.closest("button, a") !== null;

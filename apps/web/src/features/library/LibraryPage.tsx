@@ -14,7 +14,7 @@ function LibraryLink({ item, count }: { item: NavItem; count: number | undefined
   return (
     <a
       {...useNavLink(item.to)}
-      className="flex h-14 items-center gap-4 rounded-md px-2 active:bg-foreground/10"
+      className="flex h-14 items-center gap-4 rounded-md px-2 hover:bg-hover active:bg-foreground/10"
     >
       <Icon className="size-6 text-tint" />
       <span className="flex-1 text-lg font-semibold">{item.label}</span>

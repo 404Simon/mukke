@@ -23,7 +23,7 @@ export function TrackInfo({ compact = false, onOpen }: { compact?: boolean; onOp
           aria-label="Open now playing"
           data-testid="player-cover"
           onClick={onOpen}
-          className="shrink-0 cursor-pointer rounded-md"
+          className="hover-wash shrink-0 cursor-pointer rounded-md"
         >
           <Cover
             artworkId={artworkId}
