@@ -15,8 +15,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/sofia-sans-extra-condensed':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.0
+        version: 6.0.0
       '@tanstack/react-router':
         specifier: ^1.172.1
         version: 1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -231,8 +231,8 @@ packages:
   '@fontsource-variable/figtree@5.3.1':
     resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
 
-  '@fontsource/sofia-sans-extra-condensed@5.3.1':
-    resolution: {integrity: sha512-qWvJPxdYLx4mo86DGDHqZjgHWt92alW3v200vuEs86sbgNqJy/F4LzjEc3HKvwyY/Wn8FgK/jIl5JQfWgRKmBA==}
+  '@fontsource/sofia-sans-extra-condensed@6.0.0':
+    resolution: {integrity: sha512-FwTXCuj0gBbsqS+kw6tMhKqIBV2upyMnv1tqwW7smsWQcCKeukt2JUO2arvwmOMa3yIcwvN9BH2uqX9RzS4jXw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1643,7 +1643,7 @@ snapshots:
 
   '@fontsource-variable/figtree@5.3.1': {}
 
-  '@fontsource/sofia-sans-extra-condensed@5.3.1': {}
+  '@fontsource/sofia-sans-extra-condensed@6.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
