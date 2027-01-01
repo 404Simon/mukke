@@ -93,7 +93,7 @@ function TopResult({ hit, round }: { hit: TopHit; round: boolean }) {
       <div
         data-testid="search-top-result"
         style={tone}
-        className="toned inked relative flex items-center gap-4 overflow-hidden rounded-xl bg-poster p-3 @2xl:gap-6 @2xl:p-5"
+        className="toned inked hover-wash flex items-center gap-4 overflow-hidden rounded-xl bg-poster p-3 @2xl:gap-6 @2xl:p-5"
       >
         <Cover
           artworkId={hit.artworkId}
@@ -116,7 +116,7 @@ function TopResult({ hit, round }: { hit: TopHit; round: boolean }) {
           type="button"
           aria-label={`Play ${hit.title}`}
           onClick={hit.play}
-          className="relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground active:scale-95"
+          className="relative grid size-14 shrink-0 cursor-pointer place-items-center rounded-full bg-primary text-primary-foreground hover:bg-primary/85 active:scale-95"
         >
           <Play className="ml-0.5 size-6 fill-current" />
         </button>

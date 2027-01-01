@@ -157,7 +157,7 @@ const QueueItemRow = memo(function QueueItemRow({
       >
         <div
           className={cn(
-            "relative flex h-full items-center gap-3 rounded-md px-2 group-hover:bg-foreground/7 group-focus-visible:bg-foreground/10",
+            "relative flex h-full items-center gap-3 rounded-md px-2 group-hover:bg-hover group-focus-visible:bg-foreground/10",
             isCurrent && "bg-foreground/10 text-tint",
           )}
         >

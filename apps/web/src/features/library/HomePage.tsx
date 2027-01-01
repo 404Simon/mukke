@@ -48,7 +48,7 @@ function AlbumTile({ albumId }: { albumId: string }) {
       params={{ id: album.id }}
       style={tone}
       onClick={hero.prepare}
-      className="toned flex h-16 items-center gap-3 overflow-hidden rounded-lg bg-poster pr-3 transition-transform duration-(--quick) ease-(--ease-out) hover:brightness-110 active:scale-[0.98] @2xl:h-24 @2xl:gap-4"
+      className="toned hover-wash flex h-16 items-center gap-3 overflow-hidden rounded-lg bg-poster pr-3 transition-transform duration-(--quick) ease-(--ease-out) active:scale-[0.98] @2xl:h-24 @2xl:gap-4"
     >
       <div ref={hero.ref} className="aspect-square h-full">
         <Cover artworkId={album.artworkId} alt={album.title} sizes="96px" className="size-full rounded-none" />
