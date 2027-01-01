@@ -407,7 +407,7 @@ async fn fetch_artist(pool: &SqlitePool, id: Id) -> Result<ArtistRow, ApiError> 
     .ok_or_else(|| ApiError::not_found("Artist not found"))
 }
 
-#[allow(clippy::unused_async)]
+#[expect(clippy::unused_async)]
 pub async fn start(_state: &AppState) -> anyhow::Result<()> {
     Ok(())
 }

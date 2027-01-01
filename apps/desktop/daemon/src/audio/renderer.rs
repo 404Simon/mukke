@@ -36,7 +36,7 @@ enum Fill {
     Failed(String),
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 impl Voice {
     fn new(cue: Cue, position_ms: f64, rate: u32) -> Self {
         Self {
@@ -75,8 +75,9 @@ impl Voice {
             let position_ms = block.source_ms + *offset as f64 * 1000.0 / f64::from(rate);
             on_block(filled, block.beat.take(), position_ms);
             let frames = (block.samples.len() / CHANNELS - *offset).min(wanted - filled);
-            let source = &block.samples[*offset * CHANNELS..(*offset + frames) * CHANNELS];
-            for (target, sample) in output[filled * CHANNELS..].iter_mut().zip(source) {
+            let source = block.samples.iter().skip(*offset * CHANNELS);
+            let targets = output.iter_mut().skip(filled * CHANNELS);
+            for (target, sample) in targets.zip(source).take(frames * CHANNELS) {
                 *target += sample * self.cue.gain;
             }
             filled += frames;
@@ -301,7 +302,7 @@ impl Renderer {
             if let Some((_, producer)) = &mut self.speaker
                 && let Ok(chunk) = producer.write_chunk_uninit(frames * CHANNELS)
             {
-                chunk.fill_from_iter(mix[..frames * CHANNELS].iter().copied());
+                chunk.fill_from_iter(mix.iter().copied().take(frames * CHANNELS));
             }
             self.written += frames as u64;
         }
@@ -313,23 +314,20 @@ impl Renderer {
         let wanted = output.len() / CHANNELS;
         let mut filled = 0;
         while filled < wanted {
-            let Some(voice) = &mut self.current else {
+            let free = output.get_mut(filled * CHANNELS..);
+            let (Some(voice), Some(free)) = (&mut self.current, free) else {
                 break;
             };
             let key = voice.cue.key;
             let base = self.written + filled as u64;
             let (clock, marks) = (&self.clock, &mut self.marks);
-            let (frames, state) = voice.fill(
-                &mut output[filled * CHANNELS..],
-                rate,
-                |offset, beat, position_ms| {
-                    let frame = base + offset as u64;
-                    clock.mark(frame, key, position_ms);
-                    if let Some(beat) = beat {
-                        marks.push_back((frame, Notice::Beat { key, beat }));
-                    }
-                },
-            );
+            let (frames, state) = voice.fill(free, rate, |offset, beat, position_ms| {
+                let frame = base + offset as u64;
+                clock.mark(frame, key, position_ms);
+                if let Some(beat) = beat {
+                    marks.push_back((frame, Notice::Beat { key, beat }));
+                }
+            });
             filled += frames;
             match state {
                 Fill::Full | Fill::Starved => break,
@@ -341,7 +339,9 @@ impl Renderer {
                 }
             }
         }
-        self.mix_fade(&mut output[..filled * CHANNELS]);
+        if let Some(mixed) = output.get_mut(..filled * CHANNELS) {
+            self.mix_fade(mixed);
+        }
         filled
     }
 
@@ -354,7 +354,7 @@ impl Renderer {
         self.marks.push_back((frame, notice));
     }
 
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn maybe_start_crossfade(&mut self) {
         if self.eternal || self.crossfade_ms < MIN_CROSSFADE_MS || self.fade.is_some() {
             return;
@@ -381,7 +381,7 @@ impl Renderer {
         });
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     fn mix_fade(&mut self, output: &mut [f32]) {
         let Some(fade) = &mut self.fade else {
             return;

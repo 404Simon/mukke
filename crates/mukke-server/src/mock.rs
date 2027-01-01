@@ -206,13 +206,13 @@ fn sample_object(doc: &OpenApi, object: &Object, depth: u8) -> Value {
             .as_ref()
             .and_then(|values| values.first())
             .cloned()
-            .unwrap_or(json!(0)),
+            .unwrap_or_else(|| json!(0)),
         Some(Type::Number) => object
             .enum_values
             .as_ref()
             .and_then(|values| values.first())
             .cloned()
-            .unwrap_or(json!(0.0)),
+            .unwrap_or_else(|| json!(0.0)),
         Some(Type::Boolean) => object
             .enum_values
             .as_ref()

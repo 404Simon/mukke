@@ -22,7 +22,7 @@ struct Bin {
 }
 
 impl Tone {
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     pub fn of_text(text: &str) -> Self {
         let hash = text.chars().fold(0_u32, |hash, character| {
             hash.wrapping_mul(31).wrapping_add(character.into())
@@ -33,7 +33,7 @@ impl Tone {
         }
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
         clippy::cast_sign_loss
@@ -45,13 +45,19 @@ impl Tone {
                 let x = (column * width + width / 2) / SAMPLES;
                 let y = (row * height + height / 2) / SAMPLES;
                 let start = ((y.min(height - 1) * width + x.min(width - 1)) * 4) as usize;
-                let [lightness, a, b] = oklab([rgba[start], rgba[start + 1], rgba[start + 2]]);
+                let pixel = rgba.get(start..).and_then(<[u8]>::first_chunk);
+                let Some(pixel) = pixel else {
+                    continue;
+                };
+                let [lightness, a, b] = oklab(*pixel);
                 let chroma = a.hypot(b);
                 if lightness < MIN_LIGHTNESS || chroma < MIN_CHROMA {
                     continue;
                 }
                 let turn = b.atan2(a) / TAU + 1.0;
-                let bin = &mut bins[(turn * HUE_BINS as f64) as usize % HUE_BINS];
+                let Some(bin) = bins.get_mut((turn * HUE_BINS as f64) as usize % HUE_BINS) else {
+                    continue;
+                };
                 bin.a += a;
                 bin.b += b;
                 bin.chroma += chroma;

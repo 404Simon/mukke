@@ -70,7 +70,6 @@ async fn serve_metrics(State(state): State<AppState>) -> Result<Response, ApiErr
     responses((status = 200, body = VersionInfo)),
     tag = "ops"
 )]
-#[allow(clippy::unused_async)]
 async fn version() -> Result<Json<VersionInfo>, ApiError> {
     Ok(Json(VersionInfo {
         version: VERSION.to_owned(),
@@ -99,7 +98,7 @@ pub(crate) fn eternal_core_version() -> String {
         .clone()
 }
 
-#[allow(clippy::unused_async)]
+#[expect(clippy::unused_async)]
 pub async fn start(state: &AppState) -> anyhow::Result<()> {
     metrics::start_upkeep();
     backup::start(state);

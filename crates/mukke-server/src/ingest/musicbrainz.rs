@@ -57,7 +57,7 @@ fn candidates(artist: &str, album: &str) -> Vec<(String, String)> {
         (artist.to_owned(), album.to_owned()),
         (artist.to_owned(), String::new()),
         (primary.clone(), album.to_owned()),
-        (primary.clone(), String::new()),
+        (primary, String::new()),
     ] {
         if (!pair.0.is_empty() || !pair.1.is_empty()) && !out.contains(&pair) {
             out.push(pair);

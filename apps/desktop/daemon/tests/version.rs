@@ -1,3 +1,5 @@
+#![expect(clippy::panic, reason = "a failing test helper should panic")]
+
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::PermissionsExt;

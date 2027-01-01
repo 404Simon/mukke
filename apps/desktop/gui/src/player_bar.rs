@@ -340,11 +340,11 @@ pub fn transport(s: &State, p: &Palette, scope: &str, large: bool) -> El {
         }))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn progress(s: &State) -> (f32, i64, i64) {
     let duration = s.track().map_or(0, |track| track.duration_ms);
     let position = match s.seek_preview {
-        #[allow(clippy::cast_possible_truncation)]
+        #[expect(clippy::cast_possible_truncation)]
         Some(preview) => (f64::from(preview) * duration as f64) as i64,
         None => s.position_ms(),
     };
@@ -389,11 +389,6 @@ pub fn seek_stacked(s: &State, p: &Palette) -> El {
         )
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)]
 fn levels(peaks: &[u8], bars: usize) -> Vec<f32> {
     (0..bars)
         .map(|bar| {
@@ -409,7 +404,7 @@ fn levels(peaks: &[u8], bars: usize) -> Vec<f32> {
         .collect()
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss
@@ -496,7 +491,7 @@ pub fn volume(s: &State, p: &Palette, scope: &str, width: f32) -> El {
     } else {
         (Icon::VolumeHigh, "Mute")
     };
-    #[allow(clippy::cast_possible_truncation)]
+    #[expect(clippy::cast_possible_truncation)]
     let track = slider(p, &format!("{scope}-volume"), "Volume", level as f32)
         .on_drag(|s: &mut State, drag: &mut Drag, tx: &mut Tx| {
             tx.instant();

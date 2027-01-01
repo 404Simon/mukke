@@ -1,4 +1,4 @@
-#![allow(dead_code)]
+#![expect(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -198,7 +198,7 @@ impl TestApp {
         token
     }
 
-    #[allow(clippy::unused_self)]
+    #[expect(clippy::unused_self)]
     pub fn client(&self, token: &str) -> reqwest::Client {
         let mut headers = HeaderMap::new();
         headers.insert(AUTHORIZATION, bearer(token));

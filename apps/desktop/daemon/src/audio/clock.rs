@@ -99,7 +99,7 @@ impl Clock {
             .saturating_sub(self.latency.load(Ordering::Relaxed))
     }
 
-    #[allow(clippy::cast_precision_loss)]
+    #[expect(clippy::cast_precision_loss)]
     pub fn position(&self) -> Option<(Id, f64)> {
         let heard = self.heard();
         let segments = self.segments();

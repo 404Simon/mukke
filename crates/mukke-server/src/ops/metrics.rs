@@ -1,4 +1,4 @@
-#![allow(clippy::cast_precision_loss)]
+#![expect(clippy::cast_precision_loss)]
 
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;

@@ -126,7 +126,7 @@ impl IngestApp {
         (user_id, token)
     }
 
-    #[allow(clippy::unused_self)]
+    #[expect(clippy::unused_self)]
     fn client(&self, token: &str) -> reqwest::Client {
         let mut headers = reqwest::header::HeaderMap::new();
         headers.insert(reqwest::header::AUTHORIZATION, common::bearer(token));

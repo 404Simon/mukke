@@ -76,25 +76,20 @@ fn badge(p: &Palette, icon: Icon) -> El {
         .child(icon.draw(ICON).color(p.foreground))
 }
 
-pub fn hit_entries(s: &State, hit: Hit) -> Entries {
-    let data = s.library.data();
+pub fn hit_entries(hit: Hit) -> Entries {
     let item = match hit {
-        Hit::Track(index) => {
-            let id = data.tracks[index].id;
-            return Box::new(move |s| single_entries(s, id));
-        }
-        Hit::Album(index) => Item::Album(data.albums[index].id),
-        Hit::Artist(index) => Item::Artist(data.artists[index].id),
+        Hit::Track(id) => return Box::new(move |s| single_entries(s, id)),
+        Hit::Album(id) => Item::Album(id),
+        Hit::Artist(id) => Item::Artist(id),
     };
     Box::new(move |s| item.entries(s))
 }
 
-fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
-    let data = s.library.data();
+fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Option<Choice> {
     let image = |artwork: Option<Id>, title: &str| cover(s, p, artwork, title, 40.0);
-    match hit {
-        Hit::Track(index) => {
-            let track = &data.tracks[index];
+    Some(match hit {
+        Hit::Track(id) => {
+            let track = s.library.track(id)?;
             let artists = s.library.artist_names(track);
             Choice {
                 title: track.title.clone(),
@@ -102,11 +97,11 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
                 icon: image(s.library.track_artwork(track), &track.title),
                 shortcut: None,
                 run: open(Route::Album(track.album_id)),
-                menu: Some(hit_entries(s, hit)),
+                menu: Some(hit_entries(hit)),
             }
         }
-        Hit::Album(index) => {
-            let album = &data.albums[index];
+        Hit::Album(id) => {
+            let album = s.library.album(id)?;
             let artist = s.library.artist_name(album.artist_id);
             Choice {
                 title: album.title.clone(),
@@ -114,21 +109,21 @@ fn hit_choice(s: &State, p: &Palette, hit: Hit) -> Choice {
                 icon: image(album.artwork_id, &album.title),
                 shortcut: None,
                 run: open(Route::Album(album.id)),
-                menu: Some(hit_entries(s, hit)),
+                menu: Some(hit_entries(hit)),
             }
         }
-        Hit::Artist(index) => {
-            let artist = &data.artists[index];
+        Hit::Artist(id) => {
+            let artist = s.library.artist(id)?;
             Choice {
                 title: artist.name.clone(),
                 subtitle: "Artist".to_owned(),
                 icon: image(s.library.artist_artwork(artist), &artist.name).radius(20.0),
                 shortcut: None,
                 run: open(Route::Artist(artist.id)),
-                menu: Some(hit_entries(s, hit)),
+                menu: Some(hit_entries(hit)),
             }
         }
-    }
+    })
 }
 
 fn page_choices(s: &State, p: &Palette, tokens: &[String]) -> Vec<Line> {
@@ -186,7 +181,7 @@ impl CommandPalette {
             lines.push(Line::Header("Library"));
             lines.extend(
                 hits.into_iter()
-                    .map(|hit| Line::Choice(Box::new(hit_choice(s, p, hit)))),
+                    .filter_map(|hit| Some(Line::Choice(Box::new(hit_choice(s, p, hit)?)))),
             );
             let wanted = query.to_owned();
             lines.push(Line::Choice(Box::new(Choice {

@@ -155,9 +155,9 @@ fn search(library: &Library, query: &str) -> Vec<Hit> {
 #[test]
 fn search_ignores_accents_and_matches_prefixes() {
     let library = Library::new(Arc::new(data()));
-    assert_eq!(search(&library, "bjork")[0], Hit::Artist(0));
+    assert_eq!(search(&library, "bjork")[0], Hit::Artist(id(1)));
     assert_eq!(search(&library, "hyp ball"), []);
-    assert_eq!(search(&library, "hyper björ"), [Hit::Track(0)]);
+    assert_eq!(search(&library, "hyper björ"), [Hit::Track(id(20))]);
     assert_eq!(search(&library, "  "), []);
 }
 
@@ -165,6 +165,6 @@ fn search_ignores_accents_and_matches_prefixes() {
 fn search_ranks_titles_above_artists_and_albums() {
     let library = Library::new(Arc::new(data()));
     let hits = search(&library, "post");
-    assert_eq!(hits[..2], [Hit::Album(0), Hit::Track(2)]);
+    assert_eq!(hits[..2], [Hit::Album(id(10)), Hit::Track(id(22))]);
     assert_eq!(hits.len(), 4);
 }

@@ -37,7 +37,7 @@ pub fn count(number: usize, noun: &str) -> String {
     format!("{number} {noun}{plural}")
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 pub fn bytes(bytes: u64) -> String {
     let megabytes = bytes as f64 / (1024.0 * 1024.0);
     if megabytes < 1024.0 {

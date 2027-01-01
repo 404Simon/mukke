@@ -864,7 +864,7 @@ fn status_label(job: &IngestJob) -> &'static str {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn job_card(s: &State, p: &Palette, job: &IngestJob) -> El {
     let id = job.id;
     let progress = job.progress.clamp(0.0, 1.0) as f32;

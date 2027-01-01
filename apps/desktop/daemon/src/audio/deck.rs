@@ -193,7 +193,7 @@ impl Resampler {
         output
     }
 
-    #[allow(
+    #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_precision_loss,
         clippy::cast_sign_loss
@@ -232,7 +232,11 @@ impl Resampler {
             .expect("the buffers fit");
         let skipped = self.delay.min(written);
         self.delay -= skipped;
-        output.extend_from_slice(&converted[skipped * CHANNELS..written * CHANNELS]);
+        let fresh = converted
+            .iter()
+            .take(written * CHANNELS)
+            .skip(skipped * CHANNELS);
+        output.extend(fresh);
     }
 }
 
@@ -342,12 +346,13 @@ fn to_stereo(samples: Vec<f32>, channels: usize) -> Vec<f32> {
         1 => samples.iter().flat_map(|sample| [*sample; 2]).collect(),
         _ => samples
             .chunks_exact(channels)
-            .flat_map(|frame| [frame[0], frame[1]])
+            .flat_map(|frame| frame.iter().take(CHANNELS))
+            .copied()
             .collect(),
     }
 }
 
-#[allow(
+#[expect(
     clippy::cast_possible_truncation,
     clippy::cast_precision_loss,
     clippy::cast_sign_loss
@@ -406,14 +411,15 @@ fn play_file(
     Ok(())
 }
 
-#[allow(clippy::cast_precision_loss, clippy::unnecessary_wraps)]
+#[expect(clippy::cast_precision_loss)]
 fn walk_song(song: &Arc<Song>, position_ms: f64, seed: u64, sink: &mut Sink) -> Result<()> {
     let mut walk = Walk::new(Arc::clone(song), position_ms / 1000.0, seed);
     let mut buffer = vec![0_i16; song.longest_beat() * song.channels];
     loop {
         let played = walk.play_beat(&mut buffer);
-        let samples = buffer[..played.frames * song.channels]
+        let samples = buffer
             .iter()
+            .take(played.frames * song.channels)
             .map(|sample| f32::from(*sample) / f32::from(i16::MAX))
             .collect();
         let source_ms = played.first_frame as f64 * 1000.0 / f64::from(song.sample_rate);

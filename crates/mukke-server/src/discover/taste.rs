@@ -82,7 +82,7 @@ impl<'a> Taste<'a> {
         for favourite in &self.favourites {
             let home = groups
                 .iter_mut()
-                .map(|group| (group[0].song.closeness(favourite.song), group))
+                .filter_map(|group| Some((group.first()?.song.closeness(favourite.song), group)))
                 .filter(|(closeness, _)| *closeness >= SAME_TASTE)
                 .max_by(|(a, _), (b, _)| a.total_cmp(b));
             match home {
@@ -120,7 +120,7 @@ fn total_weight(group: &[&Favourite]) -> f32 {
     group.iter().map(|favourite| favourite.weight).sum()
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn freshness(age_ms: i64) -> f32 {
     0.5_f32.powf(age_ms.max(0) as f32 / DAY_MS / HALF_LIFE_DAYS)
 }

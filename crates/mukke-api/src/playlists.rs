@@ -3,7 +3,7 @@ use utoipa::ToSchema;
 
 use crate::Id;
 
-#[allow(clippy::option_option)]
+#[expect(clippy::option_option)]
 fn given_option<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,

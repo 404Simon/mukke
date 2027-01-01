@@ -97,6 +97,7 @@ fn outline(name: &'static str, data: IconData, fill: &str) -> OwnedIcon {
     OwnedIcon::svg(name, body)
 }
 
+#[expect(clippy::indexing_slicing, reason = "every icon has a drawing")]
 impl Icon {
     pub fn draw(self, size: f32) -> El {
         icon(OUTLINES[self as usize].clone(), size)

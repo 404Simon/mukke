@@ -120,7 +120,7 @@ fn map_result<T>(result: anyhow::Result<T>, cancel: &Cancel) -> Result<T, JobErr
     })
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn ratio(done: usize, total: usize) -> f64 {
     if total == 0 {
         0.0
@@ -129,7 +129,7 @@ fn ratio(done: usize, total: usize) -> f64 {
     }
 }
 
-#[allow(clippy::cast_possible_truncation)]
+#[expect(clippy::cast_possible_truncation)]
 fn rounded_i64(number: f64) -> i64 {
     number.round() as i64
 }
@@ -522,7 +522,7 @@ async fn resolve(
                                 disc_no: 1,
                                 track_no: track
                                     .track_number
-                                    .or(Some(i64::try_from(index + 1).unwrap_or(i64::MAX))),
+                                    .or_else(|| i64::try_from(index + 1).ok()),
                                 track_total: Some(
                                     i64::try_from(album.tracks.len()).unwrap_or(i64::MAX),
                                 ),
@@ -634,7 +634,7 @@ async fn resolve(
                 let fallback = record.title.clone();
                 let tags = tags_from_probed(&probed, &fallback);
                 let skip_match = has_good_tags(&probed);
-                let cover = probed.picture.clone();
+                let cover = probed.picture;
                 items.push(WorkItem {
                     record,
                     source_url: None,
@@ -1257,7 +1257,7 @@ fn apply_rsgain_output(
     let mut unmatched = Vec::new();
     for (name, gain) in specific {
         let mut matched = false;
-        for (index, path) in files.iter().enumerate() {
+        for (path, gains) in files.iter().zip(&mut gains) {
             let file_name = path
                 .file_name()
                 .and_then(|name| name.to_str())
@@ -1268,7 +1268,7 @@ fn apply_rsgain_output(
                 || name.ends_with(file_name)
                 || name.split('/').next_back() == Some(file_name)
             {
-                gains[index].track_gain = Some(gain);
+                gains.track_gain = Some(gain);
                 matched = true;
             }
         }
@@ -1295,10 +1295,9 @@ fn apply_rsgain_output(
             }
         }
     }
-    for (index, path) in files.iter().enumerate() {
-        if gains[index] != before[index] {
-            tag::write_gains(path, &gains[index])
-                .map_err(|error| JobError::Failed(error.to_string()))?;
+    for ((path, gains), before) in files.iter().zip(&gains).zip(&before) {
+        if gains != before {
+            tag::write_gains(path, gains).map_err(|error| JobError::Failed(error.to_string()))?;
         }
     }
     Ok(gains)
@@ -1413,10 +1412,7 @@ fn find_seen_match(item: &WorkItem, seen: &[SeenItem], hash: &[u8]) -> Option<us
         {
             return Some(seen_item.index);
         }
-        let duration = item
-            .tags
-            .duration_ms
-            .unwrap_or(seen_item.duration_ms.unwrap_or(0));
+        let duration = item.tags.duration_ms.or(seen_item.duration_ms).unwrap_or(0);
         if matches_metadata(
             &item.tags.title,
             &item.tags.artists,
@@ -1671,7 +1667,7 @@ async fn import_stage(
         })
         .collect();
     for (item_id, prior) in pending {
-        if let Some(track_id) = items[prior].track_id {
+        if let Some(track_id) = items.get(prior).and_then(|item| item.track_id) {
             store::set_item_duplicate_of(state, item_id, track_id)
                 .await
                 .map_err(JobError::from)?;

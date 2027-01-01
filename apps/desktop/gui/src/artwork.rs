@@ -126,7 +126,7 @@ impl Artwork {
                     Key::Artwork(_, size) => *size,
                     Key::Picture(_) => 256,
                 };
-                #[allow(clippy::cast_precision_loss)]
+                #[expect(clippy::cast_precision_loss)]
                 let points = side as f32;
                 let image = self.images.file_scaled(path, points, 1.0);
                 self.decoding.borrow_mut().push(image.clone());

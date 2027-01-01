@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -29,15 +29,6 @@ use crate::time::now_ms;
 const DEFAULT_LIMIT: i64 = 5_000;
 const MAX_LIMIT: i64 = 10_000;
 const TOMBSTONE_TTL_MS: i64 = 90 * 24 * 60 * 60 * 1000;
-const ENTITY_NAMES: [&str; 6] = [
-    "artist",
-    "album",
-    "track",
-    "playlist",
-    "playlistItem",
-    "like",
-];
-
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new().routes(routes!(sync))
 }
@@ -143,28 +134,25 @@ async fn stream_sync(
     .await?;
     let limit_usize = usize::try_from(limit).unwrap_or(usize::MAX);
     let has_more = rows.len() > limit_usize;
-    let page = &rows[..rows.len().min(limit_usize)];
-    let mut parsed = Vec::with_capacity(page.len());
-    let mut groups: [Vec<String>; 6] = std::array::from_fn(|_| Vec::new());
-    for row in page {
+    let mut parsed = Vec::with_capacity(rows.len());
+    let mut groups: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for row in rows.iter().take(limit_usize) {
         let entity = parse_entity(&row.entity)
             .ok_or_else(|| ApiError::internal(format!("unknown change entity {}", row.entity)))?;
         let op = parse_op(&row.op)
             .ok_or_else(|| ApiError::internal(format!("unknown change op {}", row.op)))?;
         if op == ChangeOp::Upsert {
-            groups[entity_index(entity)].push(row.entity_id.clone());
+            let ids = groups.entry(&row.entity).or_default();
+            ids.push(row.entity_id.clone());
         }
         parsed.push((row.seq, entity, op, row.entity_id.clone()));
     }
-    let mut loaded: [HashMap<String, ChangeData>; 6] = std::array::from_fn(|_| HashMap::new());
-    for (index, ids) in groups.iter().enumerate() {
-        if ids.is_empty() {
-            continue;
-        }
-        let changes = load_entities_for(&pool, ENTITY_NAMES[index], ids, user_id).await?;
+    let mut loaded: HashMap<(ChangeEntity, String), ChangeData> = HashMap::new();
+    for (entity, ids) in &groups {
+        let changes = load_entities_for(&pool, entity, ids, user_id).await?;
         for change in changes {
             if let Some(data) = change.data {
-                loaded[index].insert(change.id, data);
+                loaded.insert((change.entity, change.id), data);
             }
         }
     }
@@ -173,7 +161,7 @@ async fn stream_sync(
     let mut first = true;
     for (seq, entity, op, id) in parsed {
         let data = if op == ChangeOp::Upsert {
-            loaded[entity_index(entity)].remove(&id)
+            loaded.remove(&(entity, id.clone()))
         } else {
             None
         };
@@ -234,17 +222,6 @@ fn parse_op(value: &str) -> Option<ChangeOp> {
         "upsert" => Some(ChangeOp::Upsert),
         "delete" => Some(ChangeOp::Delete),
         _ => None,
-    }
-}
-
-fn entity_index(entity: ChangeEntity) -> usize {
-    match entity {
-        ChangeEntity::Artist => 0,
-        ChangeEntity::Album => 1,
-        ChangeEntity::Track => 2,
-        ChangeEntity::Playlist => 3,
-        ChangeEntity::PlaylistItem => 4,
-        ChangeEntity::Like => 5,
     }
 }
 

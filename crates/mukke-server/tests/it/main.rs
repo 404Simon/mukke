@@ -1,3 +1,9 @@
+#![expect(
+    clippy::indexing_slicing,
+    clippy::panic,
+    reason = "a failing test helper should panic"
+)]
+
 mod auth;
 mod budgets;
 mod catalog;

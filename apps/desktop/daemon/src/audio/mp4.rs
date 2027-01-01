@@ -62,7 +62,7 @@ fn child<'a>(parent: &'a [u8], wanted: &[u8]) -> Option<&'a [u8]> {
     children(parent).find_map(|(kind, body)| (kind == wanted).then_some(body))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn seconds_and_scale(header: &[u8]) -> Option<(f64, f64)> {
     let (scale, duration) = if header.first() == Some(&0) {
         (header.get(12..16)?, header.get(16..20)?)
@@ -73,7 +73,7 @@ fn seconds_and_scale(header: &[u8]) -> Option<(f64, f64)> {
     Some((number(duration)? as f64 / scale, scale))
 }
 
-#[allow(clippy::cast_precision_loss)]
+#[expect(clippy::cast_precision_loss)]
 fn audio_edit(movie: &[u8]) -> Option<Edit> {
     let (_, movie_scale) = seconds_and_scale(child(movie, b"mvhd")?)?;
     let (track, media) = children(movie)
@@ -94,8 +94,9 @@ fn audio_edit(movie: &[u8]) -> Option<Edit> {
         .get(8..)?
         .chunks_exact(width * 2 + 4)
         .find_map(|entry| {
-            let start = number(&entry[width..width * 2])?;
-            (start != empty).then_some((number(&entry[..width])?, start))
+            let (length, rest) = entry.split_at_checked(width)?;
+            let start = number(rest.get(..width)?)?;
+            (start != empty).then_some((number(length)?, start))
         })?;
     let start = start as f64 / media_scale;
     let end = (start + length as f64 / movie_scale).min(media_seconds);
