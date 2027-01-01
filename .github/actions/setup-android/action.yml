@@ -13,7 +13,7 @@ runs:
       shell: bash --noprofile --norc -eu {0}
     - run: rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
       shell: bash
-    - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b
+    - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908
       with:
         tool: cargo-ndk
     - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
