@@ -41,13 +41,13 @@ fn quote_value(value: &str) -> String {
 }
 
 fn primary_artist(artist: &str) -> String {
-    let mut cut = artist.len();
-    for sep in [",", " feat.", " feat ", " ft.", " ft "] {
-        if let Some(index) = artist.to_lowercase().find(sep) {
-            cut = cut.min(index);
-        }
-    }
-    artist[..cut].trim().to_owned()
+    let lowercase = artist.to_ascii_lowercase();
+    let cut = [",", " feat.", " feat ", " ft.", " ft "]
+        .iter()
+        .filter_map(|separator| lowercase.find(separator))
+        .min();
+    let primary = cut.and_then(|cut| artist.get(..cut)).unwrap_or(artist);
+    primary.trim().to_owned()
 }
 
 fn candidates(artist: &str, album: &str) -> Vec<(String, String)> {
@@ -269,4 +269,14 @@ pub async fn find_match(
         }));
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn primary_artist_keeps_letters_that_grow_in_lowercase() {
+        assert_eq!(primary_artist("İİİ Feat. Ayşe"), "İİİ");
+    }
 }
