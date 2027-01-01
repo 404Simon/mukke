@@ -2,7 +2,7 @@ name: mukke-monitoring
 
 services:
   prometheus:
-    image: prom/prometheus:v3.16.0
+    image: prom/prometheus:v3.17.0
     user: "0:0"
     entrypoint: [sh, /etc/prometheus/start.sh]
     network_mode: host
