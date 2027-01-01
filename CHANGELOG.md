@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0](https://github.com/404Simon/mukke/compare/v0.8.0...v0.9.0) (2027-01-01)
+
+
+### Features
+
+* **desktop:** add sidebar and card hover effects ([1128ec6](https://github.com/404Simon/mukke/commit/1128ec66d8bcc1178140ad455b81f7baadfe4c1d))
+* **desktop:** unify hover styles across the app ([0903c65](https://github.com/404Simon/mukke/commit/0903c6552fadd178dbc248c1cbd7fc683bb1e7ca))
+* **web:** add sidebar and card hover effects ([598c48d](https://github.com/404Simon/mukke/commit/598c48d35ff99053638a8b53e02dce66b208758d))
+* **web:** unify hover styles across the app ([a015542](https://github.com/404Simon/mukke/commit/a01554249a9d6322deaf2f982e2bb2523cfd6353))
+
+
+### Bug Fixes
+
+* **android:** port the eternal bridge to jni 0.22 ([5cc53f5](https://github.com/404Simon/mukke/commit/5cc53f5698e5f9b91934584ade9f6e57c72f7769))
+* **desktop:** format the sha2 0.11 digest ([b47a583](https://github.com/404Simon/mukke/commit/b47a58369ac9af2b416c8bc7889c1df2491bf8e1))
+* **desktop:** refresh the lockfile ([e361163](https://github.com/404Simon/mukke/commit/e36116356162ace52905a95192fd7bd849617a26))
+* **desktop:** update zbus to 6.12.0 ([5790693](https://github.com/404Simon/mukke/commit/579069395056023e5f3b4d401587a06ef9b99a14))
+
 ## [0.8.0](https://github.com/404Simon/mukke/compare/v0.7.0...v0.8.0) (2026-12-31)
 
 

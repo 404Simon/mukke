@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "eternal-walk"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "eternal-core",
  "serde",
@@ -1247,7 +1247,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-api"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "getrandom 0.4.4",
  "serde",
@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-daemon"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "audioadapter-buffers",
@@ -1288,7 +1288,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-desktop"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "icondata_core",
@@ -1304,7 +1304,7 @@ dependencies = [
 
 [[package]]
 name = "mukke-desktop-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "directories",
