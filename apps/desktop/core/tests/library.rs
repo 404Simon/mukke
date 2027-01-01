@@ -9,17 +9,17 @@ use serde_json::{Value, json};
 fn id(number: u32) -> Id {
     format!("00000000-0000-7000-8000-{number:012}")
         .parse()
-        .unwrap()
+        .expect("a valid id")
 }
 
 fn upsert(entity: &str, key: String, data: Value) -> Change {
     let change = json!({ "seq": 1, "entity": entity, "op": "upsert", "id": key, "data": data });
-    serde_json::from_value(change).unwrap()
+    serde_json::from_value(change).expect("a valid change")
 }
 
 fn delete(entity: &str, key: String) -> Change {
     let change = json!({ "seq": 1, "entity": entity, "op": "delete", "id": key, "data": null });
-    serde_json::from_value(change).unwrap()
+    serde_json::from_value(change).expect("a valid change")
 }
 
 fn artist(number: u32, name: &str) -> Change {
@@ -78,7 +78,7 @@ fn data() -> LibraryData {
 
 fn titles(library: &Library, ids: &[Id]) -> Vec<String> {
     ids.iter()
-        .map(|id| library.track(*id).unwrap().title.clone())
+        .map(|id| library.track(*id).expect("a known track").title.clone())
         .collect()
 }
 
