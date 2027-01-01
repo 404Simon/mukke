@@ -3,20 +3,28 @@ use std::path::Path;
 use std::sync::Arc;
 
 use eternal_walk::{Song, Walk};
-use jni::JNIEnv;
-use jni::objects::{JByteBuffer, JClass, JString};
-use jni::sys::{jdouble, jint, jintArray, jlong};
+use jni::errors::LogErrorAndDefault;
+use jni::objects::{JByteBuffer, JClass, JIntArray, JString};
+use jni::strings::JNIString;
+use jni::sys::{jdouble, jint, jlong};
+use jni::{Env, EnvUnowned, jni_str};
 
 type Result<T> = std::result::Result<T, String>;
 
-fn guard<T>(env: &mut JNIEnv, fallback: T, body: impl FnOnce(&mut JNIEnv) -> Result<T>) -> T {
-    let message = match catch_unwind(AssertUnwindSafe(|| body(env))) {
-        Ok(Ok(value)) => return value,
-        Ok(Err(message)) => message,
-        Err(_) => "the eternal engine crashed".to_owned(),
-    };
-    let _ = env.throw_new("java/io/IOException", message);
-    fallback
+fn guard<'local, T: Default>(
+    env: &mut EnvUnowned<'local>,
+    body: impl FnOnce(&mut Env<'local>) -> Result<T>,
+) -> T {
+    env.with_env(|env| {
+        let message = match catch_unwind(AssertUnwindSafe(|| body(env))) {
+            Ok(Ok(value)) => return Ok(value),
+            Ok(Err(message)) => message,
+            Err(_) => "the eternal engine crashed".to_owned(),
+        };
+        env.throw_new(jni_str!("java/io/IOException"), JNIString::from(message))?;
+        Ok::<_, jni::errors::Error>(T::default())
+    })
+    .resolve::<LogErrorAndDefault>()
 }
 
 fn message(error: impl std::fmt::Display) -> String {
@@ -38,25 +46,25 @@ unsafe fn borrow<'a, T>(handle: jlong) -> &'a mut T {
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_openSong(
-    mut env: JNIEnv,
+    mut env: EnvUnowned,
     _class: JClass,
     path: JString,
     prepared: JString,
 ) -> jlong {
-    guard(&mut env, 0, |env| {
-        let path: String = env.get_string(&path).map_err(message)?.into();
-        let prepared: String = env.get_string(&prepared).map_err(message)?.into();
+    guard(&mut env, |env| {
+        let path = path.try_to_string(env).map_err(message)?;
+        let prepared = prepared.try_to_string(env).map_err(message)?;
         Song::open(Path::new(&path), &prepared).map(|song| into_handle(Arc::new(song)))
     })
 }
 
 #[unsafe(no_mangle)]
-extern "system" fn Java_com_mukke_app_player_EternalCore_describeSong(
-    mut env: JNIEnv,
+extern "system" fn Java_com_mukke_app_player_EternalCore_describeSong<'local>(
+    mut env: EnvUnowned<'local>,
     _class: JClass,
     song: jlong,
-) -> jintArray {
-    guard(&mut env, std::ptr::null_mut(), |env| {
+) -> JIntArray<'local> {
+    guard(&mut env, |env| {
         let song = unsafe { borrow::<Arc<Song>>(song) };
         let rate = jint::try_from(song.sample_rate).map_err(message)?;
         int_array(
@@ -68,7 +76,7 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_describeSong(
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_closeSong(
-    _env: JNIEnv,
+    _env: EnvUnowned,
     _class: JClass,
     song: jlong,
 ) {
@@ -78,13 +86,13 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_closeSong(
 #[unsafe(no_mangle)]
 #[allow(clippy::cast_sign_loss)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_startWalk(
-    mut env: JNIEnv,
+    mut env: EnvUnowned,
     _class: JClass,
     song: jlong,
     seconds: jdouble,
     seed: jlong,
 ) -> jlong {
-    guard(&mut env, 0, |_| {
+    guard(&mut env, |_| {
         let song = unsafe { borrow::<Arc<Song>>(song) };
         Ok(into_handle(Walk::new(
             Arc::clone(song),
@@ -96,13 +104,13 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_startWalk(
 
 #[unsafe(no_mangle)]
 #[allow(clippy::cast_ptr_alignment)]
-extern "system" fn Java_com_mukke_app_player_EternalCore_playBeat(
-    mut env: JNIEnv,
+extern "system" fn Java_com_mukke_app_player_EternalCore_playBeat<'local>(
+    mut env: EnvUnowned<'local>,
     _class: JClass,
     walk: jlong,
     output: JByteBuffer,
-) -> jintArray {
-    guard(&mut env, std::ptr::null_mut(), |env| {
+) -> JIntArray<'local> {
+    guard(&mut env, |env| {
         let walk = unsafe { borrow::<Walk>(walk) };
         let address = env.get_direct_buffer_address(&output).map_err(message)?;
         let capacity = env.get_direct_buffer_capacity(&output).map_err(message)?;
@@ -124,16 +132,15 @@ extern "system" fn Java_com_mukke_app_player_EternalCore_playBeat(
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_mukke_app_player_EternalCore_stopWalk(
-    _env: JNIEnv,
+    _env: EnvUnowned,
     _class: JClass,
     walk: jlong,
 ) {
     drop(unsafe { Box::from_raw(walk as *mut Walk) });
 }
 
-fn int_array(env: &mut JNIEnv, values: &[jint]) -> Result<jintArray> {
-    let array = env.new_int_array(to_int(values.len())?).map_err(message)?;
-    env.set_int_array_region(&array, 0, values)
-        .map_err(message)?;
-    Ok(array.into_raw())
+fn int_array<'local>(env: &mut Env<'local>, values: &[jint]) -> Result<JIntArray<'local>> {
+    let array = env.new_int_array(values.len()).map_err(message)?;
+    array.set_region(env, 0, values).map_err(message)?;
+    Ok(array)
 }
