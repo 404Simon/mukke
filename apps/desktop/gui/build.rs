@@ -32,7 +32,13 @@ fn main() {
 }
 
 fn is_intact(path: &Path, hash: &str) -> bool {
-    fs::read(path).is_ok_and(|bytes| format!("{:x}", Sha256::digest(bytes)) == hash)
+    fs::read(path).is_ok_and(|bytes| hex(&Sha256::digest(bytes)) == hash)
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes
+        .iter()
+        .fold(String::new(), |hex, byte| format!("{hex}{byte:02x}"))
 }
 
 fn download(path: &str, target: &Path) {
